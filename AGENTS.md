@@ -102,6 +102,7 @@ Write boring code:
 - Do not repeat MIME parsing, extraction or completed stages on retries; checkpoint results and resume safely.
 - Keep the fresh-email generative budget to one combined analysis call and, only when the reply gate allows, one draft call. Verified duplicates and bounces use zero calls.
 - Keep one Cloud Run service and the selected architecture's existing stores. Do not add a service, abstraction or dependency for speculative future use.
+- Keep code, UI and project documentation free of generic AI-assistance branding or meta commentary unless it is relevant or disclosure is required. Never make false claims about authorship, provenance, testing or human review.
 
 Errors: `AppError(code, message, http_status, retryable)`. One handler turns it into
 `{code, message, request_id}`. Stack traces and PII never reach the client.
