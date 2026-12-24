@@ -1,0 +1,182 @@
+{
+  "policy_id": "ROLE-MATRIX-2026-01",
+  "policy_version": "1.0",
+  "synthetic_example": true,
+  "design_principle": "Least privilege and separation of duties; enforce in the application/API and GCP IAM, not by trusting metadata supplied by a client.",
+  "roles": [
+    {
+      "role_id": "customer_support_agent",
+      "display_name": "Customer Support Agent",
+      "case_scope": "All support queues for import/search/triage; case-level assignment for follow-up actions.",
+      "allow": [
+        "import_email",
+        "search_cases",
+        "triage_cases",
+        "restore_suppressed_items",
+        "answer_general_queries",
+        "escalate_cases",
+        "view_customer_body_for_support_work",
+        "view_extracted_evidence_for_triage"
+      ],
+      "deny": [
+        "approve_disputes",
+        "resolve_disputes",
+        "override_dispute_outcome",
+        "publish_or_edit_sops",
+        "manage_roles_or_permissions",
+        "retry_pipeline_stages",
+        "inspect_sensitive_audit_payloads"
+      ],
+      "notes": "May triage and escalate dispute records but cannot approve or resolve them and cannot change policy."
+    },
+    {
+      "role_id": "dispute_resolution_officer",
+      "display_name": "Dispute Resolution Officer",
+      "case_scope": "Assigned disputes only. Assignment must be checked server-side.",
+      "allow": [
+        "investigate_assigned_disputes",
+        "view_assigned_customer_body",
+        "verify_local_evidence_for_assigned_disputes",
+        "override_classification_with_reason",
+        "approve_dispute_outcome",
+        "resolve_assigned_disputes",
+        "record_resolution_reason"
+      ],
+      "deny": [
+        "manage_roles_or_permissions",
+        "publish_or_edit_sops",
+        "administer_queues_or_system_settings"
+      ],
+      "notes": "Every override must include a reason, actor, timestamp and prior/new value in audit metadata."
+    },
+    {
+      "role_id": "administrator",
+      "display_name": "Administrator",
+      "case_scope": "Operational metadata, configuration, SOP catalog and audit metadata; no routine customer content access.",
+      "allow": [
+        "manage_access_roles",
+        "publish_versioned_sops",
+        "monitor_processing_failures",
+        "retry_idempotent_safe_stages",
+        "inspect_operational_audit_metadata",
+        "view_case_status_and_non_content_identifiers"
+      ],
+      "deny": [
+        "read_customer_email_body",
+        "read_attachment_ocr_or_contents",
+        "read_draft_or_sent_customer_response_body",
+        "approve_customer_responses",
+        "perform_routine_dispute_resolution",
+        "override_dispute_outcome"
+      ],
+      "notes": "No routine body access. Troubleshoot using status/error codes and safe metadata. Any separately approved emergency access would require an external break-glass policy and audit trail; it is not granted by this dataset role."
+    }
+  ],
+  "field_access": {
+    "customer_content": [
+      "email.body_text",
+      "email.subject",
+      "email.attachments.ocr_text",
+      "resolution.draft_response"
+    ],
+    "customer_content_roles": [
+      "customer_support_agent",
+      "dispute_resolution_officer"
+    ],
+    "customer_content_scope": "Support work or assigned dispute scope, respectively; server-side authorization required.",
+    "operational_metadata": [
+      "case_id",
+      "thread_id",
+      "received_at",
+      "classification.target_label",
+      "workflow.*",
+      "metadata.*",
+      "audit_metadata.*",
+      "access_control.*"
+    ],
+    "operational_metadata_roles": [
+      "customer_support_agent",
+      "dispute_resolution_officer",
+      "administrator"
+    ],
+    "sop_content_roles": [
+      "customer_support_agent",
+      "dispute_resolution_officer",
+      "administrator"
+    ],
+    "important": "Dataset role metadata describes intended access. It is not an access-control enforcement mechanism."
+  },
+  "suppression_restore": {
+    "restore_permission": "customer_support_agent",
+    "audit_required": true,
+    "audit_fields": [
+      "actor_id",
+      "role_id",
+      "timestamp",
+      "reason",
+      "prior_state",
+      "new_state",
+      "case_id"
+    ],
+    "officer_or_admin_restore": "not granted by this matrix"
+  },
+  "safe_stage_retry": {
+    "administrator_permission": "retry_idempotent_safe_stages",
+    "allowlist": [
+      "extraction",
+      "classification",
+      "retrieval",
+      "response_generation"
+    ],
+    "blocked_stages": [
+      "customer_response_send",
+      "refund_or_credit_execution",
+      "dispute_approval"
+    ],
+    "required_checks": [
+      "idempotency_key_present",
+      "stage_is_retryable",
+      "no conflicting active attempt",
+      "retry reason captured"
+    ],
+    "audit_fields": [
+      "actor_id",
+      "role_id",
+      "case_id",
+      "stage",
+      "attempt",
+      "reason",
+      "timestamp",
+      "idempotency_key"
+    ]
+  },
+  "audit_requirements": {
+    "every_role_action": [
+      "actor_id",
+      "role_id",
+      "action",
+      "case_id_or_resource_id",
+      "timestamp",
+      "outcome",
+      "request_id"
+    ],
+    "dispute_override": [
+      "prior_label_or_decision",
+      "new_label_or_decision",
+      "human_reason",
+      "evidence_reference_ids"
+    ],
+    "suppression_restore": [
+      "prior_state",
+      "new_state",
+      "restore_reason"
+    ],
+    "sop_publish": [
+      "sop_id",
+      "old_version",
+      "new_version",
+      "publisher_id",
+      "approval_reference"
+    ]
+  }
+}

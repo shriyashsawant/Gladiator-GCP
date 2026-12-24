@@ -1,0 +1,1 @@
+Application-level tests for unit rules, API contracts, integration, end-to-end flows and runtime acceptance scenarios. These are not model-training splits.

@@ -1,0 +1,1217 @@
+{
+  "title": "Synthetic email dispute management SOP catalog",
+  "version": "1.0",
+  "effective_date": "2026-12-24",
+  "synthetic": true,
+  "policies": [
+    {
+      "sop_id": "SOP-PAY-04",
+      "title": "Duplicate capture or repeated charge",
+      "applies_when": "Use when two or more settled captures appear to relate to one order or service.",
+      "source_markdown": "source/SOP-PAY-04.md",
+      "pdf_path": "pdf/SOP-PAY-04.pdf",
+      "retrieval_tags": [
+        "SOP-PAY-04",
+        "duplicate capture or repeated charge",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-FRAUD-02",
+      "title": "Unrecognized or unauthorized transaction",
+      "applies_when": "Use when the customer says a transaction was not authorized or account/card compromise is suspected.",
+      "source_markdown": "source/SOP-FRAUD-02.md",
+      "pdf_path": "pdf/SOP-FRAUD-02.pdf",
+      "retrieval_tags": [
+        "SOP-FRAUD-02",
+        "unrecognized or unauthorized transaction",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-BILL-07",
+      "title": "Amount mismatch at checkout",
+      "applies_when": "Use when the customer alleges that checkout and final billed amounts differ.",
+      "source_markdown": "source/SOP-BILL-07.md",
+      "pdf_path": "pdf/SOP-BILL-07.pdf",
+      "retrieval_tags": [
+        "SOP-BILL-07",
+        "amount mismatch at checkout",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-REF-03",
+      "title": "Refund not received",
+      "applies_when": "Use when a refund is approved or marked complete but the customer cannot see the credit.",
+      "source_markdown": "source/SOP-REF-03.md",
+      "pdf_path": "pdf/SOP-REF-03.pdf",
+      "retrieval_tags": [
+        "SOP-REF-03",
+        "refund not received",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-DEL-05",
+      "title": "Delivered scan but parcel not received",
+      "applies_when": "Use when tracking says delivered and the customer denies receipt.",
+      "source_markdown": "source/SOP-DEL-05.md",
+      "pdf_path": "pdf/SOP-DEL-05.pdf",
+      "retrieval_tags": [
+        "SOP-DEL-05",
+        "delivered scan but parcel not received",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-CLAIM-06",
+      "title": "Damaged or defective item claim",
+      "applies_when": "Use when the received product is damaged or defective, including a challenge to a prior denial.",
+      "source_markdown": "source/SOP-CLAIM-06.md",
+      "pdf_path": "pdf/SOP-CLAIM-06.pdf",
+      "retrieval_tags": [
+        "SOP-CLAIM-06",
+        "damaged or defective item claim",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-SUB-03",
+      "title": "Subscription cancellation and renewal charge",
+      "applies_when": "Use when a renewal occurs after the customer says a subscription was cancelled.",
+      "source_markdown": "source/SOP-SUB-03.md",
+      "pdf_path": "pdf/SOP-SUB-03.pdf",
+      "retrieval_tags": [
+        "SOP-SUB-03",
+        "subscription cancellation and renewal charge",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-FEE-02",
+      "title": "Unexpected or undisclosed fee",
+      "applies_when": "Use when a customer challenges a fee or says it was not disclosed.",
+      "source_markdown": "source/SOP-FEE-02.md",
+      "pdf_path": "pdf/SOP-FEE-02.pdf",
+      "retrieval_tags": [
+        "SOP-FEE-02",
+        "unexpected or undisclosed fee",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-REF-05",
+      "title": "Partial or short refund",
+      "applies_when": "Use when received refund is less than approved or expected amount.",
+      "source_markdown": "source/SOP-REF-05.md",
+      "pdf_path": "pdf/SOP-REF-05.pdf",
+      "retrieval_tags": [
+        "SOP-REF-05",
+        "partial or short refund",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-FUL-04",
+      "title": "Wrong item or fulfillment mismatch",
+      "applies_when": "Use when delivered item does not match ordered/packed SKU or variant.",
+      "source_markdown": "source/SOP-FUL-04.md",
+      "pdf_path": "pdf/SOP-FUL-04.pdf",
+      "retrieval_tags": [
+        "SOP-FUL-04",
+        "wrong item or fulfillment mismatch",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-PROMO-03",
+      "title": "Promotion or cashback not credited",
+      "applies_when": "Use when an expected promotion, voucher or cashback did not post.",
+      "source_markdown": "source/SOP-PROMO-03.md",
+      "pdf_path": "pdf/SOP-PROMO-03.pdf",
+      "retrieval_tags": [
+        "SOP-PROMO-03",
+        "promotion or cashback not credited",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-PAY-08",
+      "title": "Installment or payment-plan mismatch",
+      "applies_when": "Use when selected installment terms differ from the captured or issuer-posted payment.",
+      "source_markdown": "source/SOP-PAY-08.md",
+      "pdf_path": "pdf/SOP-PAY-08.pdf",
+      "retrieval_tags": [
+        "SOP-PAY-08",
+        "installment or payment-plan mismatch",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-SEC-01",
+      "title": "Account compromise and disputed order",
+      "applies_when": "Use when suspicious access and an order or account change are linked.",
+      "source_markdown": "source/SOP-SEC-01.md",
+      "pdf_path": "pdf/SOP-SEC-01.pdf",
+      "retrieval_tags": [
+        "SOP-SEC-01",
+        "account compromise and disputed order",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-RET-07",
+      "title": "Unexpected charge linked to return or replacement",
+      "applies_when": "Use when a customer reports a charge after a return or denies authorizing a replacement.",
+      "source_markdown": "source/SOP-RET-07.md",
+      "pdf_path": "pdf/SOP-RET-07.pdf",
+      "retrieval_tags": [
+        "SOP-RET-07",
+        "unexpected charge linked to return or replacement",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-INV-02",
+      "title": "Invoice or tax calculation challenge",
+      "applies_when": "Use when invoice arithmetic, tax rate or taxable base is challenged.",
+      "source_markdown": "source/SOP-INV-02.md",
+      "pdf_path": "pdf/SOP-INV-02.pdf",
+      "retrieval_tags": [
+        "SOP-INV-02",
+        "invoice or tax calculation challenge",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-SVC-09",
+      "title": "Service outage credit request",
+      "applies_when": "Use when a customer challenges outage duration or asks for a service credit.",
+      "source_markdown": "source/SOP-SVC-09.md",
+      "pdf_path": "pdf/SOP-SVC-09.pdf",
+      "retrieval_tags": [
+        "SOP-SVC-09",
+        "service outage credit request",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-DISP-01",
+      "title": "Existing dispute status and evidence request",
+      "applies_when": "Use when a customer asks for status of an existing dispute or chargeback.",
+      "source_markdown": "source/SOP-DISP-01.md",
+      "pdf_path": "pdf/SOP-DISP-01.pdf",
+      "retrieval_tags": [
+        "SOP-DISP-01",
+        "existing dispute status and evidence request",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-DEL-01",
+      "title": "Routine delivery status inquiry",
+      "applies_when": "Use for ETA or tracking questions without a non-receipt allegation.",
+      "source_markdown": "source/SOP-DEL-01.md",
+      "pdf_path": "pdf/SOP-DEL-01.pdf",
+      "retrieval_tags": [
+        "SOP-DEL-01",
+        "routine delivery status inquiry",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-INV-01",
+      "title": "Invoice copy request",
+      "applies_when": "Use for a request to obtain an existing invoice without a billing challenge.",
+      "source_markdown": "source/SOP-INV-01.md",
+      "pdf_path": "pdf/SOP-INV-01.pdf",
+      "retrieval_tags": [
+        "SOP-INV-01",
+        "invoice copy request",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-PLAN-01",
+      "title": "Plan and service information",
+      "applies_when": "Use for product or subscription plan comparisons.",
+      "source_markdown": "source/SOP-PLAN-01.md",
+      "pdf_path": "pdf/SOP-PLAN-01.pdf",
+      "retrieval_tags": [
+        "SOP-PLAN-01",
+        "plan and service information",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-ACCT-02",
+      "title": "Saved address update",
+      "applies_when": "Use for profile address maintenance with no active shipment reroute.",
+      "source_markdown": "source/SOP-ACCT-02.md",
+      "pdf_path": "pdf/SOP-ACCT-02.pdf",
+      "retrieval_tags": [
+        "SOP-ACCT-02",
+        "saved address update",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-PAY-01",
+      "title": "Supported payment method information",
+      "applies_when": "Use for questions about payment methods or subscription renewals.",
+      "source_markdown": "source/SOP-PAY-01.md",
+      "pdf_path": "pdf/SOP-PAY-01.pdf",
+      "retrieval_tags": [
+        "SOP-PAY-01",
+        "supported payment method information",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-RET-01",
+      "title": "Return window and initiation information",
+      "applies_when": "Use for return policy questions or an unsubmitted return.",
+      "source_markdown": "source/SOP-RET-01.md",
+      "pdf_path": "pdf/SOP-RET-01.pdf",
+      "retrieval_tags": [
+        "SOP-RET-01",
+        "return window and initiation information",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-SEC-03",
+      "title": "Password reset assistance",
+      "applies_when": "Use for ordinary login recovery without compromise indicators.",
+      "source_markdown": "source/SOP-SEC-03.md",
+      "pdf_path": "pdf/SOP-SEC-03.pdf",
+      "retrieval_tags": [
+        "SOP-SEC-03",
+        "password reset assistance",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-PROD-04",
+      "title": "Product compatibility and package contents",
+      "applies_when": "Use for compatibility questions before or after purchase.",
+      "source_markdown": "source/SOP-PROD-04.md",
+      "pdf_path": "pdf/SOP-PROD-04.pdf",
+      "retrieval_tags": [
+        "SOP-PROD-04",
+        "product compatibility and package contents",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-SVC-02",
+      "title": "Appointment scheduling and rescheduling",
+      "applies_when": "Use for a request to book or move a service appointment.",
+      "source_markdown": "source/SOP-SVC-02.md",
+      "pdf_path": "pdf/SOP-SVC-02.pdf",
+      "retrieval_tags": [
+        "SOP-SVC-02",
+        "appointment scheduling and rescheduling",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-WARR-01",
+      "title": "Warranty coverage information",
+      "applies_when": "Use for pre-claim questions about warranty scope.",
+      "source_markdown": "source/SOP-WARR-01.md",
+      "pdf_path": "pdf/SOP-WARR-01.pdf",
+      "retrieval_tags": [
+        "SOP-WARR-01",
+        "warranty coverage information",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-LOC-01",
+      "title": "Location and holiday hours",
+      "applies_when": "Use for store or service center operating hours.",
+      "source_markdown": "source/SOP-LOC-01.md",
+      "pdf_path": "pdf/SOP-LOC-01.pdf",
+      "retrieval_tags": [
+        "SOP-LOC-01",
+        "location and holiday hours",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-ORD-02",
+      "title": "Order modification before dispatch",
+      "applies_when": "Use when a customer requests an order change.",
+      "source_markdown": "source/SOP-ORD-02.md",
+      "pdf_path": "pdf/SOP-ORD-02.pdf",
+      "retrieval_tags": [
+        "SOP-ORD-02",
+        "order modification before dispatch",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-LOY-01",
+      "title": "Loyalty points and redemption",
+      "applies_when": "Use for points balance, conversion or expiry questions.",
+      "source_markdown": "source/SOP-LOY-01.md",
+      "pdf_path": "pdf/SOP-LOY-01.pdf",
+      "retrieval_tags": [
+        "SOP-LOY-01",
+        "loyalty points and redemption",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-TECH-03",
+      "title": "Routine app troubleshooting",
+      "applies_when": "Use for product/app functionality issues without account compromise indicators.",
+      "source_markdown": "source/SOP-TECH-03.md",
+      "pdf_path": "pdf/SOP-TECH-03.pdf",
+      "retrieval_tags": [
+        "SOP-TECH-03",
+        "routine app troubleshooting",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-GIFT-02",
+      "title": "Gift card balance and expiry",
+      "applies_when": "Use for gift card balance or expiry requests.",
+      "source_markdown": "source/SOP-GIFT-02.md",
+      "pdf_path": "pdf/SOP-GIFT-02.pdf",
+      "retrieval_tags": [
+        "SOP-GIFT-02",
+        "gift card balance and expiry",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-ACCT-05",
+      "title": "Order history export",
+      "applies_when": "Use for customer request to view or export their own purchase history.",
+      "source_markdown": "source/SOP-ACCT-05.md",
+      "pdf_path": "pdf/SOP-ACCT-05.pdf",
+      "retrieval_tags": [
+        "SOP-ACCT-05",
+        "order history export",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-TRIAGE-01",
+      "title": "Insufficient detail or unclear complaint",
+      "applies_when": "Use when a message expresses dissatisfaction but does not identify the issue, transaction or requested help.",
+      "source_markdown": "source/SOP-TRIAGE-01.md",
+      "pdf_path": "pdf/SOP-TRIAGE-01.pdf",
+      "retrieval_tags": [
+        "SOP-TRIAGE-01",
+        "insufficient detail or unclear complaint",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-TRIAGE-02",
+      "title": "Unspecified cancellation or change request",
+      "applies_when": "Use when a customer asks to cancel/change an unidentified item or service.",
+      "source_markdown": "source/SOP-TRIAGE-02.md",
+      "pdf_path": "pdf/SOP-TRIAGE-02.pdf",
+      "retrieval_tags": [
+        "SOP-TRIAGE-02",
+        "unspecified cancellation or change request",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-CREDIT-02",
+      "title": "Promised account credit not found",
+      "applies_when": "Use when a customer reports an earlier promise of a credit that is not visible.",
+      "source_markdown": "source/SOP-CREDIT-02.md",
+      "pdf_path": "pdf/SOP-CREDIT-02.pdf",
+      "retrieval_tags": [
+        "SOP-CREDIT-02",
+        "promised account credit not found",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-BILL-01",
+      "title": "General billing statement inquiry",
+      "applies_when": "Use when a customer asks about a bill line or billing period and the exact issue is not yet identified.",
+      "source_markdown": "source/SOP-BILL-01.md",
+      "pdf_path": "pdf/SOP-BILL-01.pdf",
+      "retrieval_tags": [
+        "SOP-BILL-01",
+        "general billing statement inquiry",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-PAY-02",
+      "title": "Unrecognized charge lookup",
+      "applies_when": "Use when a customer asks what a charge is but has not said whether it was unauthorized.",
+      "source_markdown": "source/SOP-PAY-02.md",
+      "pdf_path": "pdf/SOP-PAY-02.pdf",
+      "retrieval_tags": [
+        "SOP-PAY-02",
+        "unrecognized charge lookup",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    },
+    {
+      "sop_id": "SOP-REF-01",
+      "title": "Refund status inquiry",
+      "applies_when": "Use when the customer asks whether a refund has reached the bank and timing or amount is incomplete.",
+      "source_markdown": "source/SOP-REF-01.md",
+      "pdf_path": "pdf/SOP-REF-01.pdf",
+      "retrieval_tags": [
+        "SOP-REF-01",
+        "refund status inquiry",
+        "email dispute",
+        "evidence",
+        "routing"
+      ],
+      "metadata": {
+        "document_version": "1.0",
+        "effective_date": "2026-12-24",
+        "document_owner": "Example Support Operations (synthetic)",
+        "document_status": "synthetic_demo_not_approved",
+        "data_classification": "internal_policy_content",
+        "read_roles": [
+          "customer_support_agent",
+          "dispute_resolution_officer",
+          "administrator"
+        ],
+        "publish_roles": [
+          "administrator"
+        ],
+        "supersedes": null,
+        "review_cycle_months": 12
+      }
+    }
+  ]
+}

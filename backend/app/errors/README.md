@@ -1,0 +1,1 @@
+Central typed error definitions, HTTP handlers and stable error codes. Structure only.

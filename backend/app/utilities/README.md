@@ -1,0 +1,1 @@
+Small deterministic helpers for text redaction, digests and time. Keep business rules in modules.
