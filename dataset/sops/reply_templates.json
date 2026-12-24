@@ -1,0 +1,325 @@
+{
+  "synthetic": true,
+  "templates": [
+    {
+      "template_id": "TPL-PAY-04",
+      "sop_id": "SOP-PAY-04",
+      "version": "1.0",
+      "text": "We are reviewing the charges on order {order_id} against our payment records. We will confirm the outcome after the review.",
+      "placeholders": [
+        "order_id"
+      ]
+    },
+    {
+      "template_id": "TPL-BILL-07",
+      "sop_id": "SOP-BILL-07",
+      "version": "1.0",
+      "text": "We are comparing the quoted price with the amount charged on order {order_id}. We will confirm the outcome after the review.",
+      "placeholders": [
+        "order_id"
+      ]
+    },
+    {
+      "template_id": "TPL-REF-03",
+      "sop_id": "SOP-REF-03",
+      "version": "1.0",
+      "text": "Our records show the refund of {amount} as {refund_state}. We are checking it with the payment provider and will share the reference {case_id}.",
+      "placeholders": [
+        "amount",
+        "refund_state",
+        "case_id"
+      ]
+    },
+    {
+      "template_id": "TPL-DEL-05",
+      "sop_id": "SOP-DEL-05",
+      "version": "1.0",
+      "text": "We have noted that you did not receive order {order_id}. We are checking the delivery records and will update you under reference {case_id}.",
+      "placeholders": [
+        "order_id",
+        "case_id"
+      ]
+    },
+    {
+      "template_id": "TPL-CLAIM-06",
+      "sop_id": "SOP-CLAIM-06",
+      "version": "1.0",
+      "text": "We are reviewing your claim for order {order_id}. If we need photos, please send images of the item only, without payment details.",
+      "placeholders": [
+        "order_id"
+      ]
+    },
+    {
+      "template_id": "TPL-SUB-03",
+      "sop_id": "SOP-SUB-03",
+      "version": "1.0",
+      "text": "We are checking your cancellation time against the renewal charge on {subscription_id}. We will confirm the outcome after the review.",
+      "placeholders": [
+        "subscription_id"
+      ]
+    },
+    {
+      "template_id": "TPL-FEE-02",
+      "sop_id": "SOP-FEE-02",
+      "version": "1.0",
+      "text": "We are checking the fee of {amount} against the schedule shown when you booked. We will confirm the outcome after the review.",
+      "placeholders": [
+        "amount"
+      ]
+    },
+    {
+      "template_id": "TPL-REF-05",
+      "sop_id": "SOP-REF-05",
+      "version": "1.0",
+      "text": "We are reconciling the refund on order {order_id} item by item. We will confirm any difference after the review.",
+      "placeholders": [
+        "order_id"
+      ]
+    },
+    {
+      "template_id": "TPL-FUL-04",
+      "sop_id": "SOP-FUL-04",
+      "version": "1.0",
+      "text": "We are comparing the item you received with order {order_id}. Please keep the item and packing slip until we confirm the next step.",
+      "placeholders": [
+        "order_id"
+      ]
+    },
+    {
+      "template_id": "TPL-PROMO-03",
+      "sop_id": "SOP-PROMO-03",
+      "version": "1.0",
+      "text": "We are checking your order against the offer terms. We will confirm eligibility under reference {case_id}.",
+      "placeholders": [
+        "case_id"
+      ]
+    },
+    {
+      "template_id": "TPL-PAY-08",
+      "sop_id": "SOP-PAY-08",
+      "version": "1.0",
+      "text": "We are checking the payment plan recorded for order {order_id}. A payments specialist will review it.",
+      "placeholders": [
+        "order_id"
+      ]
+    },
+    {
+      "template_id": "TPL-RET-07",
+      "sop_id": "SOP-RET-07",
+      "version": "1.0",
+      "text": "We are linking your return to the later charge. We will confirm the outcome after the review.",
+      "placeholders": []
+    },
+    {
+      "template_id": "TPL-INV-02",
+      "sop_id": "SOP-INV-02",
+      "version": "1.0",
+      "text": "We are checking the calculation on invoice {invoice_id}. We will confirm the outcome after the review.",
+      "placeholders": [
+        "invoice_id"
+      ]
+    },
+    {
+      "template_id": "TPL-SVC-09",
+      "sop_id": "SOP-SVC-09",
+      "version": "1.0",
+      "text": "We are reviewing the outage records for your account under reference {case_id}.",
+      "placeholders": [
+        "case_id"
+      ]
+    },
+    {
+      "template_id": "TPL-DISP-01",
+      "sop_id": "SOP-DISP-01",
+      "version": "1.0",
+      "text": "The current status of dispute {case_id} is {status}. We will tell you if a document is missing.",
+      "placeholders": [
+        "case_id",
+        "status"
+      ]
+    },
+    {
+      "template_id": "TPL-DEL-01",
+      "sop_id": "SOP-DEL-01",
+      "version": "1.0",
+      "text": "Order {order_id} was last scanned at {last_scan}. The current estimate is {eta}; it is not guaranteed.",
+      "placeholders": [
+        "order_id",
+        "last_scan",
+        "eta"
+      ]
+    },
+    {
+      "template_id": "TPL-INV-01",
+      "sop_id": "SOP-INV-01",
+      "version": "1.0",
+      "text": "You can download the invoice for order {order_id} from your account after signing in.",
+      "placeholders": [
+        "order_id"
+      ]
+    },
+    {
+      "template_id": "TPL-PLAN-01",
+      "sop_id": "SOP-PLAN-01",
+      "version": "1.0",
+      "text": "Here is the current comparison of the plans you asked about: {comparison}.",
+      "placeholders": [
+        "comparison"
+      ]
+    },
+    {
+      "template_id": "TPL-ACCT-02",
+      "sop_id": "SOP-ACCT-02",
+      "version": "1.0",
+      "text": "You can update your saved address under your account settings after signing in.",
+      "placeholders": []
+    },
+    {
+      "template_id": "TPL-PAY-01",
+      "sop_id": "SOP-PAY-01",
+      "version": "1.0",
+      "text": "The supported payment methods for your plan are {methods}. Please never send card details by email.",
+      "placeholders": [
+        "methods"
+      ]
+    },
+    {
+      "template_id": "TPL-RET-01",
+      "sop_id": "SOP-RET-01",
+      "version": "1.0",
+      "text": "Based on the current policy, your item appears {eligibility}. Please start the return from your account.",
+      "placeholders": [
+        "eligibility"
+      ]
+    },
+    {
+      "template_id": "TPL-SEC-03",
+      "sop_id": "SOP-SEC-03",
+      "version": "1.0",
+      "text": "Please request a new link using Forgot password and check your spam folder. We will never ask for your password or OTP.",
+      "placeholders": []
+    },
+    {
+      "template_id": "TPL-PROD-04",
+      "sop_id": "SOP-PROD-04",
+      "version": "1.0",
+      "text": "For your model, our compatibility list shows: {result}.",
+      "placeholders": [
+        "result"
+      ]
+    },
+    {
+      "template_id": "TPL-SVC-02",
+      "sop_id": "SOP-SVC-02",
+      "version": "1.0",
+      "text": "The slots currently available are {slots}. Your booking changes only once we confirm it.",
+      "placeholders": [
+        "slots"
+      ]
+    },
+    {
+      "template_id": "TPL-WARR-01",
+      "sop_id": "SOP-WARR-01",
+      "version": "1.0",
+      "text": "The warranty for your product covers {coverage}. Final eligibility depends on review of a claim.",
+      "placeholders": [
+        "coverage"
+      ]
+    },
+    {
+      "template_id": "TPL-LOC-01",
+      "sop_id": "SOP-LOC-01",
+      "version": "1.0",
+      "text": "{location} is open {hours} on {date}.",
+      "placeholders": [
+        "location",
+        "hours",
+        "date"
+      ]
+    },
+    {
+      "template_id": "TPL-ORD-02",
+      "sop_id": "SOP-ORD-02",
+      "version": "1.0",
+      "text": "We are checking whether order {order_id} can still be changed or cancelled. It stays unchanged until we confirm.",
+      "placeholders": [
+        "order_id"
+      ]
+    },
+    {
+      "template_id": "TPL-LOY-01",
+      "sop_id": "SOP-LOY-01",
+      "version": "1.0",
+      "text": "Please sign in to see your points balance, redemption tiers and expiry dates.",
+      "placeholders": []
+    },
+    {
+      "template_id": "TPL-TECH-03",
+      "sop_id": "SOP-TECH-03",
+      "version": "1.0",
+      "text": "Please try these steps: {steps}. If the problem continues, send us your app version and device model.",
+      "placeholders": [
+        "steps"
+      ]
+    },
+    {
+      "template_id": "TPL-ACCT-05",
+      "sop_id": "SOP-ACCT-05",
+      "version": "1.0",
+      "text": "You can export your order history from your account after signing in.",
+      "placeholders": []
+    },
+    {
+      "template_id": "TPL-TRIAGE-01",
+      "sop_id": "SOP-TRIAGE-01",
+      "version": "1.0",
+      "text": "Please share your order or case reference and a short description of the problem.",
+      "placeholders": []
+    },
+    {
+      "template_id": "TPL-TRIAGE-02",
+      "sop_id": "SOP-TRIAGE-02",
+      "version": "1.0",
+      "text": "Please tell us which order, subscription or appointment you want to change.",
+      "placeholders": []
+    },
+    {
+      "template_id": "TPL-CREDIT-02",
+      "sop_id": "SOP-CREDIT-02",
+      "version": "1.0",
+      "text": "Please share the date, amount and any case reference for the credit you were told about.",
+      "placeholders": []
+    },
+    {
+      "template_id": "TPL-GIFT-02",
+      "sop_id": "SOP-GIFT-02",
+      "version": "1.0",
+      "text": "Please sign in to check your gift card balance and expiry. Never send the card code by email.",
+      "placeholders": []
+    },
+    {
+      "template_id": "TPL-BILL-01",
+      "sop_id": "SOP-BILL-01",
+      "version": "1.0",
+      "text": "We are checking the line you asked about against your billing records.",
+      "placeholders": []
+    },
+    {
+      "template_id": "TPL-PAY-02",
+      "sop_id": "SOP-PAY-02",
+      "version": "1.0",
+      "text": "We are looking up the charge. Do you recognise it? Please do not send card numbers or passwords.",
+      "placeholders": []
+    },
+    {
+      "template_id": "TPL-REF-01",
+      "sop_id": "SOP-REF-01",
+      "version": "1.0",
+      "text": "Our records show your refund as {refund_state}, submitted on {submit_date}.",
+      "placeholders": [
+        "refund_state",
+        "submit_date"
+      ]
+    }
+  ]
+}

@@ -1,1 +1,0 @@
-Shared synthetic fixtures are maintained in `../dataset/`. This folder is reserved for small test-runner-specific fixture adapters; do not duplicate the dataset or instructor reference project.

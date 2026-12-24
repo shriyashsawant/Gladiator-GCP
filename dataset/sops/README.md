@@ -4,6 +4,8 @@ This RAG knowledge base contains 39 synthetic operational policy records, 39 ind
 
 Case `retrieval.sop_ids` values resolve through the JSON catalog. Index source Markdown or PDF text and preserve SOP ID/version in citations.
 
+`sop_rules.json` holds required evidence, allowed actions and approver per SOP. `reply_templates.json` holds the approved reply wording; SOPs with `reply_allowed: false` have none. A person fills the placeholders from verified records. No SOP covers a late or lost parcel, so those cases expect `no_match` and a hold.
+
 ## Included policies
 
 - **SOP-PAY-04 - Duplicate capture or repeated charge**: [pdf/SOP-PAY-04.pdf](pdf/SOP-PAY-04.pdf) and [source/SOP-PAY-04.md](source/SOP-PAY-04.md)

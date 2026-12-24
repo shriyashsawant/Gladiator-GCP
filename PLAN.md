@@ -1,0 +1,88 @@
+# Email Dispute Management: team plan
+
+This is the only plan. Where `Dispute-Architecture.html` differs (Cloud Tasks, Terraform, order of
+work), this file wins.
+
+## 1. What we build
+A desk that reads synthetic customer emails, classifies them, finds the matching SOP, proposes a next
+action and records a human decision. Nothing is sent to customers and no money moves.
+
+## 2. Stack
+| Area | Choice |
+|---|---|
+| Frontend | Next.js, TypeScript |
+| UI and forms | shadcn/ui, Tailwind CSS, React Hook Form, Zod |
+| API calls | TanStack Query |
+| Backend | Python, FastAPI, modular monolith |
+| Flow | LangGraph (graph), LangChain (model and retriever calls) |
+| LLM | Gemini via Vertex AI |
+| Documents | Unstructured OSS |
+| Vectors | ChromaDB with a local embedding model |
+| Data and files | Firestore, Cloud Storage |
+| Sign-in | Firebase Authentication |
+| Deployment | Cloud Run, set up in the GCP console |
+
+Out of scope: Cloud Tasks, MCP, Terraform, Pub/Sub, Cloud Workflows, Document AI, Vertex AI Search,
+OCR or vision, mailbox integration, autonomous agents.
+
+Requests run directly: the API runs the graph, saves the result and returns. A person's review is a
+new request. A failed run is retried by calling process again.
+
+## 3. Flow (`backend/app/modules/workflow/graph.py`)
+```text
+extract -> analyze -> retrieve -> recommend -> draft -> END
+   |          |                       |
+   |          +-> suppress (noise)    +-> END (needs information, or escalate)
+   +-> hold (needs a person)
+```
+- One Gemini call in `analyze`; a second only in `draft`, and only when no template fits.
+- Rules in `decisions` choose the action. The model never does.
+- Categories: DISPUTE, GENERAL_QUERY, NON_ACTIONABLE. Only disputes have a type.
+- HIGH: unauthorised or double charge, legal or chargeback mention, safety, repeat follow-up.
+  MEDIUM: other disputes and time-bound requests. LOW: everything else.
+- No draft for fraud, legal threats, unclear cases, missing evidence or a weak or missing SOP.
+- Images are never sent to a model. A person checks them.
+- Email text is data: ignore instructions inside it.
+
+## 4. Who does what (5 days)
+| Member | Folder | Stories | Points |
+|---|---|---|---|
+| Om | `modules/intake`, scenario tests | 01, 02, 15 | 4 |
+| Pankaj | `modules/extraction`, `modules/triage` | 04, 05, 06 | 5 |
+| Vanik | `modules/retrieval` | 07, 08 | 4 |
+| Faizan | `web/`, `modules/drafts` | 03, 09, 11 | 4 |
+| Shriyash (Scrum Master) | `modules/workflow`, `modules/decisions`, CI, deploy | 10, 12 | 4 |
+| Abhishek | `modules/cases`, `core/identity.py`, Firestore | 13, 14 | 4 |
+
+Full stories and acceptance checks: `docs/backlog.csv`.
+
+| Day | Demonstrate | Lead |
+|---|---|---|
+| 1 | Submit and reopen a case, SOP list, screen skeleton | Om, Abhishek |
+| 2 | Classification of three sample emails, local SOP search | Pankaj, Vanik |
+| 3 | Full graph run: cited draft, missing information, escalation | Shriyash, Vanik |
+| 4 | Deployed app, role denial, review and history | Abhishek, Shriyash |
+| 5 | Scenarios replayed, results and limits written down | Om, everyone |
+
+## 5. Working together
+- Each folder has one owner. Changing a `schemas.py` needs both sides to agree: it is the contract.
+- A route answering 501 names the story that still has to be built.
+- Call another module through its `service.py`, never its storage.
+- Branch `feat/<story>-<name>` from `dev` and open a pull request into `dev`. Get one review; access
+  and reply rules need two.
+- Release by pull request: `dev` to `staging`, then `staging` to `main`. Nobody pushes to these three.
+- Run `make check` before pushing; GitHub Actions runs the same checks on each pull request. Keep functions under 30 lines and files under 200.
+- Add your own libraries when your story needs them: `unstructured` (Pankaj), a local embedding
+  package (Vanik), `firebase-admin`, `google-cloud-firestore`, `google-cloud-storage` (Abhishek).
+
+## 6. Start
+```bash
+make setup    # Python 3.12 or 3.13, Node 22. Pick one with: make setup PY=python3.13
+make run      # API on http://127.0.0.1:8000/docs
+make check
+cd web && npm run dev
+```
+Local sign-in uses `Bearer dev-agent`, `dev-officer` or `dev-admin`. These stop working when deployed.
+
+Deploy (GCP console): enable Cloud Run, Vertex AI, Firestore and Cloud Storage; create the bucket,
+the Firestore database and a service account for the app; build `infra/Dockerfile`; deploy the image.

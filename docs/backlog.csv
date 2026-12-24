@@ -1,0 +1,241 @@
+title,description
+EDM-01 • Submit email details,"As an officer, I want to submit sender, subject and email body so that a case can be created.
+
+**Sprint 1 · Day 1 · EDM-E01 · Must · 1 SP**  
+Primary owner Om · Intake and files  
+Dependencies (EDM IDs) —
+
+**Workbook acceptance**
+
+Unique case ID created; required fields validated and persisted. Validate intake payload and require authenticated officer access.
+
+**Team verification**
+
+- [ ] Submit a synthetic message twice. Return one ID. Reject blank subjects and unauthenticated submissions.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-02 • Upload supporting documents,"As an officer, I want to attach supporting files so that evidence is available during review.
+
+**Sprint 1 · Day 1 · EDM-E01 · Must · 2 SP**  
+Primary owner Om · Intake and files  
+Dependencies (EDM IDs) 01
+
+**Workbook acceptance**
+
+Supported PDF/image files stored and linked to the case. Validate file types/size and enforce authenticated case access for attachments.
+
+**Team verification**
+
+- [ ] Link a validated text PDF in GCS. Reject oversized inputs. Keep image bytes local and retain only review metadata. Record SME exception.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+ - Pending deviation from EDM-02. Obtain SME sign-off on local-only image review."
+EDM-03 • View case and source material,"As an officer, I want to view the submitted email and attachments so that I can verify the source.
+
+**Sprint 1 · Day 1 · EDM-E01 · Should · 1 SP**  
+Primary owner Faizan · UI and review  
+Dependencies (EDM IDs) 01
+
+**Workbook acceptance**
+
+Case screen displays original email and attachment references.
+
+**Team verification**
+
+- [ ] Display sanitized email and authorized document references. Label local-only evidence explicitly.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-04 • Extract email and document information,"As an officer, I want relevant information extracted so that I do not re-enter it manually.
+
+**Sprint 1 · Day 2 · EDM-E02 · Must · 2 SP**  
+Primary owner Pankaj · Gemini and validation  
+Dependencies (EDM IDs) 01,02
+
+**Workbook acceptance**
+
+Schema-validated fields extracted where present; missing fields marked unknown. Validate extracted fields with Pydantic; treat email/attachments as untrusted input and flag uncertainty.
+
+**Team verification**
+
+- [ ] Parse text with Unstructured. Validate evidence spans and preserve unknown values. Hold unreadable scans.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-05 • Classify dispute or general query,"As an agent, I want incoming content classified so that it can be routed appropriately.
+
+**Sprint 1 · Day 2 · EDM-E02 · Must · 2 SP**  
+Primary owner Pankaj · Gemini and validation  
+Dependencies (EDM IDs) 04
+
+**Workbook acceptance**
+
+Predefined labels returned with rationale/confidence; ambiguous cases flagged. Validate classification labels/confidence; ambiguous cases must route to review.
+
+**Team verification**
+
+- [ ] Use one Gemini result for entities, class, priority and dispute subtype. Validate confidence and reason. General has no subtype. Ambiguity goes to review.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-06 • Identify missing information and priority,"As an agent, I want missing details and priority highlighted so that urgent or incomplete cases are handled appropriately.
+
+**Sprint 1 · Day 2 · EDM-E02 · Should · 1 SP**  
+Primary owner Pankaj · Gemini and validation  
+Dependencies (EDM IDs) 05
+
+**Workbook acceptance**
+
+Missing fields and priority are returned without inventing facts.
+
+**Team verification**
+
+- [ ] Show High, Medium or Low and missing fields. A suspected unauthorized charge overrides low priority.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-07 • Ingest supplied SOP documents,"As an administrator, I want approved SOP documents indexed so that relevant guidance can be retrieved.
+
+**Sprint 1 · Day 1 · EDM-E03 · Must · 2 SP**  
+Primary owner Vanik · SOP retrieval  
+Dependencies (EDM IDs) —
+
+**Workbook acceptance**
+
+Supplied sample SOPs parsed, chunked, indexed and linked to source metadata.
+
+**Team verification**
+
+- [ ] Index approved synthetic SOP sections in Chroma with version, market and section IDs. Exclude retired guidance.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-08 • Retrieve relevant SOP passages,"As an officer, I want relevant SOP sections retrieved so that recommendations are grounded in guidance.
+
+**Sprint 1 · Day 3 · EDM-E03 · Must · 2 SP**  
+Primary owner Vanik · SOP retrieval  
+Dependencies (EDM IDs) 07
+
+**Workbook acceptance**
+
+Relevant passages and source references returned; no-match case flagged. Retrieve through a LangChain retriever over ChromaDB and return source evidence/metadata.
+
+**Team verification**
+
+- [ ] Call the retrieval service. Verify ranked source IDs and scores. No match blocks drafting.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-09 • Show supporting references,"As an officer, I want source references shown so that I can verify the guidance.
+
+**Sprint 1 · Day 3 · EDM-E03 · Should · 1 SP**  
+Primary owner Faizan · UI and review  
+Dependencies (EDM IDs) 08
+
+**Workbook acceptance**
+
+Recommendation view displays retrieved document/source identifiers or excerpts.
+
+**Team verification**
+
+- [ ] Show a clickable or readable SOP excerpt with version and section for each recommendation.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-10 • Recommend next best action,"As an officer, I want a next-action recommendation so that I can process the case consistently.
+
+**Sprint 1 · Day 3 · EDM-E04 · Must · 2 SP**  
+Primary owner Shriyash · Scrum Master, workflow and cloud  
+Dependencies (EDM IDs) 05,08
+
+**Workbook acceptance**
+
+Recommendation uses extracted fields and retrieved SOP context; uncertainty is surfaced. Run it as a LangGraph node; ground recommendation in case data and SOP evidence.
+
+**Team verification**
+
+- [ ] Run the recommend node. Check the allowed action against verified facts and policy. Reject invented actions.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-11 • Draft a customer response,"As an officer, I want a response draft generated so that I can respond efficiently after review.
+
+**Sprint 1 · Day 3 · EDM-E04 · Must · 2 SP**  
+Primary owner Faizan · UI and review  
+Dependencies (EDM IDs) 10,12
+
+**Workbook acceptance**
+
+Draft is grounded in case data and retrieved guidance; no automatic sending. Draft only; no automatic sending. Require human approval before any external communication.
+
+**Team verification**
+
+- [ ] Use approved templates first. Permit a second Gemini call only for eligible complex cases. Verify cited facts. Suppress noise. No dispatch.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-12 • Route incomplete or escalated cases,"As an officer, I want incomplete or sensitive cases flagged so that they are not incorrectly resolved.
+
+**Sprint 1 · Day 3 · EDM-E04 · Must · 2 SP**  
+Primary owner Shriyash · Scrum Master, workflow and cloud  
+Dependencies (EDM IDs) 05,10
+
+**Workbook acceptance**
+
+Workflow returns NEEDS_INFORMATION, ESCALATE or READY_FOR_REVIEW as appropriate. LangGraph routes missing-information or sensitive cases to human review; no automatic external action.
+
+**Team verification**
+
+- [ ] Exercise all three LangGraph routes. Missing evidence, risk and complete cases must reach different outcomes.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-13 • Review and approve response,"As an officer, I want to edit, approve or reject a recommendation so that I control the final response.
+
+**Sprint 1 · Day 4 · EDM-E05 · Must · 2 SP**  
+Primary owner Abhishek · Backend and access  
+Dependencies (EDM IDs) 11,12
+
+**Workbook acceptance**
+
+Reviewer actions are available; approval is explicit; no live email sending. Enforce authenticated officer/reviewer role and record explicit approval/rejection.
+
+**Team verification**
+
+- [ ] Officer edits, approves or rejects a dispute. Agent handles general replies only. Reject stale versions and administrator approval.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-14 • Update case status and retain history,"As an officer, I want status changes and reviewer actions recorded so that progress is traceable.
+
+**Sprint 1 · Day 4 · EDM-E05 · Must · 2 SP**  
+Primary owner Abhishek · Backend and access  
+Dependencies (EDM IDs) 01,13
+
+**Workbook acceptance**
+
+Status, decision, reason and timestamp are persisted. Enforce role-based status updates and retain actor, timestamp and decision audit fields.
+
+**Team verification**
+
+- [ ] Persist actor, decision, reason and time. Reload history. Reject unauthorized transitions and duplicate writes.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
+EDM-15 • Evaluate representative scenarios,"As an administrator, I want a scenario report so that I can identify release risks.
+
+**Sprint 1 · Day 5 · EDM-E06 · Must · 1 SP**  
+Primary owner Om · Intake and files  
+Dependencies (EDM IDs) All Must stories
+
+**Workbook acceptance**
+
+Small labelled test set covers dispute, general query, missing data and escalation; results documented. Include unauthorized access, invalid arguments, prompt-injection/grounding checks and Cloud Run telemetry verification.
+
+**Team verification**
+
+- [ ] Run pytest, case fixtures, role denial, injection tests and telemetry checks. Report outcomes and limitations.
+- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Confirm permissions, safe failures and redacted logs where applicable.
+"
