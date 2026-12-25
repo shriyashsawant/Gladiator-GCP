@@ -13,6 +13,11 @@ CARD = re.compile(r"\b(?:\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{1,7}|\d{4}[ -]?\d{6}[ 
 # "account 1234", "account number is 1234", "A/c no. 1234"
 ACCOUNT = re.compile(r"\b((?:account|acct|a/c)(?: number| no\.?)?(?: is)?[ :#-]*)\d{4,}", re.I)
 
+# A mail with any of these is always read, even if it looks like a notice.
+RISK = re.compile(
+    r"lawyer|court|ombudsman|fraud|unauthori[sz]ed|data breach|social media|the press", re.I
+)
+
 
 def mask(text: str) -> str:
     return CARD.sub("****", ACCOUNT.sub(r"\1****", text))
@@ -20,6 +25,8 @@ def mask(text: str) -> str:
 
 def no_reply_needed(new: NewCase) -> str | None:
     """Why this mail needs no answer, or None. A wrong guess can be restored."""
+    if RISK.search(f"{new.subject} {new.body}"):
+        return None
     if new.sender.lower().startswith(("mailer-daemon@", "postmaster@")):
         return "Delivery failure notice."
     if new.subject.lower().startswith(("automatic reply", "out of office:")):

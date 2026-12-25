@@ -45,9 +45,8 @@ def download_file(
     case = get_store().get(case_id)
     if case is None:
         raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
-    theirs = case.get("assigned_to") == user.user_id
-    if user.role is Role.OFFICER and case.get("category") == "DISPUTE" and not theirs:
-        raise AppError(ErrorCode.FORBIDDEN, "This dispute is not assigned to you.", 403)
+    if user.role is Role.OFFICER and case.get("assigned_to") != user.user_id:
+        raise AppError(ErrorCode.FORBIDDEN, "This case is not assigned to you.", 403)
     data = files.read(case_id, name)
     headers = {
         "Content-Disposition": f'attachment; filename="{name}"',

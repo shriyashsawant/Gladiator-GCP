@@ -2,7 +2,6 @@
 
 import re
 from functools import lru_cache
-from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -36,7 +35,8 @@ def content_type(name: str) -> str:
 @lru_cache
 def bucket() -> Any:
     """One client for the life of the app."""
-    storage = import_module("google.cloud.storage")
+    from google.cloud import storage  # type: ignore[attr-defined]
+
     return storage.Client().bucket(get_settings().bucket)
 
 

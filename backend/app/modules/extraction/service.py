@@ -1,89 +1,97 @@
-"""Read a case's sources and return masked text for the workflow."""
+"""Turns a case's stored files into masked text. No OCR and no model call."""
 
-from collections.abc import Iterable
+import re
 from io import BytesIO
+from pathlib import Path
 
-from unstructured.documents.elements import Element
+from pypdf import PdfReader
+from unstructured.partition.docx import partition_docx
+from unstructured.partition.email import partition_email
+from unstructured.partition.text import partition_text
 
+from app.errors.codes import ErrorCode
+from app.errors.domain import AppError
+from app.modules.cases import files
+from app.modules.cases.store import get_store
 from app.modules.extraction.masking import mask
 from app.modules.extraction.schemas import Extraction, TextElement
-from app.modules.extraction.source import SourceFile, get_source
+
+IMAGES = (".png", ".jpg", ".jpeg", ".webp")  # kept for a person, never read
+# Text that tries to give the AI orders.
+INSTRUCTIONS = re.compile(
+    r"ignore (all |the )?(previous|above) instructions|refund immediately"
+    r"|(show|reveal) your (system )?prompt|you are now",
+    re.IGNORECASE,
+)
+
+Pages = list[tuple[int | None, str]]  # (page number, text)
 
 
-# Convert parsed chunks once, preserving their source and page.
-def _elements(
-    source_id: str, chunks: Iterable[Element], page: int | None = None
-) -> list[TextElement]:
-    result = []
-    for chunk in chunks:
-        text = str(chunk).strip()
-        if text:
-            number = page if page is not None else getattr(chunk.metadata, "page_number", None)
-            result.append(TextElement(source_id=source_id, page=number, text=mask(text)))
-    return result
+# ---- One reader for each file type ----
+# Unstructured splits a file into "elements" (title, paragraph, list item). str() gives the text.
 
 
-# Read selectable PDF text page by page.
-def _pdf(source: SourceFile) -> list[TextElement]:
-    from pypdf import PdfReader
-    from unstructured.partition.text import partition_text
-
-    reader = PdfReader(BytesIO(source.content or b""))
-    if reader.is_encrypted:
-        raise ValueError("Encrypted PDF")
-    elements = []
-    for page_number, page in enumerate(reader.pages, start=1):
-        chunks = partition_text(text=page.extract_text() or "")
-        elements.extend(_elements(source.source_id, chunks, page_number))
-    return elements
+def read_text(data: bytes) -> Pages:
+    return [(None, str(e)) for e in partition_text(text=data.decode("utf-8", errors="replace"))]
 
 
-# Parse each supported source into masked text elements.
-def _partition(source: SourceFile) -> list[TextElement]:
-    if source.parsed_text is not None or source.kind == "text":
-        from unstructured.partition.text import partition_text
-
-        text = source.parsed_text
-        if text is None:
-            text = (source.content or b"").decode("utf-8")
-        return _elements(source.source_id, partition_text(text=text))
-    if source.kind == "pdf":
-        return _pdf(source)
-    content = BytesIO(source.content or b"")
-    if source.kind == "eml":
-        from unstructured.partition.email import partition_email
-
-        chunks = partition_email(file=content)
-    elif source.kind == "docx":
-        from unstructured.partition.docx import partition_docx
-
-        chunks = partition_docx(file=content)
-    else:
-        raise ValueError(f"Unsupported source type: {source.kind}")
-    return _elements(source.source_id, chunks)
+def read_email(data: bytes) -> Pages:
+    # Attachments are saved as their own files at upload, so they are not read twice.
+    elements = partition_email(file=BytesIO(data), process_attachments=False)
+    return [(None, str(e)) for e in elements]
 
 
-# Collect readable text and flag sources needing a person.
+def read_word(data: bytes) -> Pages:
+    return [(None, str(e)) for e in partition_docx(file=BytesIO(data))]
+
+
+def read_pdf(data: bytes) -> Pages:
+    # pypdf reads the selectable text. A scanned page has none, so a person will read it.
+    pages: Pages = []
+    for number, page in enumerate(PdfReader(BytesIO(data)).pages, start=1):
+        pages += [(number, str(e)) for e in partition_text(text=page.extract_text())]
+    return pages
+
+
+READERS = {".txt": read_text, ".eml": read_email, ".docx": read_word, ".pdf": read_pdf}
+
+
+# ---- Read every file of the case ----
+
+
 def extract(case_id: str) -> Extraction:
-    sources = get_source(case_id)
+    case = get_store().get(case_id)
+    if case is None:
+        raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
+
     elements: list[TextElement] = []
     images: list[str] = []
     problems: list[str] = []
-    for source in sources:
-        if source.kind == "image":
-            images.append(source.source_id)
-        elif source.needs_human:
-            problems.append(f"{source.source_id} needs manual review")
-        else:
-            try:
-                elements.extend(_partition(source))
-            except (UnicodeError, ValueError, OSError):
-                problems.append(f"{source.source_id} could not be read")
-    if not elements:
-        problems.append("No readable text was found")
+
+    for path in case.get("files") or [files.path_of(case_id, "message.txt")]:
+        name = Path(path).name
+        suffix = Path(path).suffix.lower()
+        if suffix in IMAGES:
+            images.append(path)
+            continue
+
+        data = files.read(case_id, name)  # a storage failure is raised, not hidden
+        try:
+            pages = READERS[suffix](data)
+        except Exception:  # damaged or unknown file
+            problems.append(f"{name} could not be read")
+            continue
+
+        if not pages:
+            problems.append(f"{name} has no readable text")
+        if any(INSTRUCTIONS.search(text) for _, text in pages):
+            problems.append(f"{name} contains instructions aimed at the AI")
+        elements += [TextElement(source_id=name, page=n, text=mask(text)) for n, text in pages]
+
+    # Any problem sends the case to a person.
     return Extraction(
         elements=elements,
         needs_human=bool(problems),
         image_refs=images,
-        reason="; ".join(problems) if problems else None,
+        reason="; ".join(problems) or None,
     )

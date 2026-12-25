@@ -10,14 +10,12 @@ WORKDIR /app
 COPY backend/pyproject.toml ./
 COPY backend/app ./app
 RUN pip install --no-cache-dir .
+# Unstructured needs this language model; fetch it now, not while running.
 RUN python -m spacy download en_core_web_sm
 COPY --from=web /web/out ./static
 COPY dataset/sops ./sops
 COPY dataset/policies ./policies
 COPY dataset/history.jsonl dataset/synthetic_world_fixtures.jsonl ./
-COPY dataset/pipeline_inputs.jsonl dataset/expected_outcomes.jsonl \
-     dataset/unstructured_fixture_outputs.jsonl ./dataset/
-ENV MOCK_DATASET_PATH=/app/dataset
 ENV RECORDS_PATH=synthetic_world_fixtures.jsonl
 # Bake in the free embedding model: the app user has no home folder to download it into.
 ENV HOME=/app/home
