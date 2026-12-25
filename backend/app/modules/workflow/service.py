@@ -4,7 +4,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
-from app.core.identity import User
+from app.core.identity import Role, User
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 from app.modules.cases.schemas import CaseStatus, Review
@@ -16,7 +16,8 @@ from app.modules.workflow.graph import build_graph
 Graph = CompiledStateGraph[Any, Any, Any, Any]
 
 
-LOCK_SECONDS = 300  # Cloud Run's default request timeout
+# Longer than Cloud Run's request timeout (set to 120s), so a run cannot outlive its lock.
+LOCK_SECONDS = 300
 DECIDED = (CaseStatus.APPROVED, CaseStatus.REJECTED)
 
 
@@ -40,12 +41,16 @@ def _lock(saver: CaseCheckpoint, case_id: str) -> dict[str, Any]:
     return case
 
 
-def process(case_id: str) -> Recommendation:
+def process(case_id: str, user: User) -> Recommendation:
     """Run the graph up to the human review, continuing from the checkpoint if a run failed."""
     saver = get_checkpointer()
     # A second click or a second instance cannot pay Gemini twice.
     case = _lock(saver, case_id)
     try:
+        owner = case.get("assigned_to")
+        if user.role is Role.OFFICER and owner and owner != user.user_id:
+            message = "This case is assigned to another officer."
+            raise AppError(ErrorCode.FORBIDDEN, message, 403)
         graph = build_graph(saver)
         thread: RunnableConfig = {"configurable": {"thread_id": case_id}}
         unfinished = graph.get_state(thread).next

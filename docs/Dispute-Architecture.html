@@ -194,11 +194,11 @@ Concurrency  stale case version → HTTP 409 → reload before deciding</pre>
 <div class=flow>
 <div class="D"><b>GitHub Actions</b>Test and build</div>
 <div class="D"><b>Artifact Registry</b>Immutable image</div>
-<div class="D"><b>Cloud Run</b>Static UI + FastAPI</div>
+<div class="D"><b>Cloud Run (two services, one image)</b>Static UI + FastAPI; SOP indexing</div>
 <div class="D"><b>Managed services</b>Firestore, storage, Vertex</div>
 </div>
 <p>Export the Next.js dashboard as static assets served by FastAPI. Use client-side case routes such as /case?id=… and avoid server-only Next.js features. One image, one backend process per instance. Start at zero minimum instances, two maximum and two concurrent requests per instance. Measure cold starts and memory before raising limits.</p>
-<aside>Cloud Run local storage is temporary. ChromaDB runs inside the app and its index is built from the SOP files at startup. SQLite holds reference data rebuilt with each deployment; the app records nothing in it. Everything the app writes goes to Firestore or Cloud Storage.</aside>
+<aside>Cloud Run local storage is temporary. ChromaDB runs inside the app, loaded from the index file the SOP service writes to Cloud Storage. SQLite holds reference data rebuilt with each deployment; the app records nothing in it. Everything the app writes goes to Firestore or Cloud Storage.</aside>
 <p>Serve only the UI shell publicly. Sign-in issues a JWT; every business API verifies it and checks the role. Deny direct browser database access. Use least-privilege runtime IAM, and no static keys.</p>
 <p>Set up resources in the GCP console. Configure region, model ID, bucket, database, feature flags per environment. Set token limits, daily model quotas and budget alerts. Logs include trace ID, stage, duration, attempt, version and reason code. Exclude bodies and prompts. Alert on failures, denied actions, retrieval misses and token spikes.</p>
 <p>Before release, test backups and restore, data expiry across all stores, role revocation, concurrent review and a failed revision. To roll back, restore the previous image and SOP files, smoke-test, then resume. Confirm retention, region and escalation times with the SME before using real data.</p>

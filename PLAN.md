@@ -188,7 +188,7 @@ cd web && npm run dev
 Sign in with `POST /api/login` as `agent`, `officer` or `admin` with that user's password (`AGENT_PASSWORD` and so on), then send
 the token as `Authorization: Bearer <token>`.
 
-Deploy (GCP console): enable Cloud Run, Vertex AI, Firestore and Cloud Storage; create the bucket, set Cloud Run maximum instances to 2,
+Deploy (GCP console): enable Cloud Run, Vertex AI, Firestore and Cloud Storage; create the bucket, set Cloud Run maximum instances to 2 and request timeout to 120s,
 the Firestore database and a service account for the app; put `JWT_SECRET` and the three passwords in
 Secret Manager; build `infra/Dockerfile`; deploy the image, then deploy it again as the SOP service
 (`docs/DATA_FLOW.md` section 8).
