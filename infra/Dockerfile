@@ -10,6 +10,8 @@ WORKDIR /app
 COPY backend/pyproject.toml ./
 COPY backend/app ./app
 RUN pip install --no-cache-dir .
+# Unstructured needs this language model; fetch it now, not while running.
+RUN python -m spacy download en_core_web_sm
 COPY --from=web /web/out ./static
 COPY dataset/sops ./sops
 COPY dataset/policies ./policies
