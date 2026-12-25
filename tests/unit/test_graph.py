@@ -254,3 +254,21 @@ def test_temporary_errors_are_tried_three_times(
 
 def test_our_own_errors_are_not_retried() -> None:
     assert not is_temporary(not_built("EDM-05"))
+
+
+def test_a_second_run_of_the_same_case_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    general(monkeypatch)
+    analyze = triage.analyze
+    refused: list[int] = []
+
+    def click_again(found: Extraction) -> Analysis:
+        with pytest.raises(AppError) as busy:
+            service.process("c1")
+        refused.append(busy.value.http_status)
+        return analyze(found)
+
+    monkeypatch.setattr(triage, "analyze", click_again)
+    service.process("c1")
+    assert refused == [409]
+    with service.only_one("c1"):
+        pass  # released after the run

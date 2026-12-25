@@ -278,6 +278,7 @@ Decide what to DO with the case. This is `recommend`: fixed rules, no AI.
 
 ## Done when
 - [ ] Each sample dispute gets an allowed action with its reason.
+- [ ] Read order, payment and delivery facts with `records.repository.find_order`; the data is already loaded.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -336,6 +337,7 @@ The graph sends each case down the right path.
 - [ ] Checkpoints and 3 tries are already in the base. Show them working: break a step, run again, and it continues without repeating Gemini.
 - [ ] Check it against real Firestore on Cloud Run.
 - [ ] The review pause (`interrupt`) is in the base. Show a case pausing, then resuming after the decision, including after an app restart.
+- [ ] Deploy with Cloud Run maximum instances 1: the one-run-per-case lock lives in the app.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 

@@ -92,6 +92,8 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> review
 - Running a failed case again continues from the checkpoint, so finished Gemini calls are not repeated.
 - The Gemini and Firestore steps get 3 tries (waits of about 1s and 2s). Our own errors are not
   retried. Turn off the Gemini client's own retries, or the tries multiply.
+- One run per case at a time (a lock in the app, so one Cloud Run instance).
+- Orders and payments load into SQLite at startup (`modules/records`); `make db` builds it by hand.
 - The decision is one transaction: check the version, update the case, add one history record and
   clear the checkpoint.
 - `review` pauses every case except noise. Before resuming, the API checks role, assigned officer
@@ -174,6 +176,6 @@ cd web && npm run dev
 Sign in with `POST /api/login` as `agent`, `officer` or `admin` with your `DEMO_PASSWORD`, then send
 the token as `Authorization: Bearer <token>`.
 
-Deploy (GCP console): enable Cloud Run, Vertex AI, Firestore and Cloud Storage; create the bucket,
+Deploy (GCP console): enable Cloud Run, Vertex AI, Firestore and Cloud Storage; create the bucket, set Cloud Run maximum instances to 1,
 the Firestore database and a service account for the app; put `JWT_SECRET` and `DEMO_PASSWORD` in
 Secret Manager; build `infra/Dockerfile`; deploy the image.

@@ -5,5 +5,7 @@ setup:
 	cd web && npm install
 run:
 	set -a && . ./.env && set +a && cd backend && .venv/bin/uvicorn app.main:app --reload
+db:
+	cd backend && .venv/bin/python -m app.modules.records.repository
 check:
 	cd backend && .venv/bin/ruff check . ../tests && .venv/bin/mypy app && .venv/bin/pytest -q
