@@ -3,6 +3,7 @@ name = "edm-backend"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = ["fastapi>=0.115", "uvicorn>=0.32", "pydantic>=2.9", "pydantic-settings>=2.6", "python-multipart>=0.0.17", "pyjwt>=2.9",
+  "google-cloud-firestore",
   "langgraph>=0.2", "langchain-core>=0.3", "langchain-google-genai>=2", "langchain-chroma>=0.1"]
 
 [project.optional-dependencies]

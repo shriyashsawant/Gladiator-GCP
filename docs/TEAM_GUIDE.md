@@ -23,8 +23,12 @@ payments, demo users) and ChromaDB (SOPs, policies, past cases) are only read by
 | History | What was recommended and what the person chose | Firestore `cases/{id}/history` | Yes, only added to |
 
 The case is saved four times: masked email, after Gemini's analysis, after the recommendation and
-draft, after the human decision. We do **not** use LangGraph checkpointing; a rerun reuses the saved
-analysis. `recommend` decides what to do (rules); `draft` writes what to say.
+draft, after the human decision.
+
+**If a run fails:** the Gemini and save steps are tried 3 times. If it still fails, press Retry (run
+the case again): LangGraph continues from the checkpoint. A checkpoint is one Firestore document per
+case, written after save, analyze and draft, and deleted when the run succeeds.
+`recommend` decides what to do (rules); `draft` writes what to say.
 
 This is the design. The saving code is story 14 and is not built yet.
 

@@ -25,12 +25,12 @@ def finish(state: CaseState) -> CaseState:
 
 
 def analyze(state: CaseState) -> CaseState:
-    saved = cases.load_analysis(state["case_id"])
-    if saved:
-        return {"analysis": saved}
-    analysis = triage.analyze(state["extraction"])
-    cases.save_analysis(state["case_id"], analysis)
-    return {"analysis": analysis}
+    return {"analysis": triage.analyze(state["extraction"])}
+
+
+def record(state: CaseState) -> CaseState:
+    cases.save_analysis(state["case_id"], state["analysis"])
+    return {}
 
 
 def retrieve(state: CaseState) -> CaseState:

@@ -77,6 +77,7 @@ The screens: sign in, see the inbox, open a case.
 - [ ] The most urgent case is at the top and says why.
 - [ ] Restore brings back an email wrongly marked as needing no reply.
 - [ ] Attached images appear only to a signed-in reviewer.
+- [ ] A case whose run failed shows a Retry button that runs it again.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -134,6 +135,7 @@ Ask Gemini once what the email is about.
 ## Done when
 - [ ] Sample emails come back as dispute, general query or no action.
 - [ ] An unclear email goes to a person.
+- [ ] The Gemini client's own retries are off; the graph does the 3 tries.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -299,6 +301,7 @@ Write what to SAY to the customer. This is `draft`.
 ## Done when
 - [ ] A ready case gets a draft that quotes only facts in the case.
 - [ ] Fraud, escalated and noise cases get no draft.
+- [ ] The Gemini client's own retries are off; the graph does the 3 tries.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -325,6 +328,8 @@ The graph sends each case down the right path.
 
 ## Done when
 - [ ] Three sample emails reach the three outcomes.
+- [ ] Checkpoints and 3 tries are already in the base. Show them working: break a step, run again, and it continues without repeating Gemini.
+- [ ] Check it against real Firestore on Cloud Run.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -377,12 +382,12 @@ Save every case and its history in Firestore. Files go to Cloud Storage; SQLite 
 1. **Day 1:** build a simple case store, because everyone needs it.
 2. Save four times, one batch each: the masked case before AI, the analysis after Gemini, the recommendation and draft, then the human decision. Running a save twice must be safe.
 3. History records the recommended action and draft beside the chosen action and final text, with who, when and why. Only add, never edit.
-4. A rerun reuses the saved analysis.
+4. Checkpoints are already handled by the graph; the case record does not need to resume anything.
 5. Add routes to open an attached file and to restore a suppressed case.
 
 ## Done when
 - [ ] History reloads and shows what was recommended and what was chosen.
-- [ ] A rerun does not call Gemini for classification again.
+- [ ] Saving the same step twice changes nothing.
 - [ ] A role that is not allowed cannot change the status.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
