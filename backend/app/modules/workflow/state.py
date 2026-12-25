@@ -14,3 +14,4 @@ class CaseState(TypedDict, total=False):
     sops: SopSearchResult
     recommendation: Recommendation
     draft: Draft
+    escalated: bool

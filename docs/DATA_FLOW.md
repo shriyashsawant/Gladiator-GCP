@@ -100,8 +100,7 @@ is in `SAVE_BEFORE`. `get_tuple` turns the stored bytes back into the state.
 ### Run and resume
 ```text
 process(case_id)
-  lock the case (one run at a time)
-  read the case document                no document -> 404
+  lock and read the case document       locked -> 409, no document -> 404
   paused at review?                     yes -> refuse (409)
   checkpoint with a step left to run?   yes -> continue from it
   else status is RECEIVED?              yes -> start from the beginning
@@ -116,6 +115,12 @@ graph.invoke({"case_id": case_id}, thread, durability="sync")   # start
 graph.invoke(None, thread, durability="sync")                   # continue after a failure
 graph.invoke(Command(resume=decision), thread)                  # continue after the person
 ```
+The lock is `locked_until` on the case (5 minutes). The last save clears it; a failed run clears it
+on the way out. So a run costs 1 read and 4 writes.
+
+**Escalate:** the decision `escalate` records history, sets `ESCALATE` and pauses again for the
+officer.
+
 `thread` is `{"configurable": {"thread_id": case_id}}`. `durability="sync"` saves before the next step
 starts.
 
@@ -137,23 +142,22 @@ errors (`AppError`) are not retried. Then the request fails and someone runs the
 A new file: call `forget(case_id)`. It clears the checkpoint, sets `RECEIVED` and raises `version`.
 
 ## 4. Cloud Storage
-Holds files. Firestore keeps only their names. **Not written yet** (Om), and
-`google-cloud-storage` still has to be added to `backend/pyproject.toml`.
+Holds files. Firestore keeps only their names. The helper is `cases/files.py`:
 ```text
 gs://<bucket>/cases/DSP-00001/original.eml      uploaded mail
 gs://<bucket>/cases/DSP-00001/message.txt       a form submission
 gs://<bucket>/cases/DSP-00001/photo.jpg         attachment
+gs://<bucket>/sops/SOP-PAY-04.md                published SOPs
 ```
 ```python
-from google.cloud import storage
+from app.modules.cases import files
 
-bucket = storage.Client().bucket(settings.bucket)     # add `bucket` to core/settings.py
-bucket.blob(f"cases/{case_id}/original.eml").upload_from_string(data, content_type="message/rfc822")
-data = bucket.blob(f"cases/{case_id}/original.eml").download_as_bytes()
-names = [b.name for b in bucket.list_blobs(prefix=f"cases/{case_id}/")]
+files.save("DSP-00001", "original.eml", data)    # returns cases/DSP-00001/original.eml
+files.read("DSP-00001", "original.eml")          # bytes
 ```
-The bucket is private: no public access. The browser gets a file through the API after a role check.
-For local work without GCP, save under a local folder behind the same two functions (save, read).
+With `BUCKET` empty, files go to the local folder `FILES_DIR` (`/tmp/edm-files`). Unsafe names and
+types are refused. The bucket is private; a browser downloads through
+`GET /api/cases/{id}/files/{name}`, which checks the role and, for a dispute, the assigned officer.
 
 ## 5. SQLite
 A single file, `/tmp/edm.db`, built from `dataset/synthetic_world_fixtures.jsonl` when the app starts
@@ -186,26 +190,21 @@ Runs inside the app; no server. It finds text by meaning. **Not written yet** (V
 | `history` | `dataset/history.jsonl` | `HIST-001` | dispute_type, decision |
 
 ```python
-from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
 from langchain_chroma import Chroma
-from langchain_core.embeddings import Embeddings
+from app.core.models import embeddings
 
-class Local(Embeddings):                      # all-MiniLM-L6-v2, runs on the CPU, free
-    model = DefaultEmbeddingFunction()
-    def embed_documents(self, texts):
-        return [vector.tolist() for vector in self.model(texts)]
-    def embed_query(self, text):
-        return self.embed_documents([text])[0]
-
-sops = Chroma(collection_name="sops", embedding_function=Local())        # in memory
+sops = Chroma(collection_name="sops", embedding_function=embeddings())   # in memory
 sops.add_texts(texts, metadatas=metadatas, ids=ids)                      # at start, once
 found = sops.similarity_search_with_score("charged twice", k=3)          # smaller score = closer
 ```
-**On GCP, two traps:**
-- The model (about 80 MB) downloads on first use into the home folder. The container user has no
-  home folder, so download it while building the image and set `HOME` to a readable folder.
-- The image copies the data to `/app/sops`, `/app/policies` and `/app/history.jsonl`, while locally it
-  is under `../dataset/`. Make the paths settings, as `records_path` is.
+`embeddings()` uses Vertex `text-embedding-005` when `GCP_PROJECT_ID` is set and reachable, otherwise
+the free local `all-MiniLM-L6-v2`. It chooses once: the two cannot be mixed in one index. The
+Dockerfile already downloads the local model.
+
+For Gemini: `structured(Analysis).invoke(prompt)` from `app.core.models`.
+
+**On GCP:** the image copies the data to `/app/sops`, `/app/policies` and `/app/history.jsonl`, while
+locally it is under `../dataset/`. Make the paths settings, as `records_path` is.
 
 ## 7. GCP setup (console)
 | Step | What |
@@ -216,7 +215,7 @@ found = sops.similarity_search_with_score("charged twice", k=3)          # small
 | Service account | `roles/datastore.user`, `roles/storage.objectUser` (on the bucket), `roles/aiplatform.user`, `roles/secretmanager.secretAccessor` |
 | Secrets | `JWT_SECRET`, `DEMO_PASSWORD` |
 | Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 1**, 2 GiB memory to start |
-| Environment | `APP_ENV=prod`, the bucket name, the Vertex region |
+| Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `EVENTS_AUDIENCE`, `EVENTS_SERVICE_ACCOUNT` |
 | Access | Allow public requests; the app's own login protects it |
 | Firestore index | `status` + `act_by`; turn off indexing for the `checkpoint` field |
 
@@ -226,21 +225,22 @@ No key files: on Cloud Run the clients sign in as the service account. On a lapt
 Cloud Run's disk is memory: it is emptied on restart and counts against the memory limit. For the
 demo day, set minimum instances to 1 so the first request is not slow.
 
-## 8. New mail and triggers
-**Do we need Eventarc on Cloud Storage? No, not for this project.**
+## 8. Triggers
+**New mail: no trigger.** Every email arrives through our API, so it stores the file and calls
+`process(case_id)` itself.
 
-Every email arrives through our own API, so the app already knows: it stores the file, then calls
-`process(case_id)` in the same request. No mailbox connection is in scope.
-
-A trigger would add:
-- Eventarc carries Cloud Storage events over Pub/Sub, which we left out of scope.
-- Events can arrive more than once, so duplicates must be handled.
-- One event per file: an email with three attachments fires several times.
-- Another endpoint to secure, and no user waiting to see an error.
-
-It becomes worth it only if **another system** drops mail straight into the bucket. Then: Eventarc
-trigger on "object finalized", filtered in code to `original.eml`, calling a protected endpoint that
-creates the case once and runs `process`.
+**SOP files: Eventarc.** Publishing a file to `gs://<bucket>/sops/` rebuilds the search index.
+```text
+upload -> Cloud Storage -> Eventarc (object finalized) -> POST /api/events/sops -> retrieval.reindex()
+```
+- The route is built (`retrieval/events.py`). It accepts only a Google-signed token from
+  `EVENTS_SERVICE_ACCOUNT` for `EVENTS_AUDIENCE`, and ignores files outside `sops/`.
+- `reindex()` is Vanik's: load `sops/` from the bucket, so a restart sees the same SOPs. It must be
+  safe to run twice, because events can be delivered more than once.
+- Console: enable Eventarc and Pub/Sub; create a trigger on the bucket for "object finalized" to the
+  Cloud Run service, path `/api/events/sops`, with its own service account
+  (`roles/eventarc.eventReceiver`, `roles/run.invoker`); give the Cloud Storage service agent
+  `roles/pubsub.publisher`. **Not yet set up or tested.**
 
 ## 9. Person by person
 The chain: Om (files) -> Pankaj (text, facts) -> Vanik (rules) -> Shriyash (action) -> Faizan (reply,

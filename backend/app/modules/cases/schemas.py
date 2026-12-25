@@ -36,6 +36,7 @@ class Decision(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
     EDIT = "edit"
+    ESCALATE = "escalate"  # hand a dispute to an officer; it stays waiting
 
 
 class Review(BaseModel):

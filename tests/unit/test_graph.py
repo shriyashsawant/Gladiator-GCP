@@ -86,6 +86,11 @@ class Counting(MemoryDocuments):
         self.writes += 1
         super().write(key, fields)
 
+    def claim(self, key: str, seconds: int) -> dict[str, Any] | None:
+        self.reads += 1  # a lock is one read and one write
+        self.writes += 1
+        return super().claim(key, seconds)
+
 
 def use(monkeypatch: pytest.MonkeyPatch) -> Counting:
     """A new saver for every request, as after a restart. Only the documents survive."""
@@ -109,11 +114,11 @@ def fail(*_: object) -> None:
     raise ValueError("down")
 
 
-def test_a_run_reads_once_and_writes_three_times(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_run_reads_once_and_writes_four_times(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
     service.process("c1")
     case = documents.data["c1"]
-    assert (documents.reads, documents.writes) == (1, 3)
+    assert (documents.reads, documents.writes) == (1, 4)  # the lock, then three saves
     assert case["status"] == "READY_FOR_REVIEW" and case["category"] == "GENERAL_QUERY"
     assert case["draft"]["draft_text"] == "t" and case["checkpoint"]
 
@@ -122,7 +127,7 @@ def test_noise_is_not_sent_for_review(monkeypatch: pytest.MonkeyPatch) -> None:
     fake(monkeypatch, Category.NON_ACTIONABLE, CaseStatus.ESCALATE, False)
     documents = use(monkeypatch)
     service.process("c1")
-    assert documents.writes == 2
+    assert documents.writes == 3
     assert documents.data["c1"]["status"] == "SUPPRESSED"
     assert documents.data["c1"]["checkpoint"] is None
 
@@ -258,7 +263,7 @@ def test_our_own_errors_are_not_retried() -> None:
 
 
 def test_a_second_run_of_the_same_case_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    general(monkeypatch)
+    documents = general(monkeypatch)
     analyze = triage.analyze
     refused: list[int] = []
 
@@ -271,8 +276,7 @@ def test_a_second_run_of_the_same_case_is_refused(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(triage, "analyze", click_again)
     service.process("c1")
     assert refused == [409]
-    with service.only_one("c1"):
-        pass  # released after the run
+    assert documents.data["c1"]["locked_until"] is None  # unlocked by the last save
 
 
 def test_the_saved_case_has_everything_the_case_page_needs(
@@ -285,3 +289,29 @@ def test_the_saved_case_has_everything_the_case_page_needs(
     service.process("c1")
     page = CaseDetail.model_validate(documents.data["c1"])
     assert page.analysis and page.sops and page.recommendation and page.draft
+
+
+def test_a_failed_run_unlocks_the_case(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    monkeypatch.setattr(drafts, "write_draft", fail)
+    with pytest.raises(ValueError):
+        service.process("c1")
+    assert documents.data["c1"]["locked_until"] is None
+
+
+def test_an_escalated_case_waits_for_the_officer(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    service.process("c1")
+    seen: list[Decision] = []
+
+    def record(case_id: str, review: Review, *_: object) -> None:
+        seen.append(review.decision)
+
+    monkeypatch.setattr(cases, "save_decision", record)
+    service.decide("c1", APPROVE.model_copy(update={"decision": Decision.ESCALATE}), "agent")
+    assert documents.data["c1"]["status"] == "ESCALATE" and documents.data["c1"]["checkpoint"]
+    service.decide("c1", APPROVE, "officer")
+    assert seen == [Decision.ESCALATE, Decision.APPROVE]
+    with pytest.raises(AppError):
+        documents.data["c1"]["status"] = "APPROVED"
+        service.decide("c1", APPROVE, "officer")

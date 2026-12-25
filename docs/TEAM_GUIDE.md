@@ -105,7 +105,7 @@ Load the SOPs, customer policies and past cases into ChromaDB and return the one
 
 ### Story 07, day 1: Load SOPs, policies, past cases (#8)
 - **Work in:** `backend/app/modules/retrieval (router.py reindex; add service code)`
-- **Do:** Three ChromaDB collections from dataset/sops, dataset/policies and dataset/history.jsonl, using a local embedding model.
+- **Do:** Three ChromaDB collections from dataset/sops, dataset/policies and dataset/history.jsonl, using `core.models.embeddings()`; write `reindex()` to load `sops/` from the bucket.
 
 ### Story 08, day 3: Search (#9)
 - **Work in:** `backend/app/modules/retrieval/service.py (search)`
@@ -151,7 +151,7 @@ The case record, the history, the review action and access checks. Sign-in is al
 
 ### Story 13, day 4: Review and approve (#14)
 - **Work in:** `backend/app/modules/cases/service.py (check_review)`
-- **Do:** Approve, edit, or reject and choose another action. Officer for disputes, agent for general queries. Old version is rejected.
+- **Do:** Approve, edit, reject and choose another action, or escalate. Officer for disputes; agent for general queries and escalating. Old version is rejected.
 
 ### Story 14, day 4: Status and history (#15)
 - **Work in:** `backend/app/modules/cases/service.py and router.py (case_history)`

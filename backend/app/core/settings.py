@@ -11,6 +11,16 @@ class Settings(BaseSettings):
     sqlite_path: str = "/tmp/edm.db"
     records_path: str = "../dataset/synthetic_world_fixtures.jsonl"
     static_dir: str = "static"
+    gcp_project_id: str = ""  # empty: local run with the free embedding model
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_location: str = "global"
+    embedding_model: str = "text-embedding-005"
+    embedding_location: str = "us-central1"
+    gemini_api_key: str = ""  # optional free-tier fallback; synthetic data only
+    bucket: str = ""  # empty: files are kept in files_dir
+    files_dir: str = "/tmp/edm-files"
+    events_audience: str = ""  # URL Eventarc calls
+    events_service_account: str = ""
 
 
 @lru_cache
