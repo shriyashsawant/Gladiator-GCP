@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from email.message import EmailMessage
 from io import BytesIO
 from pathlib import Path
 
@@ -76,3 +77,36 @@ def test_private_numbers_are_hidden_and_order_details_kept() -> None:
     assert mask("my password is abc123") == "my password is ****"
     kept = "Order 9876543210, transaction 234567890123, 2026-12-01 2026-12-03"
     assert mask(kept) == kept
+
+
+def test_text_after_a_photo_and_in_a_forwarded_email_is_read() -> None:
+    forwarded = EmailMessage()
+    forwarded["Subject"] = "old"
+    forwarded.set_content("The kettle arrived broken.")
+    after = EmailMessage()
+    after.set_content("Please replace it.")
+    email = EmailMessage()
+    email.set_content("See the photo.")
+    email.make_mixed()
+    email.add_attachment(b"\x89PNG", maintype="image", subtype="png", filename="p.png")
+    email.attach(after)
+    email.add_attachment(forwarded)
+    result = read(original_eml=email.as_bytes())
+    assert [e.text for e in result.elements] == [
+        "See the photo.",
+        "Please replace it.",
+        "The kettle arrived broken.",
+    ]
+
+
+def test_an_html_email_is_read_without_its_scripts() -> None:
+    email = EmailMessage()
+    email.set_content("<p>Parcel missing</p><script>steal()</script>", subtype="html")
+    result = read(original_eml=email.as_bytes())
+    assert [e.text for e in result.elements] == ["Parcel missing"]
+
+
+def test_the_subject_is_read_and_masked() -> None:
+    paths = [files.save("c1", "message.txt", b"please help")]
+    get_store().write("c1", {"files": paths, "subject": "Charged twice, PAN ABCDE1234F"})
+    assert [e.text for e in extract("c1").elements] == ["Charged twice, PAN ****", "please help"]

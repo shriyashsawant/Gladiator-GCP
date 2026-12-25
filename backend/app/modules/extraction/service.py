@@ -1,12 +1,17 @@
 """Turns a case's stored files into masked text. No OCR and no model call."""
 
 import re
+from collections.abc import Iterator
+from email import policy
+from email.message import EmailMessage
+from email.parser import BytesParser
 from io import BytesIO
 from pathlib import Path
+from typing import cast
 
 from pypdf import PdfReader
 from unstructured.partition.docx import partition_docx
-from unstructured.partition.email import partition_email
+from unstructured.partition.html import partition_html
 from unstructured.partition.text import partition_text
 
 from app.errors.codes import ErrorCode
@@ -35,10 +40,25 @@ def read_text(data: bytes) -> Pages:
     return [(None, str(e)) for e in partition_text(text=data.decode("utf-8", errors="replace"))]
 
 
+def _email_elements(part: EmailMessage) -> Iterator[object]:
+    """Every piece of body text, including text after a photo and forwarded emails."""
+    if part.is_multipart():
+        children = cast(list[EmailMessage], part.get_payload())
+        if part.get_content_type() == "multipart/alternative":  # the same text twice: take one
+            plain = [c for c in children if c.get_content_type() == "text/plain"]
+            children = plain or children[-1:]
+        for child in children:
+            yield from _email_elements(child)
+    elif not part.get_filename():  # attachments are saved as their own files at upload
+        if part.get_content_type() == "text/plain":
+            yield from partition_text(text=part.get_content())
+        elif part.get_content_type() == "text/html" and part.get_content().strip():
+            yield from partition_html(text=part.get_content())
+
+
 def read_email(data: bytes) -> Pages:
-    # Attachments are saved as their own files at upload, so they are not read twice.
-    elements = partition_email(file=BytesIO(data), process_attachments=False)
-    return [(None, str(e)) for e in elements]
+    message = BytesParser(policy=policy.default).parsebytes(data)
+    return [(None, str(e)) for e in _email_elements(message)]
 
 
 def read_word(data: bytes) -> Pages:
@@ -56,6 +76,19 @@ def read_pdf(data: bytes) -> Pages:
 READERS = {".txt": read_text, ".eml": read_email, ".docx": read_word, ".pdf": read_pdf}
 
 
+# ---- Check and mask the text ----
+
+
+def _checked(name: str, pages: Pages) -> tuple[list[TextElement], list[str]]:
+    """(masked text, reasons a person must look)."""
+    problems = []
+    if not pages:
+        problems.append(f"{name} has no readable text")
+    if any(INSTRUCTIONS.search(text) for _, text in pages):
+        problems.append(f"{name} contains instructions aimed at the AI")
+    return [TextElement(source_id=name, page=n, text=mask(t)) for n, t in pages], problems
+
+
 # ---- Read every file of the case ----
 
 
@@ -67,6 +100,11 @@ def extract(case_id: str) -> Extraction:
     elements: list[TextElement] = []
     images: list[str] = []
     problems: list[str] = []
+
+    # The subject often says what the body does not.
+    if case.get("subject"):
+        found, issues = _checked("subject", [(None, case["subject"])])
+        elements, problems = found, issues
 
     for path in case.get("files") or [files.path_of(case_id, "message.txt")]:
         name = Path(path).name
@@ -82,11 +120,9 @@ def extract(case_id: str) -> Extraction:
             problems.append(f"{name} could not be read")
             continue
 
-        if not pages:
-            problems.append(f"{name} has no readable text")
-        if any(INSTRUCTIONS.search(text) for _, text in pages):
-            problems.append(f"{name} contains instructions aimed at the AI")
-        elements += [TextElement(source_id=name, page=n, text=mask(text)) for n, text in pages]
+        found, issues = _checked(name, pages)
+        elements += found
+        problems += issues
 
     # Any problem sends the case to a person.
     return Extraction(
