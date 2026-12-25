@@ -112,6 +112,8 @@ Turn the email and documents into clean text, with card numbers hidden.
 ## Done when
 - [ ] No full card number appears in the saved case or in the Gemini request.
 - [ ] An unreadable scan is held for a person.
+- [ ] Flag instructions aimed at the AI (""ignore previous instructions"", ""refund immediately"", ""show your prompt"", ""you are now""): a person handles it, no draft.
+- [ ] A detail that is not in the mail stays empty and goes in `missing_facts`. Never invent one.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -142,6 +144,7 @@ Ask Gemini once what the email is about.
 - [ ] An unclear email goes to a person.
 - [ ] The Gemini client's own retries are off; the graph does the 3 tries.
 - [ ] Call Gemini with `core.models.structured(Analysis)` (model and free fallback are set up).
+- [ ] Confidence below 0.65 sets `uncertain`, so there is no draft.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -171,6 +174,7 @@ Code checks Gemini's answer, lists what is missing and sets the final priority a
 - [ ] An unauthorised charge is High even if Gemini suggested Low.
 - [ ] A double charge is Medium, with a 4 hour deadline.
 - [ ] Put `act_by` and `reasons` on the `Analysis`; the saver stores them.
+- [ ] Code checks risk words whatever Gemini says (lawyer, court, ombudsman, fraud, unauthorised, data breach, press or social media threats): HIGH, no draft.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -200,7 +204,7 @@ Load the rules into ChromaDB so they can be searched by meaning.
 - [ ] All three collections load with no paid service.
 - [ ] Each result can be traced to its document and section.
 - [ ] Use `core.models.embeddings()`.
-- [ ] Write `retrieval.service.reindex()`: load `sops/` from the bucket, safe to run twice. Eventarc calls it.
+- [ ] Write `retrieval.service.reindex()`: read `sops/`, split, call `index_file.publish()`; safe to run twice. It runs in the separate SOP service.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -229,6 +233,8 @@ For one case, find the rules that apply.
 ## Done when
 - [ ] A double charge returns SOP-PAY-04 and the duplicate charge policy.
 - [ ] An unrelated question returns `no_match`.
+- [ ] Load the index with `retrieval/index_file.latest()` (docs/DATA_FLOW.md section 8).
+- [ ] A match below 0.25 similarity (1 minus cosine distance) is weak. Tune the number on our data.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -342,7 +348,7 @@ The graph sends each case down the right path.
 - [ ] Check it against real Firestore on Cloud Run.
 - [ ] The review pause (`interrupt`) is in the base. Show a case pausing, then resuming after the decision, including after an app restart.
 - [ ] Deploy with Cloud Run maximum instances 1: the one-run-per-case lock lives in the app.
-- [ ] Set up the Eventarc trigger for the bucket's `sops/` folder (docs/DATA_FLOW.md section 8).
+- [ ] Deploy the SOP service (same image, second Cloud Run service) and its Eventarc trigger (docs/DATA_FLOW.md section 8).
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -434,6 +440,7 @@ Check the whole thing works, and report honestly.
 
 ## Done when
 - [ ] A short report with results and limitations.
+- [ ] Add test emails: instructions aimed at the AI, legal threat, data breach, missing invoice number, unreadable attachment, plain general question.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 

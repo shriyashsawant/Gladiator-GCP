@@ -11,7 +11,6 @@ from app.modules.auth.router import router as auth_router
 from app.modules.cases.router import router as cases_router
 from app.modules.intake.router import router as intake_router
 from app.modules.records import repository as records
-from app.modules.retrieval.events import router as events_router
 from app.modules.retrieval.router import router as retrieval_router
 from app.modules.workflow.router import router as workflow_router
 
@@ -30,8 +29,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     app = FastAPI(title="Email Dispute Management", lifespan=lifespan)
     register_handlers(app)
-    routers = (auth_router, intake_router, cases_router, workflow_router, retrieval_router)
-    for router in (*routers, events_router):
+    for router in (auth_router, intake_router, cases_router, workflow_router, retrieval_router):
         app.include_router(router)
     app.add_api_route("/api/health", health)
     static = Path(get_settings().static_dir)

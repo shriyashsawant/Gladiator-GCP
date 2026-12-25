@@ -105,7 +105,7 @@ Load the SOPs, customer policies and past cases into ChromaDB and return the one
 
 ### Story 07, day 1: Load SOPs, policies, past cases (#8)
 - **Work in:** `backend/app/modules/retrieval (router.py reindex; add service code)`
-- **Do:** Three ChromaDB collections from dataset/sops, dataset/policies and dataset/history.jsonl, using `core.models.embeddings()`; write `reindex()` to load `sops/` from the bucket.
+- **Do:** Three ChromaDB collections from dataset/sops, dataset/policies and dataset/history.jsonl, using `core.models.embeddings()`; write `reindex()` (read `sops/`, then `index_file.publish()`); it runs in the separate SOP service.
 
 ### Story 08, day 3: Search (#9)
 - **Work in:** `backend/app/modules/retrieval/service.py (search)`

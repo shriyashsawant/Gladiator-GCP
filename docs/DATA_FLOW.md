@@ -196,6 +196,7 @@ from app.core.models import embeddings
 sops = Chroma(collection_name="sops", embedding_function=embeddings())   # in memory
 sops.add_texts(texts, metadatas=metadatas, ids=ids)                      # at start, once
 found = sops.similarity_search_with_score("charged twice", k=3)          # smaller score = closer
+# For the published SOP index, use index_file.latest() instead: see section 8.
 ```
 `embeddings()` uses Vertex `text-embedding-005` when `GCP_PROJECT_ID` is set and reachable, otherwise
 the free local `all-MiniLM-L6-v2`. It chooses once: the two cannot be mixed in one index. The
@@ -214,7 +215,7 @@ locally it is under `../dataset/`. Make the paths settings, as `records_path` is
 | Bucket | Private, public access prevention on |
 | Service account | `roles/datastore.user`, `roles/storage.objectUser` (on the bucket), `roles/aiplatform.user`, `roles/secretmanager.secretAccessor` |
 | Secrets | `JWT_SECRET`, `DEMO_PASSWORD` |
-| Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 1**, 2 GiB memory to start |
+| Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 2**, 2 GiB memory to start |
 | Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `EVENTS_AUDIENCE`, `EVENTS_SERVICE_ACCOUNT` |
 | Access | Allow public requests; the app's own login protects it |
 | Firestore index | `status` + `act_by`; turn off indexing for the `checkpoint` field |
@@ -229,18 +230,31 @@ demo day, set minimum instances to 1 so the first request is not slow.
 **New mail: no trigger.** Every email arrives through our API, so it stores the file and calls
 `process(case_id)` itself.
 
-**SOP files: Eventarc.** Publishing a file to `gs://<bucket>/sops/` rebuilds the search index.
+**SOP files: Eventarc and a separate SOP service.** Same image as the API, second Cloud Run service.
 ```text
-upload -> Cloud Storage -> Eventarc (object finalized) -> POST /api/events/sops -> retrieval.reindex()
+upload to sops/ -> Eventarc -> SOP service: retrieval.reindex() -> index_file.publish()
+                                       writes gs://<bucket>/sop-index/index.json
+API: index_file.latest() -> a new version? rebuild its in-memory Chroma
 ```
-- The route is built (`retrieval/events.py`). It accepts only a Google-signed token from
-  `EVENTS_SERVICE_ACCOUNT` for `EVENTS_AUDIENCE`, and ignores files outside `sops/`.
-- `reindex()` is Vanik's: load `sops/` from the bucket, so a restart sees the same SOPs. It must be
-  safe to run twice, because events can be delivered more than once.
+- Built: `app/sop_service.py`, the event route, and `retrieval/index_file.py` (publish and latest).
+  Vanik writes `reindex()` (read `sops/`, split, publish) and the loading in `search()`:
+```python
+found = index_file.latest()                       # (version, index) or None
+collection = chromadb.EphemeralClient().create_collection(name, metadata={"hnsw:space": "cosine"})
+i = found[1]
+collection.add(ids=i["ids"], documents=i["texts"], metadatas=i["metadatas"], embeddings=i["vectors"])
+```
+  Use a new `name` for each version. Before anything is published, call `reindex()` once.
+- Deploy the SOP service: same image, command `uvicorn app.sop_service:app --host 0.0.0.0 --port 8080`,
+  max instances 1, its own service account (`roles/storage.objectUser` on the bucket,
+  `roles/aiplatform.user`), and the same `GCP_PROJECT_ID`, `BUCKET` and `JWT_SECRET` settings, plus
+  `EVENTS_AUDIENCE` (its URL) and `EVENTS_SERVICE_ACCOUNT`.
+- Allow public requests on it: the app checks Google's signature itself. (With Cloud Run's own
+  sign-in check on, the token reaching the app has its signature removed and the check fails.)
 - Console: enable Eventarc and Pub/Sub; create a trigger on the bucket for "object finalized" to the
-  Cloud Run service, path `/api/events/sops`, with its own service account
-  (`roles/eventarc.eventReceiver`, `roles/run.invoker`); give the Cloud Storage service agent
-  `roles/pubsub.publisher`. **Not yet set up or tested.**
+  SOP service, path `/api/events/sops`; give the trigger's account `roles/eventarc.eventReceiver`, and
+  the Cloud Storage service agent `roles/pubsub.publisher`. Events can arrive twice; publishing twice
+  is harmless. **Not yet deployed or tested**; check the token audience on the first real event.
 
 ## 9. Person by person
 The chain: Om (files) -> Pankaj (text, facts) -> Vanik (rules) -> Shriyash (action) -> Faizan (reply,
