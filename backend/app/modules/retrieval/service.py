@@ -1,116 +1,120 @@
+"""Builds the search index from the SOPs, customer policies and past cases.
+
+A file is read from the bucket, or from the repository's `dataset/` folder when there is no bucket.
+"""
+
 import json
-import logging
 import re
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from unstructured.partition.text import partition_text
+import chromadb
 
 from app.core.settings import get_settings
-from app.errors.codes import ErrorCode
-from app.errors.domain import AppError, not_built
+from app.errors.domain import not_built
+from app.modules.cases import files
 from app.modules.retrieval import index_file
 from app.modules.retrieval.schemas import SopSearchResult
 from app.modules.triage.schemas import Analysis
 
-log = logging.getLogger(__name__)
+COLLECTIONS = ("sops", "policies", "history")
+
+# One passage: (id, text to search, where it came from)
+Passage = tuple[str, str, dict[str, str]]
 
 
-def _optional_fields(row: dict[str, Any], sop: bool) -> dict[str, str]:
-    source = row.get("metadata", {}) if sop else row
-    optional = {}
-    for field in ("effective_date", "market"):
-        value = source.get(field)
-        if isinstance(value, str) and value:
-            optional[field] = value
-    return optional
+# ---- Reading the source files ----
 
 
-def _sections(path: Path) -> Iterator[tuple[int, str, str]]:
-    parts = re.split(r"(?m)^## (.+)\r?$", path.read_text(encoding="utf-8"))
-    for number in range(1, len(parts), 2):
-        text = "\n".join(str(element) for element in partition_text(text=parts[number + 1]))
-        if text.strip():
-            yield (number + 1) // 2, parts[number], text
+def _read(path: str) -> str:
+    if get_settings().bucket:
+        return str(files.bucket().blob(path).download_as_text(encoding="utf-8"))
+    data = Path(get_settings().records_path).parent  # the dataset folder
+    return (data / path).read_text(encoding="utf-8")
 
 
-def _markdown_chunks(
-    root: Path, row: dict[str, Any], kind: str
-) -> dict[str, tuple[str, dict[str, str]]]:
-    sop = kind == "sops"
-    doc_id = row.get("sop_id" if sop else "policy_id")
-    version = row.get("metadata", {}).get("document_version") if sop else row.get("version")
-    source = row.get("source_markdown" if sop else "file")
-    if not (isinstance(doc_id, str) and doc_id and isinstance(version, str)
-            and version and isinstance(source, str) and source):
-        log.warning("Skipped %s document with missing required metadata", kind)
-        return {}
-    path = (root / source).resolve()
-    if path.suffix != ".md" or not path.is_relative_to(root.resolve()):
-        log.warning("Skipped %s document with invalid source", kind)
-        return {}
-    try:
-        chunks: dict[str, tuple[str, dict[str, str]]] = {}
-        for number, section, text in _sections(path):
-            metadata: dict[str, str] = {"collection": kind, "doc_id": doc_id, "version": version,
-                        "source": f"{kind}/{source}", "section": section,
-                        "section_id": str(number)}
-            metadata.update(_optional_fields(row, sop))
-            chunks[f"{kind}:{doc_id}:{version}:{metadata['section_id']}"] = (text, metadata)
-        if not chunks:
-            log.warning("Skipped empty %s document", kind)
-        return chunks
-    except Exception:
-        log.warning("Skipped unreadable %s document", kind)
-        return {}
+def _sections(kind: str, doc_id: str, version: str, path: str) -> list[Passage]:
+    """One passage for each `## ` heading of a Markdown document."""
+    title, *parts = re.split(r"(?m)^## ", _read(path))
+    heading = title.strip().splitlines()[0].lstrip("# ")  # names the document in every passage
+    passages = []
+    for number, part in enumerate(parts, start=1):
+        section, _, body = part.partition("\n")
+        metadata = {"collection": kind, "doc_id": doc_id, "version": version, "section": section}
+        text = f"{heading}: {section}\n{body.strip()}"
+        passages.append((f"{kind}:{doc_id}:{number}", text, metadata))
+    return passages
 
 
-def _history_chunks(path: Path) -> dict[str, tuple[str, dict[str, str]]]:
-    chunks = {}
-    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        try:
-            row = json.loads(line)
-            doc_id = row["history_id"]
-            text = "\n".join(str(element) for element in partition_text(
-                text="\n".join(str(row[field]) for field in ("complaint", "finding", "decision"))
-            ))
-            if not isinstance(doc_id, str) or not doc_id or not text.strip():
-                raise ValueError
-            metadata = {"collection": "history", "doc_id": doc_id,
-                        "source": f"history.jsonl:{line_number}", "section_id": doc_id}
-            if isinstance(row.get("market"), str) and row["market"]:
-                metadata["market"] = row["market"]
-            chunks[f"history:{doc_id}"] = (text, metadata)
-        except Exception:
-            log.warning("Skipped malformed history record")
-    return chunks
+# ---- One function for each collection ----
+
+
+def _sops() -> list[Passage]:
+    passages = []
+    for row in json.loads(_read("sops/sop_index.json"))["policies"]:
+        about = row["metadata"]
+        if about["document_status"] != "retired":
+            path = "sops/" + row["source_markdown"]
+            passages += _sections("sops", row["sop_id"], about["document_version"], path)
+    return passages
+
+
+def _policies() -> list[Passage]:
+    passages = []
+    for row in json.loads(_read("policies/policy_index.json"))["policies"]:
+        path = "policies/" + row["file"]
+        passages += _sections("policies", row["policy_id"], row["version"], path)
+    return passages
+
+
+def _history() -> list[Passage]:
+    """One passage for each past case."""
+    path = "history/history.jsonl" if get_settings().bucket else "history.jsonl"
+    passages = []
+    for line in _read(path).splitlines():
+        row = json.loads(line)
+        text = f"{row['complaint']}\n{row['finding']}\n{row['decision']}"
+        metadata = {"collection": "history", "doc_id": row["history_id"]}
+        passages.append((f"history:{row['history_id']}", text, metadata))
+    return passages
+
+
+# ---- Build and load ----
 
 
 def reindex() -> None:
-    data = Path(get_settings().records_path).resolve().parent
-    chunks: dict[str, tuple[str, dict[str, str]]] = {}
-    try:
-        sops = json.loads((data / "sops/sop_index.json").read_text(encoding="utf-8"))
-        policies = json.loads((data / "policies/policy_index.json").read_text(encoding="utf-8"))
-        for row in sops["policies"]:
-            if not isinstance(row, dict) or not isinstance(row.get("metadata"), dict):
-                log.warning("Skipped SOP with invalid metadata")
-                continue
-            if row["metadata"].get("document_status") != "approved":
-                log.warning("Skipped SOP without verified approval")
-                continue
-            chunks.update(_markdown_chunks(data / "sops", row, "sops"))
-        for row in policies["policies"]:
-            if not isinstance(row, dict):
-                log.warning("Skipped policy with invalid metadata")
-                continue
-            chunks.update(_markdown_chunks(data / "policies", row, "policies"))
-        chunks.update(_history_chunks(data / "history.jsonl"))
-        index_file.publish(list(chunks), [item[0] for item in chunks.values()],
-                           [item[1] for item in chunks.values()])
-    except Exception:
-        raise AppError(ErrorCode.BUSY, "SOP indexing unavailable.", 503, True) from None
+    """Read everything, then publish. A bad file stops it, and the old index stays."""
+    passages = _sops() + _policies() + _history()
+    ids, texts, metadatas = (list(column) for column in zip(*passages, strict=True))
+    index_file.publish(ids, texts, metadatas)
+
+
+def load_collections() -> dict[str, Any]:
+    """The published index as three in-memory Chroma collections, ready for search."""
+    found = index_file.latest()
+    if found is None:
+        return {}
+    version, index = found
+    client = chromadb.EphemeralClient()
+    collections = {}
+    for name in COLLECTIONS:
+        # The version is in the name, so a newer index gets a fresh collection.
+        collection = client.get_or_create_collection(
+            f"{name}-{version}", metadata={"hnsw:space": "cosine"}
+        )
+        rows = [i for i, about in enumerate(index["metadatas"]) if about["collection"] == name]
+        if rows and collection.count() == 0:
+            collection.add(
+                ids=[index["ids"][i] for i in rows],
+                documents=[index["texts"][i] for i in rows],
+                metadatas=[index["metadatas"][i] for i in rows],
+                embeddings=[index["vectors"][i] for i in rows],
+            )
+        collections[name] = collection
+    return collections
+
+
+# ---- Search (EDM-08, not written yet) ----
 
 
 def search(analysis: Analysis) -> SopSearchResult:
