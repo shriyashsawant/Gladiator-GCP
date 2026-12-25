@@ -70,6 +70,19 @@ An email typed in a form or uploaded as `.eml`, with its files, becomes one case
 - **Work in:** `backend/app/modules/intake/router.py (create_case); add service.py`
 - **Do:** Check the fields. A repeat of the same email returns the same case. A bounce is suppressed. Save through the case service.
 
+Manual submissions always enter as received unless they replay an existing case. The sender,
+subject, body and any headers pasted into the form are user input. A signed-in staff member's
+identity establishes permission to submit.
+
+Only server-side intake code may pass `VerifiedNotice`. It must obtain the original message
+and its delivery metadata from an authenticated mail transport or provider it is configured to
+trust. The evidence must belong to the exact submitted message. For a bounce, verify a permanent
+delivery failure in the original delivery-status report. For an auto-reply, verify the source's
+automatic-response metadata, such as an authenticated top-level `Auto-Submitted: auto-replied`
+header. In both cases, confirm the message contains no open customer request. Leave the case open
+when the evidence is missing or uncertain. The manual form supplies no such evidence, and this
+story adds no mail connector.
+
 ### Story 02, day 1: Upload files and .eml (#3)
 - **Work in:** `backend/app/modules/intake/router.py (upload_document, upload_email)`
 - **Do:** Check type and size. Store the original in Cloud Storage. Images are stored, never read.
