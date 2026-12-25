@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from app.errors.domain import not_built
+from app.errors.domain import AppError, not_built
 from app.modules.cases import service as cases
 from app.modules.cases.schemas import CaseStatus
 from app.modules.decisions import service as decisions
@@ -31,6 +31,7 @@ def fake(
     found = Extraction(elements=[], needs_human=unreadable)
     result = Recommendation(status=status, action_code="share", reason="r", source_ids=[])
     reply = Draft(action_code="share", draft_text="t", source_ids=[], missing_facts=[])
+    monkeypatch.setattr(cases, "current_status", lambda _: CaseStatus.RECEIVED)
     monkeypatch.setattr(cases, "save_intake", lambda *_: None)
     monkeypatch.setattr(cases, "save_result", lambda *_: None)
     monkeypatch.setattr(cases, "save_analysis", lambda *_: None)
@@ -156,3 +157,34 @@ def test_temporary_errors_are_tried_three_times(
 
 def test_our_own_errors_are_not_retried() -> None:
     assert not is_temporary(not_built("EDM-05"))
+
+
+def test_a_processed_case_is_not_run_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
+    use(monkeypatch)
+    monkeypatch.setattr(cases, "current_status", lambda _: CaseStatus.APPROVED)
+    monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini again"))
+    with pytest.raises(AppError) as refused:
+        service.process("c1")
+    assert refused.value.http_status == 409
+
+
+def test_after_a_new_file_the_email_is_read_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
+    documents = use(monkeypatch)
+    working = drafts.write_draft
+
+    def broken(*_: object) -> None:
+        raise ValueError("down")
+
+    monkeypatch.setattr(drafts, "write_draft", broken)
+    with pytest.raises(ValueError):
+        service.process("c1")
+    service.forget("c1")
+    assert documents.data == {}
+    read: list[str] = []
+    found = Extraction(elements=[], needs_human=False)
+    monkeypatch.setattr(extraction, "extract", lambda case: read.append(case) or found)
+    monkeypatch.setattr(drafts, "write_draft", working)
+    service.process("c1")
+    assert read == ["c1"]

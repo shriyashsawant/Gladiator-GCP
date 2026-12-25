@@ -27,6 +27,7 @@ class Case(NewCase):
     image_refs: list[str] = []
     act_by: datetime | None = None
     reasons: list[str] = []
+    assigned_to: str | None = None
     created_at: datetime
 
 
