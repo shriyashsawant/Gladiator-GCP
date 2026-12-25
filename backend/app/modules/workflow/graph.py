@@ -34,6 +34,11 @@ RETRY = RetryPolicy(max_attempts=3, initial_interval=1.0, retry_on=is_temporary)
 RETRIED = ("analyze", "draft", "review")
 
 
+def after_review(state: CaseState) -> str:
+    # An escalated case waits again, for the officer.
+    return "review" if state.get("escalated") else END
+
+
 def build_graph(
     checkpointer: BaseCheckpointSaver[str] | None = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
@@ -50,5 +55,5 @@ def build_graph(
     graph.add_edge("draft", "review")
     graph.add_edge("hold", "review")
     graph.add_edge("suppress", END)
-    graph.add_edge("review", END)
+    graph.add_conditional_edges("review", after_review, ["review", END])
     return graph.compile(checkpointer=checkpointer)

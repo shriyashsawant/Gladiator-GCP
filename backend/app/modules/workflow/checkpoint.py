@@ -71,6 +71,15 @@ class CaseCheckpoint(BaseCheckpointSaver[str]):
             self._loaded[case_id] = self.documents.get(case_id)
         return self._loaded[case_id]
 
+    def claim(self, case_id: str, seconds: int) -> dict[str, Any] | None:
+        """Lock the case for one run. This is also the run's only read."""
+        self._loaded[case_id] = self.documents.claim(case_id, seconds)
+        return self._loaded[case_id]
+
+    def release(self, case_id: str) -> None:
+        if (self._loaded.get(case_id) or {}).get("locked_until"):
+            self.write(case_id, {"locked_until": None})
+
     def write(self, case_id: str, fields: dict[str, Any]) -> None:
         for attempt in range(1, TRIES + 1):
             try:
@@ -96,9 +105,13 @@ class CaseCheckpoint(BaseCheckpointSaver[str]):
         if any(step in SAVE_BEFORE for step in coming):
             kind, data = self.serde.dumps_typed((checkpoint, metadata))
             saved = {"kind": kind, "data": data}
-            self.write(case_id, {**record.fields(values), "checkpoint": saved})
+            fields = {**record.fields(values), "checkpoint": saved}
+            if "review" in coming:
+                fields["locked_until"] = None  # the run is over: unlock in the same write
+            self.write(case_id, fields)
         elif not coming and result and result.status is CaseStatus.SUPPRESSED:
-            self.write(case_id, {**record.fields(values), "checkpoint": None})
+            done = {"checkpoint": None, "locked_until": None}
+            self.write(case_id, {**record.fields(values), **done})
         return _config(case_id, checkpoint)
 
     def put_writes(self, *args: Any, **kwargs: Any) -> None:

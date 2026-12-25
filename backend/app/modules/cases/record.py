@@ -9,6 +9,7 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
     analysis = values.get("analysis")
     result = values.get("recommendation")
     draft = values.get("draft")
+    sops = values.get("sops")
     found = {
         "body": "\n".join(e.text for e in extraction.elements) if extraction else "",
         "image_refs": extraction.image_refs if extraction else [],
@@ -19,6 +20,7 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
         "reasons": analysis.reasons if analysis else [],
         "recommendation": result.model_dump(mode="json") if result else None,
         "draft": draft.model_dump(mode="json") if draft else None,
+        "sops": sops.model_dump(mode="json") if sops else None,
     }
     if result:
         found["status"] = result.status.value

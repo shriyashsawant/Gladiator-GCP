@@ -15,6 +15,9 @@ COPY dataset/sops ./sops
 COPY dataset/policies ./policies
 COPY dataset/history.jsonl dataset/synthetic_world_fixtures.jsonl ./
 ENV RECORDS_PATH=synthetic_world_fixtures.jsonl
-RUN useradd --no-create-home app
+# Bake in the free embedding model: the app user has no home folder to download it into.
+ENV HOME=/app/home
+RUN python -c "from app.core.models import LocalEmbeddings; LocalEmbeddings().embed_query('x')"
+RUN useradd --no-create-home app && chown -R app /app/home
 USER app
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}"]

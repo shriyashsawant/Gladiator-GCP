@@ -1,79 +1,49 @@
-import json
+"""Turns a typed email into one case."""
+
 import re
 from datetime import UTC, datetime
-from enum import Enum
 from hashlib import sha256
-from threading import Lock
 
-from app.errors.codes import ErrorCode
-from app.errors.domain import AppError
+from app.modules.cases import files
 from app.modules.cases.schemas import Case, CaseStatus, NewCase
 from app.modules.cases.store import get_store
 
-_SUBMISSION_LOCK = Lock()
-_ATOM = r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
-_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
-_DOMAIN = rf"{_LABEL}(?:\.{_LABEL})+"
-_ADDRESS = rf"{_ATOM}(?:\.{_ATOM})*@{_DOMAIN}"
-_SENDER = re.compile(_ADDRESS)
-
-# Possessive repeats keep a long run of digits or separators from backtracking.
-_NUMBER_SEPARATOR = r"[\s./\-\u2010-\u2015\u2212]*+"
-_CARD_NUMBER = re.compile(rf"(?<!\w)\d(?:{_NUMBER_SEPARATOR}\d){{12,}}+")
-_ACCOUNT_NUMBER = re.compile(
-    r"\b((?:account|acct)\b\.?(?:\s+(?:number|no)\b\.?)?[\s:#=]*+)"
-    rf"\d(?:{_NUMBER_SEPARATOR}\d){{3,}}+",
-    re.IGNORECASE,
-)
+# Card numbers: 4-4-4-rest, or 4-6-5 (Amex), with optional spaces or hyphens.
+CARD = re.compile(r"\b(?:\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{1,7}|\d{4}[ -]?\d{6}[ -]?\d{5})\b")
+# "account 1234", "account number is 1234", "A/c no. 1234"
+ACCOUNT = re.compile(r"\b((?:account|acct|a/c)(?: number| no\.?)?(?: is)?[ :#-]*)\d{4,}", re.I)
 
 
-class VerifiedNotice(Enum):
-    """An authenticated mail source verified this notice has no customer request."""
-
-    BOUNCE = "Verified delivery failure."
-    AUTO_REPLY = "Verified automatic reply."
+def mask(text: str) -> str:
+    return CARD.sub("****", ACCOUNT.sub(r"\1****", text))
 
 
-def _validate(new: NewCase) -> None:
-    local_part, _, _ = new.sender.rpartition("@")
-    if len(local_part) > 64 or not _SENDER.fullmatch(new.sender):
-        raise AppError(ErrorCode.INVALID_INPUT, "Enter a valid sender email address.", 422)
-    if not new.subject.strip() or any(char in new.subject for char in "\r\n\0"):
-        raise AppError(ErrorCode.INVALID_INPUT, "Enter a non-blank, single-line subject.", 422)
-    if not new.body.strip() or "\0" in new.body:
-        raise AppError(ErrorCode.INVALID_INPUT, "Enter a valid, non-blank email body.", 422)
+def no_reply_needed(new: NewCase) -> str | None:
+    """Why this mail needs no answer, or None. A wrong guess can be restored."""
+    if new.sender.lower().startswith(("mailer-daemon@", "postmaster@")):
+        return "Delivery failure notice."
+    if new.subject.lower().startswith(("automatic reply", "out of office:")):
+        return "Automatic reply."
+    return None
 
 
-def _mask(text: str) -> str:
-    text = _ACCOUNT_NUMBER.sub(r"\1****", text)
-    return _CARD_NUMBER.sub("****", text)
-
-
-def create_case(new: NewCase, *, verified_notice: VerifiedNotice | None = None) -> Case:
-    """Accept notice evidence only from a server-side caller that verified this message."""
-    _validate(new)
-    content = json.dumps([new.sender, new.subject, new.body], ensure_ascii=True)
-    case_id = f"DSP-{sha256(content.encode('ascii')).hexdigest()}"
-    body = _mask(new.body)
-
-    # The deployment uses one process. Keep the read and initial write together so
-    # a concurrent replay cannot reset a case another request has just created.
-    with _SUBMISSION_LOCK:
-        store = get_store()
-        existing = store.get(case_id)
-        if existing is not None:
-            return Case.model_validate({**existing, "body": existing.get("body") or body})
-
-        reason = verified_notice.value if isinstance(verified_notice, VerifiedNotice) else None
-        case = Case(
-            case_id=case_id,
-            sender=new.sender,
-            subject=_mask(new.subject),
-            body=body,
-            status=CaseStatus.SUPPRESSED if reason else CaseStatus.RECEIVED,
-            reasons=[reason] if reason else [],
-            version=1,
-            created_at=datetime.now(UTC),
-        )
-        store.write(case_id, case.model_dump(mode="json"))
+def create_case(new: NewCase) -> Case:
+    """The same email always gets the same ID, so sending it twice makes one case."""
+    content = "\n".join([new.sender, new.subject, new.body])
+    reason = no_reply_needed(new)
+    case = Case(
+        case_id=f"DSP-{sha256(content.encode()).hexdigest()[:16]}",
+        sender=new.sender,
+        subject=mask(new.subject),
+        body=mask(new.body),
+        status=CaseStatus.SUPPRESSED if reason else CaseStatus.RECEIVED,
+        reasons=[reason] if reason else [],
+        version=1,
+        created_at=datetime.now(UTC),
+    )
+    # The unmasked original goes to private storage, where the extract step reads it.
+    files.save(case.case_id, "message.txt", new.body.encode())
+    store = get_store()
+    if store.create(case.case_id, case.model_dump()):
         return case
+    return Case.model_validate(store.get(case.case_id))

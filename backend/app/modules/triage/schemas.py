@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class Category(StrEnum):
@@ -45,3 +45,11 @@ class Analysis(BaseModel):
     uncertain: bool
     act_by: datetime | None = None  # set by the rules, not the model
     reasons: list[str] = []
+
+    @model_validator(mode="after")
+    def only_disputes_have_a_type(self) -> "Analysis":
+        if self.category is not Category.DISPUTE:
+            self.dispute_type = None
+        elif self.dispute_type is None:
+            self.dispute_type = DisputeType.OTHER
+        return self
