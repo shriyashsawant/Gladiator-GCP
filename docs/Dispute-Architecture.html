@@ -109,7 +109,7 @@ OUTPUT
 <div class="D"><b>Chroma</b>Filter, rank, deduplicate</div>
 <div class="D"><b>Decision</b>Check rule prerequisites</div>
 </div>
-<p>Build one collection of approved SOPs. Store document ID, section, effective dates, version and source reference. Use stable chunk IDs. Pin the embedding model and distance metric. Filter by applicable date, then retrieve up to three SOP chunks. General queries use the original masked question without a subtype.</p>
+<p>Build three collections: approved SOPs, customer policies and past resolved cases. Past cases are shown to the reviewer only and never override a policy. Store document ID, section, effective dates, version and source reference. Use stable chunk IDs. Pin the embedding model and distance metric. Filter by applicable date, then retrieve up to three SOP chunks. General queries use the original masked question without a subtype.</p>
 <p>Use curated policy rules keyed by SOP version for required evidence and allowed actions. Tune the minimum similarity on a few test queries. No current rule, weak match, conflicting versions or unavailable index means hold with a reason. Never substitute a guessed policy.</p>
 <aside>Example based on a fictional SOP PAY-02 §3. Two matching settled debits require reconciliation by an officer. A pending authorization alone does not prove a duplicate. Show the matched section, ledger facts and missing evidence next to the recommendation.</aside>
 </section>
@@ -176,7 +176,7 @@ POST /api/admin/sops/reindex     → administrator only</pre>
 <tr><td>ChromaDB</td><td>SOP vectors, chunk IDs, source metadata</td><td>Rebuildable from approved inputs. No live evidence.</td></tr>
 </table></div>
 <p>Derive a receipt from Message-ID, with a digest of the cleaned content as fallback. A replay returns the existing case and makes no model call. The same ID with changed content goes to review.</p>
-<p>The request runs the graph and saves the result. On a timeout or 5xx, retry a few times with backoff, then leave the case on hold so a person can run it again.</p>
+<p>The graph saves the masked case before calling Gemini and updates the same record at the end, two batched writes in all. On a timeout or 5xx, retry a few times with backoff, then leave the case on hold so a person can run it again.</p>
 <pre>Case status  RECEIVED → NEEDS_INFORMATION | ESCALATE | READY_FOR_REVIEW | SUPPRESSED → APPROVED | REJECTED
 Concurrency  stale case version → HTTP 409 → reload before deciding</pre>
 </section>

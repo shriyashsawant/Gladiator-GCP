@@ -17,6 +17,14 @@ class SopHit(BaseModel):
     score: float
 
 
+class Reference(BaseModel):
+    doc_id: str
+    excerpt: str
+    score: float
+
+
 class SopSearchResult(BaseModel):
     status: MatchStatus
     hits: list[SopHit]
+    policies: list[Reference] = []
+    history: list[Reference] = []

@@ -1,5 +1,6 @@
 import pytest
 
+from app.modules.cases import service as cases
 from app.modules.cases.schemas import CaseStatus
 from app.modules.decisions import service as decisions
 from app.modules.decisions.schemas import Recommendation
@@ -24,6 +25,8 @@ def fake(
     found = Extraction(elements=[], needs_human=unreadable)
     result = Recommendation(status=status, action_code="share", reason="r", source_ids=[])
     reply = Draft(action_code="share", draft_text="t", source_ids=[], missing_facts=[])
+    monkeypatch.setattr(cases, "save_intake", lambda *_: None)
+    monkeypatch.setattr(cases, "save_result", lambda *_: None)
     monkeypatch.setattr(extraction, "extract", lambda _: found)
     monkeypatch.setattr(triage, "analyze", lambda _: analysis)
     empty = SopSearchResult(status=MatchStatus.MATCHED, hits=[])

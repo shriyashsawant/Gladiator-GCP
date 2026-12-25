@@ -43,3 +43,16 @@ def test_template_replies_have_a_template() -> None:
         outcome = row["expected_outcome"]
         if outcome["reply_decision"]["decision"] == "approved_template":
             assert outcome["policy_retrieval"]["sop_ids"][0] in templates
+
+
+def test_every_dispute_type_has_a_policy_and_past_cases() -> None:
+    index = json.loads((DATA / "policies/policy_index.json").read_text())["policies"]
+    policies = {p["policy_id"]: p for p in index}
+    sops = catalog("sop_rules.json", "rules")
+    history = rows("history.jsonl")
+    for past in history:
+        assert past["sop_id"] in sops
+        assert past["dispute_type"] == policies[past["policy_id"]]["dispute_type"]
+    assert {p["dispute_type"] for p in index} == set(DisputeType)
+    assert {h["dispute_type"] for h in history} == set(DisputeType)
+    assert all((DATA / "policies" / p["file"]).is_file() for p in index)
