@@ -86,8 +86,11 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> finish
 - Submitting an email runs the graph; calling process runs it again after a failure.
 - `extract` reads the text, masks card numbers and runs the safety checks (size, type, instructions
   aimed at the AI). `save` then writes the case, so unmasked text never reaches Firestore.
-- `finish` updates the same record with Gemini's result, the next action and `act_by`. Two writes per
-  email, each one batch. Never write after every step, and never leave a write for after the response.
+- The same case record is saved at four points, each as one batch: the masked case before any AI
+  call, the analysis right after Gemini, the recommendation and draft at `finish`, and the human's
+  decision. A rerun reuses a saved analysis, so Gemini is not paid for twice.
+- Audit: each decision records what was recommended (action and draft), what the person chose
+  (action and final text), who, when and why. History is only added to, never edited.
 - Search covers SOPs (what staff do), customer policies (what was promised) and past cases. Past
   cases are shown to the reviewer only; they never decide or override a policy.
 - Before the graph, intake returns the existing case for a replay and suppresses a verified bounce.
