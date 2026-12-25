@@ -25,6 +25,8 @@ class Case(NewCase):
     status: CaseStatus
     version: int
     image_refs: list[str] = []
+    act_by: datetime | None = None
+    reasons: list[str] = []
     created_at: datetime
 
 

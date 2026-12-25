@@ -19,3 +19,10 @@ def upload_document(
     user: User = Depends(require(Role.AGENT, Role.OFFICER)),
 ) -> None:
     raise not_built("EDM-02")
+
+
+@router.post("/eml", response_model=Case, status_code=201)
+def upload_email(
+    file: UploadFile = File(), user: User = Depends(require(Role.AGENT, Role.OFFICER))
+) -> Case:
+    raise not_built("EDM-02")
