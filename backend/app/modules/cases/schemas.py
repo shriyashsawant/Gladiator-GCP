@@ -30,6 +30,8 @@ class Case(NewCase):
     status: CaseStatus
     version: int
     image_refs: list[str] = []
+    files: list[str] = []  # storage paths, which the extract step reads
+    skipped_files: list[str] = []  # attachments inside an .eml that were not kept
     act_by: datetime | None = None
     reasons: list[str] = []
     assigned_to: str | None = None

@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from threading import Lock
-from typing import Any, Protocol
+from typing import Any
 
 from app.core.settings import get_settings
 
@@ -20,20 +20,11 @@ def _claimed(document: dict[str, Any], seconds: int) -> dict[str, Any]:
     return {"locked_until": now + timedelta(seconds=seconds)}
 
 
-class Documents(Protocol):
-    def get(self, key: str) -> dict[str, Any] | None: ...
-    def write(self, key: str, fields: dict[str, Any]) -> None:
-        """Replace these fields and keep the others. Creates the document if missing."""
-
-    def create(self, key: str, fields: dict[str, Any]) -> bool:
-        """Write a new document. False, and nothing changes, if it already exists."""
-
-    def claim(self, key: str, seconds: int) -> dict[str, Any] | None:
-        """Read the document and lock it, in one step. None if missing, Busy if locked."""
+# ---- In memory: for local runs and tests ----
 
 
 class MemoryDocuments:
-    """For local runs and tests. Lost on restart."""
+    """Lost on restart."""
 
     def __init__(self) -> None:
         self.data: dict[str, dict[str, Any]] = {}
@@ -44,9 +35,11 @@ class MemoryDocuments:
         return None if document is None else dict(document)
 
     def write(self, key: str, fields: dict[str, Any]) -> None:
+        """Replace these fields and keep the others. Creates the document if missing."""
         self.data[key] = {**self.data.get(key, {}), **fields}
 
     def create(self, key: str, fields: dict[str, Any]) -> bool:
+        """Write a new document. False, and nothing changes, if it already exists."""
         with self._guard:
             if key in self.data:
                 return False
@@ -54,11 +47,15 @@ class MemoryDocuments:
             return True
 
     def claim(self, key: str, seconds: int) -> dict[str, Any] | None:
+        """Read and lock in one step. None if missing, Busy if already locked."""
         with self._guard:
             if key not in self.data:
                 return None
             self.data[key].update(_claimed(self.data[key], seconds))
             return dict(self.data[key])
+
+
+# ---- Firestore: the same four methods ----
 
 
 class FirestoreDocuments:
@@ -88,16 +85,21 @@ class FirestoreDocuments:
 
         ref = self.collection.document(key)
 
+        # A transaction: two requests cannot both take the lock.
+        @firestore.transactional
         def lock(transaction: Any) -> dict[str, Any] | None:
-            document = ref.get(transaction=transaction).to_dict()
+            document: dict[str, Any] | None = ref.get(transaction=transaction).to_dict()
             if document is None:
                 return None
             claimed = _claimed(document, seconds)
             transaction.update(ref, claimed)
             return {**document, **claimed}
 
-        result: dict[str, Any] | None = firestore.transactional(lock)(self.client.transaction())
+        result: dict[str, Any] | None = lock(self.client.transaction())
         return result
+
+
+Documents = MemoryDocuments | FirestoreDocuments
 
 
 @lru_cache
