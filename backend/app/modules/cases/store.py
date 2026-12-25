@@ -2,11 +2,8 @@
 
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
-from threading import RLock
+from threading import Lock
 from typing import Any, Protocol
-
-from google.api_core.exceptions import Conflict, FailedPrecondition, NotFound, PreconditionFailed
-from google.cloud.firestore_v1 import LastUpdateOption
 
 from app.core.settings import get_settings
 
@@ -28,12 +25,6 @@ class Documents(Protocol):
     def write(self, key: str, fields: dict[str, Any]) -> None:
         """Replace these fields and keep the others. Creates the document if missing."""
 
-    def write_if_unchanged(
-        self, key: str, expected: dict[str, Any] | None, fields: dict[str, Any],
-    ) -> bool:
-        """Publish against a previously authorized snapshot. None requires an absent case."""
-        ...
-
     def create(self, key: str, fields: dict[str, Any]) -> bool:
         """Write a new document. False, and nothing changes, if it already exists."""
 
@@ -46,33 +37,27 @@ class MemoryDocuments:
 
     def __init__(self) -> None:
         self.data: dict[str, dict[str, Any]] = {}
-        self._lock = RLock()
+        self._guard = Lock()
 
     def get(self, key: str) -> dict[str, Any] | None:
         document = self.data.get(key)
         return None if document is None else dict(document)
 
     def write(self, key: str, fields: dict[str, Any]) -> None:
-        with self._lock:
-            self.data[key] = {**self.data.get(key, {}), **fields}
-
-    def write_if_unchanged(
-        self, key: str, expected: dict[str, Any] | None, fields: dict[str, Any],
-    ) -> bool:
-        with self._lock:
-            if self.data.get(key) != expected:
-                return False
-            self.write(key, fields)
-            return True
+        self.data[key] = {**self.data.get(key, {}), **fields}
 
     def create(self, key: str, fields: dict[str, Any]) -> bool:
-        return self.write_if_unchanged(key, None, fields)
+        with self._guard:
+            if key in self.data:
+                return False
+            self.data[key] = dict(fields)
+            return True
 
     def claim(self, key: str, seconds: int) -> dict[str, Any] | None:
-        with self._lock:
+        with self._guard:
             if key not in self.data:
                 return None
-            self.data[key] = {**self.data[key], **_claimed(self.data[key], seconds)}
+            self.data[key].update(_claimed(self.data[key], seconds))
             return dict(self.data[key])
 
 
@@ -89,24 +74,14 @@ class FirestoreDocuments:
     def write(self, key: str, fields: dict[str, Any]) -> None:
         self.collection.document(key).set(fields, merge=list(fields))  # type: ignore[arg-type]
 
-    def write_if_unchanged(
-        self, key: str, expected: dict[str, Any] | None, fields: dict[str, Any],
-    ) -> bool:
-        document = self.collection.document(key)
+    def create(self, key: str, fields: dict[str, Any]) -> bool:
+        from google.api_core.exceptions import AlreadyExists
+
         try:
-            if expected is None:
-                document.create(fields)
-            else:
-                current = document.get()
-                if current.to_dict() != expected or current.update_time is None:
-                    return False
-                document.update(fields, option=LastUpdateOption(current.update_time))
-        except (Conflict, FailedPrecondition, NotFound, PreconditionFailed):
+            self.collection.document(key).create(fields)
+        except AlreadyExists:
             return False
         return True
-
-    def create(self, key: str, fields: dict[str, Any]) -> bool:
-        return self.write_if_unchanged(key, None, fields)
 
     def claim(self, key: str, seconds: int) -> dict[str, Any] | None:
         from google.cloud import firestore

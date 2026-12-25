@@ -1,7 +1,6 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings
 
 
@@ -20,7 +19,7 @@ class Settings(BaseSettings):
     embedding_model: str = "text-embedding-005"
     embedding_location: str = "us-central1"
     gemini_api_key: str = ""  # optional free-tier fallback; synthetic data only
-    bucket: str = Field(default="", validation_alias=AliasChoices("bucket", "storage_bucket"))
+    bucket: str = ""  # empty: files are kept in files_dir
     files_dir: str = "/tmp/edm-files"
     events_audience: str = ""  # URL Eventarc calls
     events_service_account: str = ""

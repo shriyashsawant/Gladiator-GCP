@@ -13,12 +13,14 @@ TYPES = {
     ".eml": "message/rfc822",
     ".txt": "text/plain",
     ".pdf": "application/pdf",
-    ".webp": "image/webp",
     ".png": "image/png",
+    ".webp": "image/webp",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }
+
+IMAGES = (".png", ".jpg", ".jpeg", ".webp")
 
 
 def path_of(case_id: str, name: str) -> str:

@@ -9,7 +9,6 @@ from app.modules.triage.schemas import Analysis
 
 class CaseState(TypedDict, total=False):
     case_id: str
-    uploaded_image_refs: list[str]
     extraction: Extraction
     analysis: Analysis
     sops: SopSearchResult

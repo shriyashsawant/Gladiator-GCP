@@ -1,129 +1,120 @@
-"""Authorize and publish uploads after validation and successful object writes."""
+"""Uploads: check type and size, keep the file, note its path on the case.
 
+Only the first bytes are checked here. Reading the content safely is the extract step's job.
+"""
+
+import mimetypes
 import re
-from collections.abc import Iterator
-from contextlib import contextmanager
+from email import policy
+from email.message import EmailMessage
+from email.parser import BytesParser
+from email.utils import parseaddr
 from hashlib import sha256
-from typing import Any, BinaryIO
+from html import unescape
+from pathlib import Path
 
-from app.core.identity import Role, User
+from pydantic import ValidationError
+
+from app.core.identity import User
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
-from app.errors.temporary import is_temporary
 from app.modules.cases import files
-from app.modules.cases.schemas import Case
-from app.modules.cases.service import require_case_access
+from app.modules.cases.schemas import Case, NewCase
+from app.modules.cases.service import require_owner
 from app.modules.cases.store import get_store
-from app.modules.intake.documents import Document, check_size, validate_document
-from app.modules.intake.limits import MAX_BYTES
-from app.modules.intake.mail import Mail, parse_email
-from app.modules.intake.service import build_case, process_saved_email, replay
-from app.modules.intake.storage import UploadBatch, get_archive, staging, unavailable
+from app.modules.intake import service
 from app.modules.workflow import service as workflow
-from app.modules.workflow.checkpoint import CaseCheckpoint
 
-_CASE_KEY = re.compile(r"[A-Za-z0-9_-]{1,128}")
+MAX_BYTES = 10 * 1024 * 1024
+MAX_ATTACHMENTS = 5
+# What each allowed type starts with.
+STARTS = {
+    ".pdf": b"%PDF-",
+    ".docx": b"PK\x03\x04",
+    ".png": b"\x89PNG",
+    ".jpg": b"\xff\xd8\xff",
+    ".jpeg": b"\xff\xd8\xff",
+    ".webp": b"RIFF",
+    ".txt": b"",
+}
 
 
-def _read(file: BinaryIO) -> bytes:
-    data = file.read(MAX_BYTES + 1)
+def check_size(data: bytes) -> None:
+    if len(data) > MAX_BYTES:
+        raise AppError(ErrorCode.FILE_TOO_LARGE, "Files are limited to 10 MB.", 413)
+
+
+def stored_name(name: str, data: bytes) -> str:
+    """A name made from the content, so uploaded names cannot clash or escape the folder."""
     check_size(data)
-    return data
+    extension = Path(name).suffix.lower()
+    if extension not in STARTS or not data or not data.startswith(STARTS[extension]):
+        message = "Only PDF, DOCX, text and image files are accepted."
+        raise AppError(ErrorCode.INVALID_INPUT, message, 422)
+    return sha256(data).hexdigest()[:16] + extension
 
 
-def _object_key(case_id: str, document: Document) -> str:
-    return files.path_of(case_id, document.object_name)
+def add_document(case_id: str, user: User, name: str, data: bytes) -> None:
+    stored = stored_name(name, data)
+    case = get_store().get(case_id)
+    if case is None:
+        raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
+    require_owner(case, user)
+    if case["status"] in workflow.DECIDED:
+        raise AppError(ErrorCode.ALREADY_PROCESSED, "A decided case takes no new files.", 409)
+    if files.path_of(case_id, stored) not in case.get("files", []):
+        workflow.forget(case_id, files.save(case_id, stored, data))
 
 
-@contextmanager
-def _publish(case_id: str, batch: UploadBatch) -> Iterator[None]:
+def _body(message: EmailMessage) -> str:
+    """The plain text, or the HTML with its tags removed."""
+    part = message.get_body(("plain", "html"))
+    if part is None:
+        return ""
     try:
-        yield
-    except Exception as error:
-        # A delayed commit can arrive after a read. Leave its objects in place for a retry.
-        if is_temporary(error):
-            raise
-        current = get_store().get(case_id) or {}
-        references = {
-            current.get("original_eml_ref"), *current.get("document_refs", []),
-            *current.get("uploaded_image_refs", []), *current.get("image_refs", []),
-        }
-        if all(batch.archive.reference(key) not in references for key in batch.created):
-            batch.discard()
-        raise
+        text = str(part.get_content())
+    except (LookupError, ValueError):  # unknown character set
+        return ""
+    if part.get_content_type() == "text/html":
+        text = re.sub(r"(?is)<(script|style).*?</\1>|<[^>]+>", " ", text)
+        text = unescape(text)
+    return text
 
 
-def _link_document(
-    case_id: str, case: dict[str, Any], document: Document, saver: CaseCheckpoint,
-) -> None:
-    archive = get_archive()
-    key = _object_key(case_id, document)
-    field = "uploaded_image_refs" if document.is_image else "document_refs"
-    current = case.get(field, [])
-    if archive.reference(key) in current:
-        return
-    with staging(archive) as batch:
-        added = batch.put(key, document.data, document.content_type)
-    fields = {field: [*current, added]}
-    if document.is_image:
-        fields["image_refs"] = list(dict.fromkeys([*case.get("image_refs", []), added]))
-    with _publish(case_id, batch):
-        workflow.forget(case_id, file_refs=fields, claimed=saver)
+def _attachments(message: EmailMessage) -> tuple[dict[str, bytes], list[str]]:
+    """(files to keep by stored name, names of the ones left out)."""
+    kept: dict[str, bytes] = {}
+    skipped: list[str] = []
+    for part in message.walk():
+        kind = part.get_content_type()
+        name = part.get_filename()
+        if part.is_multipart() or (not name and kind in ("text/plain", "text/html")):
+            continue  # containers and the message text itself
+        name = name or f"inline{mimetypes.guess_extension(kind) or ''}"
+        payload = part.get_payload(decode=True)
+        data = payload if isinstance(payload, bytes) else b""
+        try:
+            if len(kept) >= MAX_ATTACHMENTS:
+                raise AppError(ErrorCode.FILE_TOO_LARGE, "Too many attachments.", 413)
+            kept[stored_name(name, data)] = data
+        except AppError:
+            skipped.append(service.mask(name))
+    return kept, skipped
 
 
-def upload_document(
-    case_id: str, user: User, filename: str | None, declared: str | None, file: BinaryIO,
-) -> None:
-    if not _CASE_KEY.fullmatch(case_id):
-        raise AppError(ErrorCode.NOT_FOUND, "No accessible case.", 404)
+def create_from_eml(name: str, data: bytes) -> Case:
+    """One case per email. The original is kept, so nothing left out here is lost."""
+    check_size(data)
+    if Path(name).suffix.lower() != ".eml" or not data:
+        raise AppError(ErrorCode.INVALID_INPUT, "Upload an .eml file.", 422)
+    message = BytesParser(policy=policy.default).parsebytes(data)
     try:
-        with workflow.locked_case(case_id) as (saver, case):
-            require_case_access(case, user)
-            if case["status"] in workflow.DECIDED:
-                message = "A decided case takes no new files."
-                raise AppError(ErrorCode.ALREADY_PROCESSED, message, 409)
-            document = validate_document(filename, declared, _read(file))
-            _link_document(case_id, case, document, saver)
-    except AppError:
-        raise
-    except Exception:
-        raise unavailable() from None
-
-
-def upload_email(user: User, filename: str | None, declared: str | None, file: BinaryIO) -> Case:
-    if user.role not in (Role.AGENT, Role.OFFICER):
-        raise AppError(ErrorCode.FORBIDDEN, "Your role cannot upload files.", 403)
-    try:
-        raw = _read(file)
-        mail = parse_email(filename, declared, raw)
-        case_id = f"DSP-{sha256(b'EML\0' + raw).hexdigest()}"
-        case = build_case(mail.submission, case_id, user)
-        existing = get_store().get(case_id)
-        if existing is not None:
-            return replay(case, existing, user)
-        _save_email(case, raw, mail)
-        return process_saved_email(case, user)
-    except AppError:
-        raise
-    except Exception:
-        raise unavailable() from None
-
-
-def _save_email(case: Case, raw: bytes, mail: Mail) -> None:
-    document_refs: list[str] = []
-    with staging(get_archive()) as batch:
-        original = batch.put(files.path_of(case.case_id, "original.eml"), raw, "message/rfc822")
-        for document in {doc.object_name: doc for doc in mail.documents}.values():
-            key = _object_key(case.case_id, document)
-            ref = batch.put(key, document.data, document.content_type)
-            (case.image_refs if document.is_image else document_refs).append(ref)
-    fields = {
-        **case.model_dump(),
-        "original_eml_ref": original,
-        "document_refs": document_refs,
-        "uploaded_image_refs": case.image_refs,
-        "message_identifiers": mail.identifiers,
-    }
-    with _publish(case.case_id, batch):
-        if not get_store().create(case.case_id, fields):
-            raise AppError(ErrorCode.BUSY, "The case changed. Reload and retry.", 409, True)
+        new = NewCase(
+            sender=parseaddr(str(message.get("From", "")))[1],
+            subject=" ".join(str(message.get("Subject", "")).split())[:200] or "(no subject)",
+            body=_body(message).strip()[:20_000] or "(no text)",
+        )
+    except ValidationError:
+        raise AppError(ErrorCode.INVALID_INPUT, "The email has no usable sender.", 422) from None
+    kept, skipped = _attachments(message)
+    return service.create_case(new, original=data, attachments=kept, skipped=skipped)

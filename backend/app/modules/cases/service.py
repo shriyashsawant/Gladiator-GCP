@@ -9,20 +9,12 @@ from app.modules.decisions.schemas import Recommendation
 from app.modules.drafts.schemas import Draft
 
 
-def can_access(case: dict[str, Any], user: User) -> bool:
-    """Allow assigned staff and agents handling the unassigned queue."""
+def require_owner(case: dict[str, Any], user: User) -> None:
+    """An officer may not work on a case assigned to another officer."""
     owner = case.get("assigned_to")
-    return user.role in (Role.AGENT, Role.OFFICER) and (
-        owner == user.user_id or (owner is None and user.role is Role.AGENT)
-    )
-
-
-def require_case_access(case: dict[str, Any] | None, user: User) -> dict[str, Any]:
-    if user.role not in (Role.AGENT, Role.OFFICER):
-        raise AppError(ErrorCode.FORBIDDEN, "Your role cannot do this.", 403)
-    if case is not None and can_access(case, user):
-        return case
-    raise AppError(ErrorCode.NOT_FOUND, "No accessible case.", 404)
+    if user.role is Role.OFFICER and owner and owner != user.user_id:
+        message = "This case is assigned to another officer."
+        raise AppError(ErrorCode.FORBIDDEN, message, 403)
 
 
 def check_review(case_id: str, review: Review, user: User) -> None:

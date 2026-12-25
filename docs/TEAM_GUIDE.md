@@ -71,39 +71,9 @@ An email typed in a form or uploaded as `.eml`, with its files, becomes one case
 - **Work in:** `backend/app/modules/intake/router.py (create_case); add service.py`
 - **Do:** Check the fields. A repeat of the same email returns the same case. A bounce is suppressed. Save through the case service.
 
-The form saves the original body privately as `message.txt`. Both submission paths mask text
-and use the reviewed sender and subject rules to suppress bounces and automatic replies.
-An officer's new case is assigned to that officer.
-
 ### Story 02, day 1: Upload files and .eml (#3)
 - **Work in:** `backend/app/modules/intake/router.py (upload_document, upload_email)`
-- **Do:** Check type and size. Store the original in Cloud Storage. Images are stored, never read.
-
-Set `BUCKET` (legacy alias `STORAGE_BUCKET`) to a private Cloud Storage bucket with uniform bucket-level access and
-public access prevention explicitly enforced. Limit access to authorized identities. The service
-account needs bucket metadata read and object create, read and delete permissions. Intake checks
-both bucket settings before storing a batch and uses generation checks for retries and cleanup.
-Local runs use `FILES_DIR` when the bucket is empty. Failed cleanup can leave private files behind.
-
-Intake accepts PDF, text-only DOCX, and single-frame JPEG, PNG and WebP as supporting
-files. It limits an upload to 10 MiB and an email to five attachments, with a 10 MiB decoded
-content budget including expanded DOCX files. PDFs are limited to 20 pages. Image checks verify
-file integrity and dimensions. Only humans use the stored images as evidence.
-
-The case document keeps the private object references in `original_eml_ref`, `document_refs` and
-`uploaded_image_refs`. Attached images also appear in the existing `image_refs` field. The exact
-email and its headers remain in the private original. Case metadata stores hashes of message
-identifiers for matching. References use `cases/{id}/{name}` for the case file API.
-Officers can upload to their assigned cases. Agents can upload to unassigned cases and their
-own assigned cases. Validate inline MIME images like attachments. Reject HTML data URLs before
-saving the original. Keep private originals out of submission responses.
-
-Only the caller that creates a new case starts the graph. Processing and file updates use the
-five-minute case lock in Firestore. Overlapping requests can return a retryable HTTP 409.
-HTTP 201 confirms the case is saved. If processing is incomplete, the response includes
-`RECEIVED`, the case ID and retry instructions. An authorized caller can use
-`POST /api/cases/{case_id}/process` to continue from the last checkpoint. Replaying a
-submission returns the current case without running the graph again.
+- **Do:** Check type and size. Store the original in Cloud Storage. Images are stored, never read. The case lists every stored path in `files`; extraction reads those.
 
 ### Story 15, day 5: Run the scenarios (#16)
 - **Work in:** `tests/, dataset/acceptance_scenarios.jsonl`

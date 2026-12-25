@@ -215,7 +215,7 @@ locally it is under `../dataset/`. Make the paths settings, as `records_path` is
 | Bucket | Private, public access prevention on |
 | Service account | `roles/datastore.user`, `roles/storage.objectUser` (on the bucket), `roles/aiplatform.user`, `roles/secretmanager.secretAccessor` |
 | Secrets | `JWT_SECRET`, `AGENT_PASSWORD`, `OFFICER_PASSWORD`, `ADMIN_PASSWORD` |
-| Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 2**, 2 GiB memory to start |
+| Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 2**, **request timeout 120s** (the case lock lasts longer), 2 GiB memory to start |
 | Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `EVENTS_AUDIENCE`, `EVENTS_SERVICE_ACCOUNT` |
 | Access | Allow public requests; the app's own login protects it |
 | Firestore index | `status` + `act_by`; turn off indexing for the `checkpoint` field |
@@ -274,14 +274,14 @@ Agree these before day 1, because two people depend on each:
 | **Incoming** | Form (`NewCase`: sender, subject, body) or a `.eml` file, plus attachments |
 | **Read** | The request. `get_store().get(id)` to spot a repeat or a decided case |
 | **Write** | Original files to Cloud Storage. A new case document: `case_id`, `status="RECEIVED"`, `version=1`, `sender`, `subject`, `created_at` |
-| **Outgoing** | The `case_id`, then `workflow.service.process(case_id)`. After a new file: `workflow.service.forget(case_id)` |
+| **Outgoing** | The `case_id` and `files` (the storage paths). The screen calls `/process` after the uploads. A new file resets the case |
 | **Store** | Cloud Storage and Firestore. Never put unmasked text in Firestore |
 
 ## Pankaj: reading and understanding
 | | |
 |---|---|
 | **Incoming** | `case_id` |
-| **Read** | The files in Cloud Storage under `cases/{id}/` |
+| **Read** | Every path in the case's `files`: `message.txt` or `original.eml`, then attachments. Return image paths in `image_refs` |
 | **Write** | Nothing yourself. Return the objects below |
 | **Outgoing** | `extract(case_id) -> Extraction`, then `analyze(extraction) -> Analysis` |
 | **Store** | Saved for you: masked `body`, `image_refs`, `analysis`, `category`, `priority`, `act_by`, `reasons` |

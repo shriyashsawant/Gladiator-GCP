@@ -17,8 +17,6 @@ from langgraph.checkpoint.base import (
 )
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 
-from app.errors.codes import ErrorCode
-from app.errors.domain import AppError
 from app.errors.temporary import is_temporary
 from app.modules.cases import record
 from app.modules.cases.schemas import CaseStatus
@@ -82,23 +80,16 @@ class CaseCheckpoint(BaseCheckpointSaver[str]):
         if (self._loaded.get(case_id) or {}).get("locked_until"):
             self.write(case_id, {"locked_until": None})
 
-    def write(
-        self, case_id: str, fields: dict[str, Any], *, expected: dict[str, Any] | None = None,
-    ) -> None:
+    def write(self, case_id: str, fields: dict[str, Any]) -> None:
         for attempt in range(1, TRIES + 1):
             try:
-                if expected is None:
-                    self.documents.write(case_id, fields)
-                elif not self.documents.write_if_unchanged(case_id, expected, fields):
-                    message = "The case changed. Reload and retry."
-                    raise AppError(ErrorCode.BUSY, message, 409, True)
+                self.documents.write(case_id, fields)
                 break
             except Exception as error:
                 if attempt == TRIES or not is_temporary(error):
                     raise
                 time.sleep(attempt)
-        previous = expected if expected is not None else self._loaded.get(case_id)
-        self._loaded[case_id] = {**(previous or {}), **fields}
+        self._loaded[case_id] = {**(self._loaded.get(case_id) or {}), **fields}
 
     def put(
         self,

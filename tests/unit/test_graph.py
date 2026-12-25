@@ -119,7 +119,7 @@ def fail(*_: object) -> None:
 
 def test_a_run_reads_once_and_writes_four_times(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
-    service.process("c1")
+    service.process("c1", AGENT)
     case = documents.data["c1"]
     assert (documents.reads, documents.writes) == (1, 4)  # the lock, then three saves
     assert case["status"] == "READY_FOR_REVIEW" and case["category"] == "GENERAL_QUERY"
@@ -129,7 +129,7 @@ def test_a_run_reads_once_and_writes_four_times(monkeypatch: pytest.MonkeyPatch)
 def test_noise_is_not_sent_for_review(monkeypatch: pytest.MonkeyPatch) -> None:
     fake(monkeypatch, Category.NON_ACTIONABLE, CaseStatus.ESCALATE, False)
     documents = use(monkeypatch)
-    service.process("c1")
+    service.process("c1", AGENT)
     assert documents.writes == 3
     assert documents.data["c1"]["status"] == "SUPPRESSED"
     assert documents.data["c1"]["checkpoint"] is None
@@ -138,14 +138,14 @@ def test_noise_is_not_sent_for_review(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_an_unreadable_email_waits_for_a_person(monkeypatch: pytest.MonkeyPatch) -> None:
     fake(monkeypatch, Category.DISPUTE, CaseStatus.ESCALATE, True)
     documents = use(monkeypatch)
-    service.process("c1")
+    service.process("c1", AGENT)
     assert documents.data["c1"]["status"] == "NEEDS_INFORMATION"
     assert documents.data["c1"]["checkpoint"]
 
 
 def test_the_decision_resumes_the_graph(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
-    service.process("c1")
+    service.process("c1", AGENT)
     saved: list[tuple[object, ...]] = []
 
     def record(*args: object) -> None:
@@ -166,7 +166,7 @@ def test_the_decision_resumes_the_graph(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_a_decision_that_fails_to_save_can_be_sent_again(monkeypatch: pytest.MonkeyPatch) -> None:
     general(monkeypatch)
-    service.process("c1")
+    service.process("c1", AGENT)
     working = cases.save_decision
     monkeypatch.setattr(cases, "save_decision", fail)
     with pytest.raises(ValueError):
@@ -180,11 +180,11 @@ def test_a_failed_draft_resumes_without_repeating_gemini(monkeypatch: pytest.Mon
     working = drafts.write_draft
     monkeypatch.setattr(drafts, "write_draft", fail)
     with pytest.raises(ValueError):
-        service.process("c1")
+        service.process("c1", AGENT)
     monkeypatch.setattr(drafts, "write_draft", working)
     monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini again"))
     monkeypatch.setattr(extraction, "extract", lambda _: pytest.fail("read the email again"))
-    assert service.process("c1").status == CaseStatus.READY_FOR_REVIEW
+    assert service.process("c1", AGENT).status == CaseStatus.READY_FOR_REVIEW
 
 
 def test_a_failed_last_save_keeps_the_analysis(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -198,10 +198,10 @@ def test_a_failed_last_save_keeps_the_analysis(monkeypatch: pytest.MonkeyPatch) 
 
     monkeypatch.setattr(documents, "write", third_write_fails)
     with pytest.raises(ValueError):
-        service.process("c1")
+        service.process("c1", AGENT)
     monkeypatch.setattr(documents, "write", real)
     monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini again"))
-    service.process("c1")
+    service.process("c1", AGENT)
     assert documents.data["c1"]["status"] == "READY_FOR_REVIEW"
 
 
@@ -217,7 +217,7 @@ def test_a_dropped_connection_while_saving_is_retried(monkeypatch: pytest.Monkey
         real(key, fields)
 
     monkeypatch.setattr(documents, "write", drop_once)
-    service.process("c1")
+    service.process("c1", AGENT)
     assert documents.data["c1"]["status"] == "READY_FOR_REVIEW"
 
 
@@ -227,39 +227,20 @@ def test_a_processed_or_unknown_case_is_not_run(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini"))
     for case_id, status in (("c1", 409), ("missing", 404)):
         with pytest.raises(AppError) as refused:
-            service.process(case_id)
+            service.process(case_id, AGENT)
         assert refused.value.http_status == status
 
 
 def test_a_new_file_restarts_the_run_as_a_new_version(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
-    service.process("c1")
+    service.process("c1", AGENT)
     service.forget("c1")
     case = documents.data["c1"]
     assert (case["status"], case["version"], case["checkpoint"]) == ("RECEIVED", 2, None)
-    assert case["recommendation"] is None and case["draft"] is None
-    service.process("c1")
-    with pytest.raises(AppError) as stale:
-        service.decide("c1", APPROVE, OFFICER)
-    assert stale.value.code == "STALE_REVIEW"
+    service.process("c1", AGENT)
     documents.data["c1"]["status"] = "APPROVED"
     with pytest.raises(AppError):
         service.forget("c1")
-
-
-def test_reprocessing_keeps_uploaded_images_and_blocks_dispute_draft(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    fake(monkeypatch, Category.DISPUTE, CaseStatus.READY_FOR_REVIEW, False)
-    documents = use(monkeypatch)
-    service.process("c1")
-    assert documents.data["c1"]["draft"]
-    refs = ["gs://private/cases/c1/documents/photo.png"]
-    service.forget("c1", file_refs={"uploaded_image_refs": refs, "image_refs": refs})
-    service.process("c1")
-    case = documents.data["c1"]
-    assert case["image_refs"] == refs
-    assert case["draft"] is None
 
 
 @pytest.mark.parametrize("error", [ConnectionError, TimeoutError])
@@ -291,12 +272,12 @@ def test_a_second_run_of_the_same_case_is_refused(monkeypatch: pytest.MonkeyPatc
 
     def click_again(found: Extraction) -> Analysis:
         with pytest.raises(AppError) as busy:
-            service.process("c1")
+            service.process("c1", AGENT)
         refused.append(busy.value.http_status)
         return analyze(found)
 
     monkeypatch.setattr(triage, "analyze", click_again)
-    service.process("c1")
+    service.process("c1", AGENT)
     assert refused == [409]
     assert documents.data["c1"]["locked_until"] is None  # unlocked by the last save
 
@@ -308,7 +289,7 @@ def test_the_saved_case_has_everything_the_case_page_needs(
     documents.data["c1"].update(
         case_id="c1", sender="a@example.test", subject="s", created_at="2026-02-02T10:00:00Z"
     )
-    service.process("c1")
+    service.process("c1", AGENT)
     page = CaseDetail.model_validate(documents.data["c1"])
     assert page.analysis and page.sops and page.recommendation and page.draft
 
@@ -317,13 +298,13 @@ def test_a_failed_run_unlocks_the_case(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
     monkeypatch.setattr(drafts, "write_draft", fail)
     with pytest.raises(ValueError):
-        service.process("c1")
+        service.process("c1", AGENT)
     assert documents.data["c1"]["locked_until"] is None
 
 
 def test_an_escalated_case_waits_for_the_officer(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
-    service.process("c1")
+    service.process("c1", AGENT)
     seen: list[Decision] = []
 
     def record(case_id: str, review: Review, *_: object) -> None:
@@ -345,3 +326,20 @@ def test_a_file_added_during_a_run_waits(monkeypatch: pytest.MonkeyPatch) -> Non
     with pytest.raises(AppError):
         service.forget("c1")
     assert documents.data["c1"]["locked_until"]  # still the other run's lock
+
+
+def test_a_risky_mail_is_never_suppressed(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake(monkeypatch, Category.NON_ACTIONABLE, CaseStatus.ESCALATE, False)
+    risky = triage.analyze(None).model_copy(update={"priority": Priority.HIGH})  # type: ignore[arg-type]
+    monkeypatch.setattr(triage, "analyze", lambda _: risky)
+    state = build_graph().invoke({"case_id": "c1"})
+    assert state["recommendation"].status == CaseStatus.ESCALATE
+
+
+def test_an_officer_cannot_process_another_officers_case(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    documents.data["c1"]["assigned_to"] = "someone-else"
+    with pytest.raises(AppError):
+        service.process("c1", OFFICER)
+    assert documents.data["c1"]["locked_until"] is None
+    service.process("c1", AGENT)

@@ -7,7 +7,7 @@ from langgraph.types import RetryPolicy
 
 from app.errors.temporary import is_temporary
 from app.modules.cases.schemas import CaseStatus
-from app.modules.triage.schemas import Category
+from app.modules.triage.schemas import Category, Priority
 from app.modules.workflow import nodes
 from app.modules.workflow.state import CaseState
 
@@ -17,8 +17,10 @@ def after_extract(state: CaseState) -> str:
 
 
 def after_analyze(state: CaseState) -> str:
-    noise = state["analysis"].category is Category.NON_ACTIONABLE
-    return "suppress" if noise and not state["analysis"].uncertain else "retrieve"
+    found = state["analysis"]
+    noise = found.category is Category.NON_ACTIONABLE
+    sure = not found.uncertain and found.priority is not Priority.HIGH  # a risk is never dropped
+    return "suppress" if noise and sure else "retrieve"
 
 
 def after_recommend(state: CaseState) -> str:

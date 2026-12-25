@@ -5,7 +5,6 @@ from app.errors.codes import ErrorCode
 from app.errors.domain import AppError, not_built
 from app.modules.cases import files
 from app.modules.cases.schemas import Case, HistoryEvent, Restore
-from app.modules.cases.service import can_access
 from app.modules.cases.store import get_store
 from app.modules.cases.views import CaseDetail
 
@@ -46,7 +45,7 @@ def download_file(
     case = get_store().get(case_id)
     if case is None:
         raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
-    if not can_access(case, user):
+    if user.role is Role.OFFICER and case.get("assigned_to") != user.user_id:
         raise AppError(ErrorCode.FORBIDDEN, "This case is not assigned to you.", 403)
     data = files.read(case_id, name)
     headers = {

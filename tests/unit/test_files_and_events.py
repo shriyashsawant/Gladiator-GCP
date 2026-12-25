@@ -39,6 +39,8 @@ def test_only_the_right_people_download_a_file(settings: Settings) -> None:
     url = "/api/cases/c1/files/photo.jpg"
     assert get(settings, "officer", Role.OFFICER, url) == 200
     assert get(settings, "other", Role.OFFICER, url) == 403
+    get_store().write("c1", {"category": "GENERAL_QUERY"})  # officers see assigned cases only
+    assert get(settings, "other", Role.OFFICER, url) == 403
     assert get(settings, "admin", Role.ADMIN, url) == 403
     assert get(settings, "officer", Role.OFFICER, "/api/cases/c1/files/none.jpg") == 404
 
