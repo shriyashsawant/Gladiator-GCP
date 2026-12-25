@@ -1,6 +1,6 @@
 # Email Dispute Management: team plan
 
-This is the only plan. Where `Dispute-Architecture.html` differs (Cloud Tasks, Terraform, order of
+This is the only plan. Where `docs/Dispute-Architecture.html` differs (Cloud Tasks, Terraform, order of
 work), this file wins.
 
 ## 1. What we build
@@ -27,6 +27,19 @@ OCR or vision, mailbox integration, autonomous agents.
 
 Requests run directly: the API runs the graph, saves the result and returns. A person's review is a
 new request. A failed run is retried by calling process again.
+
+## Folders
+One backend, deployed once, split into one folder per feature.
+```text
+backend/app/  main.py, core/ (settings, roles), errors/, modules/
+web/          Next.js screens
+dataset/      made-up test data
+tests/        automated checks
+infra/        Dockerfile
+docs/         stories, architecture, project brief
+```
+In a module: `router.py` is the URL, `schemas.py` the data shape, `service.py` the logic.
+Add a file or folder only when a story needs it.
 
 ## 3. Flow (`backend/app/modules/workflow/graph.py`)
 ```text
