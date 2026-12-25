@@ -1,6 +1,7 @@
 # Team guide
 
-Who builds what. `PLAN.md` is the plan; this explains your part of it.
+Who builds what. `PLAN.md` is the plan; this explains your part of it. What data you read and write
+is in `DATA_FLOW.md`.
 Board: https://github.com/users/shriyashsawant/projects/1
 
 ## How an email moves
@@ -45,7 +46,7 @@ lists are still to be built.
 git clone -b dev https://github.com/shriyashsawant/Gladiator-GCP.git
 cd Gladiator-GCP
 make setup PY=python3.13      # or python3.12, and Node 22
-cp .env.example .env          # fill in JWT_SECRET and DEMO_PASSWORD
+cp .env.example .env          # fill in JWT_SECRET and the three passwords
 make run                      # http://127.0.0.1:8000/docs
 make check
 ```
@@ -69,19 +70,6 @@ An email typed in a form or uploaded as `.eml`, with its files, becomes one case
 ### Story 01, day 1: Submit an email (#2)
 - **Work in:** `backend/app/modules/intake/router.py (create_case); add service.py`
 - **Do:** Check the fields. A repeat of the same email returns the same case. A bounce is suppressed. Save through the case service.
-
-Manual submissions always enter as received unless they replay an existing case. The sender,
-subject, body and any headers pasted into the form are user input. A signed-in staff member's
-identity establishes permission to submit.
-
-Only server-side intake code may pass `VerifiedNotice`. It must obtain the original message
-and its delivery metadata from an authenticated mail transport or provider it is configured to
-trust. The evidence must belong to the exact submitted message. For a bounce, verify a permanent
-delivery failure in the original delivery-status report. For an auto-reply, verify the source's
-automatic-response metadata, such as an authenticated top-level `Auto-Submitted: auto-replied`
-header. In both cases, confirm the message contains no open customer request. Leave the case open
-when the evidence is missing or uncertain. The manual form supplies no such evidence, and this
-story adds no mail connector.
 
 ### Story 02, day 1: Upload files and .eml (#3)
 - **Work in:** `backend/app/modules/intake/router.py (upload_document, upload_email)`
@@ -117,7 +105,7 @@ Load the SOPs, customer policies and past cases into ChromaDB and return the one
 
 ### Story 07, day 1: Load SOPs, policies, past cases (#8)
 - **Work in:** `backend/app/modules/retrieval (router.py reindex; add service code)`
-- **Do:** Three ChromaDB collections from dataset/sops, dataset/policies and dataset/history.jsonl, using a local embedding model.
+- **Do:** Three ChromaDB collections from dataset/sops, dataset/policies and dataset/history.jsonl, using `core.models.embeddings()`; write `reindex()` (read `sops/`, then `index_file.publish()`); it runs in the separate SOP service.
 
 ### Story 08, day 3: Search (#9)
 - **Work in:** `backend/app/modules/retrieval/service.py (search)`
@@ -163,7 +151,7 @@ The case record, the history, the review action and access checks. Sign-in is al
 
 ### Story 13, day 4: Review and approve (#14)
 - **Work in:** `backend/app/modules/cases/service.py (check_review)`
-- **Do:** Approve, edit, or reject and choose another action. Officer for disputes, agent for general queries. Old version is rejected.
+- **Do:** Approve, edit, reject and choose another action, or escalate. Officer for disputes; agent for general queries and escalating. Old version is rejected.
 
 ### Story 14, day 4: Status and history (#15)
 - **Work in:** `backend/app/modules/cases/service.py and router.py (case_history)`
