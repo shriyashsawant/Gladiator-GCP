@@ -69,3 +69,8 @@ def test_bad_input_is_refused_without_repeating_it(field: str, value: str) -> No
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 422 and "secret" not in response.text
+
+
+def test_a_risky_auto_reply_is_still_read() -> None:
+    mail = NewCase(sender="a@b.test", subject="Automatic reply: away", body="This is fraud.")
+    assert service.create_case(mail).status == CaseStatus.RECEIVED
