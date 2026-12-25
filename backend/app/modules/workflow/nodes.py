@@ -30,7 +30,7 @@ def recommend(state: CaseState) -> CaseState:
 def draft(state: CaseState) -> CaseState:
     action = state["recommendation"].action_code
     assert action is not None
-    return {"draft": drafts.write_draft(action, state["sops"])}
+    return {"draft": drafts.write_draft(action, state["analysis"], state["sops"])}
 
 
 def _stop(status: CaseStatus, reason: str) -> CaseState:

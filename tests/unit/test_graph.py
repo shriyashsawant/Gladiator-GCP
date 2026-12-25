@@ -7,6 +7,7 @@ from app.errors.domain import AppError, not_built
 from app.modules.cases import service as cases
 from app.modules.cases.schemas import CaseStatus, Decision, Review
 from app.modules.cases.store import MemoryDocuments
+from app.modules.cases.views import CaseDetail
 from app.modules.decisions import service as decisions
 from app.modules.decisions.schemas import Recommendation
 from app.modules.drafts import service as drafts
@@ -272,3 +273,15 @@ def test_a_second_run_of_the_same_case_is_refused(monkeypatch: pytest.MonkeyPatc
     assert refused == [409]
     with service.only_one("c1"):
         pass  # released after the run
+
+
+def test_the_saved_case_has_everything_the_case_page_needs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    documents = general(monkeypatch)
+    documents.data["c1"].update(
+        case_id="c1", sender="a@example.test", subject="s", created_at="2026-02-02T10:00:00Z"
+    )
+    service.process("c1")
+    page = CaseDetail.model_validate(documents.data["c1"])
+    assert page.analysis and page.sops and page.recommendation and page.draft
