@@ -12,7 +12,8 @@ Unique case ID created; required fields validated and persisted. Validate intake
 **Team verification**
 
 - [ ] Submit a synthetic message twice. Return one ID. Reject blank subjects and unauthenticated submissions.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] A replay or verified bounce returns or suppresses the case with no model call.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-02 • Upload supporting documents,"As an officer, I want to attach supporting files so that evidence is available during review.
@@ -28,7 +29,7 @@ Supported PDF/image files stored and linked to the case. Validate file types/siz
 **Team verification**
 
 - [ ] Link a validated text PDF in GCS. Reject oversized inputs. Keep image bytes local and retain only review metadata. Record SME exception.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
  - Pending deviation from EDM-02. Obtain SME sign-off on local-only image review."
 EDM-03 • View case and source material,"As an officer, I want to view the submitted email and attachments so that I can verify the source.
@@ -44,7 +45,7 @@ Case screen displays original email and attachment references.
 **Team verification**
 
 - [ ] Display sanitized email and authorized document references. Label local-only evidence explicitly.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-04 • Extract email and document information,"As an officer, I want relevant information extracted so that I do not re-enter it manually.
@@ -60,7 +61,8 @@ Schema-validated fields extracted where present; missing fields marked unknown. 
 **Team verification**
 
 - [ ] Parse text with Unstructured. Validate evidence spans and preserve unknown values. Hold unreadable scans.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Mask card and account numbers before any text reaches the model.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-05 • Classify dispute or general query,"As an agent, I want incoming content classified so that it can be routed appropriately.
@@ -76,7 +78,7 @@ Predefined labels returned with rationale/confidence; ambiguous cases flagged. V
 **Team verification**
 
 - [ ] Use one Gemini result for entities, class, priority and dispute subtype. Validate confidence and reason. General has no subtype. Ambiguity goes to review.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-06 • Identify missing information and priority,"As an agent, I want missing details and priority highlighted so that urgent or incomplete cases are handled appropriately.
@@ -92,7 +94,7 @@ Missing fields and priority are returned without inventing facts.
 **Team verification**
 
 - [ ] Show High, Medium or Low and missing fields. A suspected unauthorized charge overrides low priority.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-07 • Ingest supplied SOP documents,"As an administrator, I want approved SOP documents indexed so that relevant guidance can be retrieved.
@@ -107,8 +109,8 @@ Supplied sample SOPs parsed, chunked, indexed and linked to source metadata.
 
 **Team verification**
 
-- [ ] Index approved synthetic SOP sections in Chroma with version, market and section IDs. Exclude retired guidance.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Index approved synthetic SOP sections in Chroma with version and section IDs. Exclude retired guidance.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-08 • Retrieve relevant SOP passages,"As an officer, I want relevant SOP sections retrieved so that recommendations are grounded in guidance.
@@ -124,7 +126,7 @@ Relevant passages and source references returned; no-match case flagged. Retriev
 **Team verification**
 
 - [ ] Call the retrieval service. Verify ranked source IDs and scores. No match blocks drafting.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-09 • Show supporting references,"As an officer, I want source references shown so that I can verify the guidance.
@@ -140,7 +142,7 @@ Recommendation view displays retrieved document/source identifiers or excerpts.
 **Team verification**
 
 - [ ] Show a clickable or readable SOP excerpt with version and section for each recommendation.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-10 • Recommend next best action,"As an officer, I want a next-action recommendation so that I can process the case consistently.
@@ -156,7 +158,7 @@ Recommendation uses extracted fields and retrieved SOP context; uncertainty is s
 **Team verification**
 
 - [ ] Run the recommend node. Check the allowed action against verified facts and policy. Reject invented actions.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-11 • Draft a customer response,"As an officer, I want a response draft generated so that I can respond efficiently after review.
@@ -172,7 +174,7 @@ Draft is grounded in case data and retrieved guidance; no automatic sending. Dra
 **Team verification**
 
 - [ ] Use approved templates first. Permit a second Gemini call only for eligible complex cases. Verify cited facts. Suppress noise. No dispatch.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-12 • Route incomplete or escalated cases,"As an officer, I want incomplete or sensitive cases flagged so that they are not incorrectly resolved.
@@ -188,7 +190,7 @@ Workflow returns NEEDS_INFORMATION, ESCALATE or READY_FOR_REVIEW as appropriate.
 **Team verification**
 
 - [ ] Exercise all three LangGraph routes. Missing evidence, risk and complete cases must reach different outcomes.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-13 • Review and approve response,"As an officer, I want to edit, approve or reject a recommendation so that I control the final response.
@@ -204,7 +206,7 @@ Reviewer actions are available; approval is explicit; no live email sending. Enf
 **Team verification**
 
 - [ ] Officer edits, approves or rejects a dispute. Agent handles general replies only. Reject stale versions and administrator approval.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-14 • Update case status and retain history,"As an officer, I want status changes and reviewer actions recorded so that progress is traceable.
@@ -220,7 +222,7 @@ Status, decision, reason and timestamp are persisted. Enforce role-based status 
 **Team verification**
 
 - [ ] Persist actor, decision, reason and time. Reload history. Reject unauthorized transitions and duplicate writes.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
 EDM-15 • Evaluate representative scenarios,"As an administrator, I want a scenario report so that I can identify release risks.
@@ -236,6 +238,6 @@ Small labelled test set covers dispute, general query, missing data and escalati
 **Team verification**
 
 - [ ] Run pytest, case fixtures, role denial, injection tests and telemetry checks. Report outcomes and limitations.
-- [ ] Attach test evidence and peer-reviewed merge request.
+- [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "

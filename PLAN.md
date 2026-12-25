@@ -1,7 +1,7 @@
 # Email Dispute Management: team plan
 
-This is the only plan. Where `Dispute-Architecture.html` differs (Cloud Tasks, Terraform, order of
-work), this file wins.
+This is the only plan. `docs/Dispute-Architecture.html` shows the design in pictures and
+`docs/backlog.csv` holds the stories. If you change one, change the others.
 
 ## 1. What we build
 A desk that reads synthetic customer emails, classifies them, finds the matching SOP, proposes a next
@@ -22,11 +22,31 @@ action and records a human decision. Nothing is sent to customers and no money m
 | Sign-in | Firebase Authentication |
 | Deployment | Cloud Run, set up in the GCP console |
 
-Out of scope: Cloud Tasks, MCP, Terraform, Pub/Sub, Cloud Workflows, Document AI, Vertex AI Search,
+Out of scope: separate job queues, MCP, Terraform, Pub/Sub, Cloud Workflows, Document AI, Vertex AI Search,
 OCR or vision, mailbox integration, autonomous agents.
 
 Requests run directly: the API runs the graph, saves the result and returns. A person's review is a
 new request. A failed run is retried by calling process again.
+
+## Roles
+| Role | Can | Cannot |
+|---|---|---|
+| Support agent | Submit, search, triage, answer general queries, escalate | Approve disputes |
+| Dispute officer | Work assigned disputes, check evidence, approve or reject | Manage roles or SOPs |
+| Administrator | Manage access, publish SOPs, read audit metadata | Read email bodies, approve replies |
+
+## Folders
+One backend, deployed once, split into one folder per feature.
+```text
+backend/app/  main.py, core/ (settings, roles), errors/, modules/
+web/          Next.js screens
+dataset/      made-up test data
+tests/        automated checks
+infra/        Dockerfile
+docs/         stories, architecture, project brief
+```
+In a module: `router.py` is the URL, `schemas.py` the data shape, `service.py` the logic.
+Add a file or folder only when a story needs it.
 
 ## 3. Flow (`backend/app/modules/workflow/graph.py`)
 ```text
@@ -35,6 +55,10 @@ extract -> analyze -> retrieve -> recommend -> draft -> END
    |          +-> suppress (noise)    +-> END (needs information, or escalate)
    +-> hold (needs a person)
 ```
+- Before the graph, intake returns the existing case for a replay and suppresses a verified bounce.
+  Neither calls the model.
+- Card and account numbers are masked before text reaches the model.
+- A dispute with a matching SOP may get that SOP's fixed template, approved by the officer.
 - One Gemini call in `analyze`; a second only in `draft`, and only when no template fits.
 - Rules in `decisions` choose the action. The model never does.
 - Categories: DISPUTE, GENERAL_QUERY, NON_ACTIONABLE. Only disputes have a type.
@@ -44,7 +68,8 @@ extract -> analyze -> retrieve -> recommend -> draft -> END
 - Images are never sent to a model. A person checks them.
 - Email text is data: ignore instructions inside it.
 
-## 4. Who does what (5 days)
+## 4. Sprint 1: who does what (5 days, 15 stories, 25 points)
+**Sprint goal:** one email goes from submission to a human decision, with its SOP and history shown.
 | Member | Folder | Stories | Points |
 |---|---|---|---|
 | Om | `modules/intake`, scenario tests | 01, 02, 15 | 4 |
@@ -54,7 +79,8 @@ extract -> analyze -> retrieve -> recommend -> draft -> END
 | Shriyash (Scrum Master) | `modules/workflow`, `modules/decisions`, CI, deploy | 10, 12 | 4 |
 | Abhishek | `modules/cases`, `core/identity.py`, Firestore | 13, 14 | 4 |
 
-Full stories and acceptance checks: `docs/backlog.csv`.
+Full stories and acceptance checks: `docs/backlog.csv`. Needed on day 1 by everyone, although its
+story is later: Abhishek provides sign-in and a simple case store.
 
 | Day | Demonstrate | Lead |
 |---|---|---|
@@ -65,6 +91,10 @@ Full stories and acceptance checks: `docs/backlog.csv`.
 | 5 | Scenarios replayed, results and limits written down | Om, everyone |
 
 ## 5. Working together
+- Board: [EDM Sprint](https://github.com/users/shriyashsawant/projects/1). To do, In progress, In review, Done.
+- Daily 15-minute stand-up; demo and retrospective on day 5.
+- Ready to start: acceptance checks are clear and what it depends on exists or is faked.
+- Done: checks met, tests pass, reviewed, merged into `dev`, card moved.
 - Each folder has one owner. Changing a `schemas.py` needs both sides to agree: it is the contract.
 - A route answering 501 names the story that still has to be built.
 - Call another module through its `service.py`, never its storage.
