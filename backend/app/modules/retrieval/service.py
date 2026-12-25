@@ -4,7 +4,7 @@ from app.modules.triage.schemas import Analysis
 
 
 def reindex() -> None:
-    """Build the collections from the bucket's `sops/` folder, or the repository files."""
+    """Read the bucket's `sops/` folder (or the repository files), then index_file.publish()."""
     raise not_built("EDM-07")
 
 

@@ -167,7 +167,7 @@ GET  /api/cases                  → queue for the signed-in role
 GET  /api/cases/{id}             → facts, sources, actions, status
 POST /api/cases/{id}/reviews     → approve | reject | edit | escalate, with reason and version
 GET  /api/cases/{id}/files/{name} → download an attachment
-POST /api/events/sops            → Eventarc: a SOP file changed
+POST /api/events/sops            → SOP service (second Cloud Run): Eventarc says a SOP file changed
 GET  /api/cases/{id}/history     → audit timeline
 POST /api/admin/sops/reindex     → administrator only</pre>
 </section>
