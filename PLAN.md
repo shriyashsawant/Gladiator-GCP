@@ -20,7 +20,7 @@ action and records a human decision. Nothing is sent to customers and no money m
 | Vectors | ChromaDB inside the app, with a local embedding model |
 | Files and images | Cloud Storage |
 | Cases, reviews, history | Firestore |
-| Orders, payments, users | SQLite, read-only data rebuilt with each deployment |
+| Orders, payments, users | SQLite, reference data rebuilt with each deployment; the app records nothing in it |
 | Sign-in | Our own login with JWT |
 | Deployment | Cloud Run, set up in the GCP console |
 
@@ -33,7 +33,7 @@ new request. A failed run is retried by calling process again.
 ## Roles
 | Role | Can | Cannot |
 |---|---|---|
-| Support agent | Submit, search, triage, answer general queries, escalate | Approve disputes |
+| Support agent | Submit, search, triage, restore suppressed items, answer general queries, escalate | Approve disputes |
 | Dispute officer | Work assigned disputes, check evidence, approve or reject | Manage roles or SOPs |
 | Administrator | Manage access, publish SOPs, read audit metadata | Read email bodies, approve replies |
 
@@ -92,6 +92,9 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> finish
 - Checkpoints (Firestore `checkpoints/{case_id}`, one document) are written after save, after
   analyze and after draft, and deleted when the run finishes. Running the case again continues from
   the last one, so finished Gemini calls are not repeated.
+- Only a case still `RECEIVED` starts a new run; a processed case is refused. Adding a file deletes
+  the checkpoint and sets the case back to `RECEIVED`. A decided case takes no new files.
+- An officer sees and decides only the disputes assigned to them (`assigned_to`).
 - The Gemini and Firestore steps get 3 tries (waits of about 1s and 2s). Our own errors are not
   retried. Turn off the Gemini client's own retries, or the tries multiply.
 - Audit: each decision records what was recommended (action and draft), what the person chose
@@ -126,7 +129,7 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> finish
 | Shriyash (Scrum Master) | `modules/workflow`, `modules/decisions`, CI, deploy | 10, 12 | 4 |
 | Abhishek | `modules/cases`, `core/identity.py`, Firestore | 13, 14 | 4 |
 
-Each person's work is explained in `docs/TEAM_GUIDE.md`. Each person's work is explained in `docs/TEAM_GUIDE.md`. Full stories and acceptance checks: `docs/backlog.csv`. Needed on day 1 by everyone, although its
+Each person's work is explained in `docs/TEAM_GUIDE.md`. Full stories and acceptance checks: `docs/backlog.csv`. Needed on day 1 by everyone, although its
 story is later: Abhishek provides a simple case store. Sign-in is already in the base.
 
 | Day | Demonstrate | Lead |
@@ -143,7 +146,8 @@ no reply. There are no user-management screens; the three demo users are created
 ## Later, if time allows
 Not part of Sprint 1.
 - Read text inside images with Tesseract through Unstructured. It is free: add the package to the
-  Dockerfile and send its text into the same analysis call.
+  Dockerfile and send its text into the same analysis call. This changes the rule that images are
+  never read, so agree it first.
 
 ## 5. Working together
 - Board: [EDM Sprint](https://github.com/users/shriyashsawant/projects/1). To do, In progress, In review, Done.

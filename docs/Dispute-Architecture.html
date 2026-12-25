@@ -150,6 +150,14 @@ Reject • unknown IDs, new amounts or dates, refund promises, credentials,
 <tr><td>Dispute Resolution Officer</td><td>Investigate assigned disputes, check image evidence, override with reason, approve and resolve</td><td>No role or SOP administration</td></tr>
 <tr><td>Administrator</td><td>Manage access, publish SOPs, monitor failures and inspect audit metadata</td><td>No customer response approval or routine body access</td></tr>
 </table></div>
+<h3>What each user does</h3>
+<p><b>Customer Support Agent</b></p>
+<ol><li>Signs in and submits an email, by form or .eml file.</li><li>Works the inbox from the nearest deadline down.</li><li>Checks what the system found and asks the customer for anything missing.</li><li>Edits and approves replies to general queries.</li><li>Restores an email wrongly marked as needing no reply, and escalates disputes.</li></ol>
+<p><b>Dispute Resolution Officer</b></p>
+<ol><li>Signs in and opens the disputes assigned to them.</li><li>Reads the email, attached images, order facts, the policy and similar past cases.</li><li>Approves the recommendation, edits it, or rejects it and chooses another action, with a reason.</li><li>Nothing is sent to the customer by the system.</li></ol>
+<p><b>Administrator</b></p>
+<ol><li>Reloads the SOPs, policies and past cases.</li><li>Checks failures and audit details without reading email contents.</li><li>Managing user access is not part of this sprint.</li></ol>
+<p>Who on the team builds each part is in TEAM_GUIDE.md.</p>
 <p>The inbox lists the nearest act-by deadline first. Filters cover category, dispute type, priority, owner, age and status. Case detail shows sanitized source and timeline on the left, extracted facts and policy citations in the middle, and next action, blocking reason and draft on the right. Show last successful stage and retry state. Poll only open processing cases with backoff.</p>
 <pre>POST /api/cases                  → new case, or the existing one on replay
 POST /api/cases/eml              → new case from an .eml file
@@ -188,7 +196,7 @@ Concurrency  stale case version → HTTP 409 → reload before deciding</pre>
 <div class="D"><b>Managed services</b>Firestore, storage, Vertex</div>
 </div>
 <p>Export the Next.js dashboard as static assets served by FastAPI. Use client-side case routes such as /case?id=… and avoid server-only Next.js features. One image, one backend process per instance. Start at zero minimum instances, two maximum and two concurrent requests per instance. Measure cold starts and memory before raising limits.</p>
-<aside>Cloud Run local storage is temporary. ChromaDB runs inside the app and its index is built from the SOP files at startup. SQLite holds only read-only data rebuilt with each deployment. Everything the app writes goes to Firestore or Cloud Storage.</aside>
+<aside>Cloud Run local storage is temporary. ChromaDB runs inside the app and its index is built from the SOP files at startup. SQLite holds reference data rebuilt with each deployment; the app records nothing in it. Everything the app writes goes to Firestore or Cloud Storage.</aside>
 <p>Serve only the UI shell publicly. Sign-in issues a JWT; every business API verifies it and checks the role. Deny direct browser database access. Use least-privilege runtime IAM, and no static keys.</p>
 <p>Set up resources in the GCP console. Configure region, model ID, bucket, database, feature flags per environment. Set token limits, daily model quotas and budget alerts. Logs include trace ID, stage, duration, attempt, version and reason code. Exclude bodies and prompts. Alert on failures, denied actions, retrieval misses and token spikes.</p>
 <p>Before release, test backups and restore, data expiry across all stores, role revocation, concurrent review and a failed revision. To roll back, restore the previous image and SOP files, smoke-test, then resume. Confirm retention, region and escalation times with the SME before using real data.</p>

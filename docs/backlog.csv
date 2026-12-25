@@ -47,6 +47,8 @@ Files sent with an email are kept, and a whole `.eml` file can be uploaded.
 - [ ] A PDF and an image appear on the case.
 - [ ] An `.eml` upload creates a case and the original is kept privately.
 - [ ] A file that is too big is rejected.
+- [ ] After a file is added, call `workflow.service.forget(case_id)` and set the case back to RECEIVED.
+- [ ] A case that is already approved or rejected takes no new files.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -358,6 +360,7 @@ A person makes the final decision.
 ## Done when
 - [ ] Each of the three choices works and is recorded.
 - [ ] The wrong role and an old version are rejected.
+- [ ] An officer sees and decides only disputes assigned to them; another officer is refused.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -389,6 +392,9 @@ Save every case and its history in Firestore. Files go to Cloud Storage; SQLite 
 - [ ] History reloads and shows what was recommended and what was chosen.
 - [ ] Saving the same step twice changes nothing.
 - [ ] A role that is not allowed cannot change the status.
+- [ ] Add `current_status`: the graph uses it to refuse a second run.
+- [ ] Set `assigned_to` when a dispute is ready for review (the demo has one officer).
+- [ ] Saving the same step twice adds no second history entry, and never overwrites a human decision.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
