@@ -16,7 +16,8 @@ from app.modules.workflow.graph import build_graph
 Graph = CompiledStateGraph[Any, Any, Any, Any]
 
 
-LOCK_SECONDS = 300  # longer than Cloud Run's request timeout (set to 120s), so a run cannot outlive it
+# Longer than Cloud Run's request timeout (set to 120s), so a run cannot outlive its lock.
+LOCK_SECONDS = 300
 DECIDED = (CaseStatus.APPROVED, CaseStatus.REJECTED)
 
 
