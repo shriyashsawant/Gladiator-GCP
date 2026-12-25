@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, Field
@@ -42,3 +43,5 @@ class Analysis(BaseModel):
     summary: str
     confidence: float = Field(ge=0, le=1)
     uncertain: bool
+    act_by: datetime | None = None  # set by the rules, not the model
+    reasons: list[str] = []

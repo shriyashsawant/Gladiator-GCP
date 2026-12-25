@@ -18,6 +18,7 @@ An agent or officer types in an email, and it becomes one case with an ID.
 ## Done when
 - [ ] Sending the same test email twice gives one case ID.
 - [ ] A blank subject and a user who is not signed in are both rejected.
+- [ ] Create the case document with `get_store().write`: case_id, status RECEIVED, version 1, sender, subject, created_at. Never store unmasked text in it.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -80,6 +81,7 @@ The screens: sign in, see the inbox, open a case.
 - [ ] Restore brings back an email wrongly marked as needing no reply.
 - [ ] Attached images appear only to a signed-in reviewer.
 - [ ] A case whose run failed shows a Retry button that runs it again.
+- [ ] List cases with a field selection that leaves out `checkpoint`.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -166,6 +168,7 @@ Code checks Gemini's answer, lists what is missing and sets the final priority a
 ## Done when
 - [ ] An unauthorised charge is High even if Gemini suggested Low.
 - [ ] A double charge is Medium, with a 4 hour deadline.
+- [ ] Put `act_by` and `reasons` on the `Analysis`; the saver stores them.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -378,26 +381,23 @@ EDM-14 • Update case status and retain history,"As an officer, I want status c
 **Owner:** Abhishek (@AbhisekBehura3012) · **Day:** 4 · **Points:** 2
 
 ## In simple words
-Save every case and its history in Firestore. Files go to Cloud Storage; SQLite and ChromaDB are only read.
+Record the human decision and the history, and give the screens their lists. The case store and the
+graph's saves are already in the base (`cases/store.py`, `cases/record.py`).
 
 ## Work in
 `backend/app/modules/cases/service.py` and `backend/app/modules/cases/router.py` (case_history, open a file, restore)
 
 ## Steps
-1. **Day 1:** build a simple case store, because everyone needs it.
-2. Save four times, one batch each: the masked case before AI, the analysis after Gemini, the recommendation and draft, then the human decision. Running a save twice must be safe.
-3. History records the recommended action and draft beside the chosen action and final text, with who, when and why. Only add, never edit.
-4. Checkpoints are already handled by the graph; the case record does not need to resume anything.
+1. Read `cases/store.py`. Test it against real Firestore with Shriyash.
+2. Write `save_decision` as one transaction: check the version and status, update the case, add one history record, set `checkpoint` to None.
+3. The history record holds the recommended action and draft, the chosen action and final text, who, when and why. Only add, never edit.
+4. Set `assigned_to` when a dispute is waiting for review (the demo has one officer).
 5. Add routes to open an attached file and to restore a suppressed case.
 
 ## Done when
 - [ ] History reloads and shows what was recommended and what was chosen.
-- [ ] Saving the same step twice changes nothing.
+- [ ] Two decisions on the same version: one succeeds, the other is refused.
 - [ ] A role that is not allowed cannot change the status.
-- [ ] Add `current_status`: the graph uses it to refuse a second run.
-- [ ] Set `assigned_to` when a dispute is ready for review (the demo has one officer).
-- [ ] Saving the same step twice adds no second history entry, and never overwrites a human decision.
-- [ ] Write `save_decision`: recommendation and draft beside the person's choice, refused if the case version has moved on.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
