@@ -19,7 +19,8 @@ def save(state: CaseState) -> CaseState:
 
 
 def finish(state: CaseState) -> CaseState:
-    cases.save_result(state["case_id"], state.get("analysis"), state["recommendation"])
+    analysis, draft = state.get("analysis"), state.get("draft")
+    cases.save_result(state["case_id"], analysis, state["recommendation"], draft)
     return {}
 
 
