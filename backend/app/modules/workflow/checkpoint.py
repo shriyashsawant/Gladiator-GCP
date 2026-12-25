@@ -1,12 +1,11 @@
-"""Keeps a failed run resumable, with as few reads and writes as possible.
+"""LangGraph checkpoints kept inside the case document, so each save is one write.
 
-One Firestore document per case holds the latest checkpoint. It is written only at the points
-where the graph has something worth keeping. It stays while the case waits for a person, and is
-deleted after the decision (or at once for noise).
+At a save point the readable case fields and the checkpoint are written together. A saver
+lives for one request and reads its case document once.
 """
 
-from functools import lru_cache
-from typing import Any, Protocol
+import time
+from typing import Any
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import (
@@ -18,49 +17,15 @@ from langgraph.checkpoint.base import (
 )
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 
-from app.core.settings import get_settings
+from app.errors.temporary import is_temporary
+from app.modules.cases import record
+from app.modules.cases.schemas import CaseStatus
+from app.modules.cases.store import Documents, get_store
 
-# Checkpoint when the next step is one of these: after save, after analyze, after draft, and at
-# the pause for review.
-KEEP_BEFORE = ("analyze", "record", "finish", "review")
-
-
-class Documents(Protocol):
-    def get(self, key: str) -> dict[str, Any] | None: ...
-    def set(self, key: str, value: dict[str, Any]) -> None: ...
-    def delete(self, key: str) -> None: ...
-
-
-class MemoryDocuments:
-    """For local runs and tests. Lost on restart."""
-
-    def __init__(self) -> None:
-        self.data: dict[str, dict[str, Any]] = {}
-
-    def get(self, key: str) -> dict[str, Any] | None:
-        return self.data.get(key)
-
-    def set(self, key: str, value: dict[str, Any]) -> None:
-        self.data[key] = value
-
-    def delete(self, key: str) -> None:
-        self.data.pop(key, None)
-
-
-class FirestoreDocuments:
-    def __init__(self) -> None:
-        from google.cloud import firestore
-
-        self.collection = firestore.Client().collection("checkpoints")
-
-    def get(self, key: str) -> dict[str, Any] | None:
-        return self.collection.document(key).get().to_dict()
-
-    def set(self, key: str, value: dict[str, Any]) -> None:
-        self.collection.document(key).set(value)
-
-    def delete(self, key: str) -> None:
-        self.collection.document(key).delete()
+# Save when the next step is one of these: after reading the email, after Gemini's analysis,
+# and at the pause for review.
+SAVE_BEFORE = ("analyze", "retrieve", "review")
+TRIES = 3
 
 
 def _types() -> list[type]:
@@ -85,10 +50,37 @@ def _types() -> list[type]:
     ]
 
 
-class LatestCheckpoint(BaseCheckpointSaver[str]):
+def _config(thread: str, checkpoint: Checkpoint) -> RunnableConfig:
+    return {
+        "configurable": {
+            "thread_id": thread,
+            "checkpoint_ns": "",
+            "checkpoint_id": checkpoint["id"],
+        }
+    }
+
+
+class CaseCheckpoint(BaseCheckpointSaver[str]):
     def __init__(self, documents: Documents) -> None:
         super().__init__(serde=JsonPlusSerializer(allowed_msgpack_modules=_types()))
         self.documents = documents
+        self._loaded: dict[str, dict[str, Any] | None] = {}
+
+    def load(self, case_id: str) -> dict[str, Any] | None:
+        if case_id not in self._loaded:
+            self._loaded[case_id] = self.documents.get(case_id)
+        return self._loaded[case_id]
+
+    def write(self, case_id: str, fields: dict[str, Any]) -> None:
+        for attempt in range(1, TRIES + 1):
+            try:
+                self.documents.write(case_id, fields)
+                break
+            except Exception as error:
+                if attempt == TRIES or not is_temporary(error):
+                    raise
+                time.sleep(attempt)
+        self._loaded[case_id] = {**(self._loaded.get(case_id) or {}), **fields}
 
     def put(
         self,
@@ -97,42 +89,29 @@ class LatestCheckpoint(BaseCheckpointSaver[str]):
         metadata: CheckpointMetadata,
         new_versions: ChannelVersions,
     ) -> RunnableConfig:
-        thread = config["configurable"]["thread_id"]
-        saved: RunnableConfig = {
-            "configurable": {
-                "thread_id": thread,
-                "checkpoint_ns": "",
-                "checkpoint_id": checkpoint["id"],
-            }
-        }
-        if any(f"branch:to:{step}" in checkpoint["channel_values"] for step in KEEP_BEFORE):
+        case_id = config["configurable"]["thread_id"]
+        values = checkpoint["channel_values"]
+        coming = [key.removeprefix("branch:to:") for key in values if key.startswith("branch:to:")]
+        result = values.get("recommendation")
+        if any(step in SAVE_BEFORE for step in coming):
             kind, data = self.serde.dumps_typed((checkpoint, metadata))
-            self.documents.set(thread, {"kind": kind, "data": data})
-        return saved
+            saved = {"kind": kind, "data": data}
+            self.write(case_id, {**record.fields(values), "checkpoint": saved})
+        elif not coming and result and result.status is CaseStatus.SUPPRESSED:
+            self.write(case_id, {**record.fields(values), "checkpoint": None})
+        return _config(case_id, checkpoint)
 
     def put_writes(self, *args: Any, **kwargs: Any) -> None:
         """Only needed for parallel branches. This graph runs one step at a time."""
 
     def get_tuple(self, config: RunnableConfig) -> CheckpointTuple | None:
-        thread = config["configurable"]["thread_id"]
-        document = self.documents.get(thread)
-        if document is None:
+        case_id = config["configurable"]["thread_id"]
+        saved = (self.load(case_id) or {}).get("checkpoint")
+        if not saved:
             return None
-        checkpoint, metadata = self.serde.loads_typed((document["kind"], document["data"]))
-        saved: RunnableConfig = {
-            "configurable": {
-                "thread_id": thread,
-                "checkpoint_ns": "",
-                "checkpoint_id": checkpoint["id"],
-            }
-        }
-        return CheckpointTuple(saved, checkpoint, metadata, None, [])
-
-    def delete_thread(self, thread_id: str) -> None:
-        self.documents.delete(thread_id)
+        checkpoint, metadata = self.serde.loads_typed((saved["kind"], saved["data"]))
+        return CheckpointTuple(_config(case_id, checkpoint), checkpoint, metadata, None, [])
 
 
-@lru_cache
-def get_checkpointer() -> LatestCheckpoint:
-    local = get_settings().app_env == "local"
-    return LatestCheckpoint(MemoryDocuments() if local else FirestoreDocuments())
+def get_checkpointer() -> CaseCheckpoint:
+    return CaseCheckpoint(get_store())

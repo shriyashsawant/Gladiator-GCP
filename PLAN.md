@@ -78,25 +78,22 @@ Add a file or folder only when a story needs it.
 
 ## 3. Flow (`backend/app/modules/workflow/graph.py`)
 ```text
-extract -> save -> analyze -> retrieve -> recommend -> draft -> finish -> review
+extract -> save -> analyze -> retrieve -> recommend -> draft -> review
                 |       |                       |
-                |       +-> suppress (noise)    +-> finish (needs information, or escalate)
+                |       +-> suppress (noise)    +-> review (needs information, or escalate)
                 +-> hold (needs a person)
 ```
 - Submitting an email runs the graph; calling process runs it again after a failure.
 - `extract` reads the text, masks card numbers and runs the safety checks (size, type, instructions
-  aimed at the AI). `save` then writes the case, so unmasked text never reaches Firestore.
-- The same case record is saved at four points, each as one batch: the masked case before any AI
-  call, the analysis right after Gemini, the recommendation and draft at `finish`, and the human's
-  decision.
-- Checkpoints (Firestore `checkpoints/{case_id}`, one document) are written after save, after
-  analyze, after draft and at the review pause, and deleted after the decision (noise: at once). Running the case again continues from
-  the last one, so finished Gemini calls are not repeated.
-- Only a case still `RECEIVED` starts a new run; a processed case is refused. Adding a file deletes
-  the checkpoint and sets the case back to `RECEIVED`. A decided case takes no new files.
-- An officer sees and decides only the disputes assigned to them (`assigned_to`).
+  aimed at the AI), so unmasked text never reaches Firestore.
+- A case is one Firestore document, `cases/{id}`, holding its readable fields and LangGraph's
+  checkpoint. Both are written together after reading the email, after Gemini's analysis and at the
+  review pause: three writes and one read per run. Noise takes two writes.
+- Running a failed case again continues from the checkpoint, so finished Gemini calls are not repeated.
 - The Gemini and Firestore steps get 3 tries (waits of about 1s and 2s). Our own errors are not
   retried. Turn off the Gemini client's own retries, or the tries multiply.
+- The decision is one transaction: check the version, update the case, add one history record and
+  clear the checkpoint.
 - `review` pauses every case except noise. Before resuming, the API checks role, assigned officer
   and case version.
 - Audit: each decision records what was recommended (action and draft), what the person chose

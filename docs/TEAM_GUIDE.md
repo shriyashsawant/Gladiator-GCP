@@ -22,19 +22,20 @@ payments, demo users) and ChromaDB (SOPs, policies, past cases) are only read by
 | Case record | How the email stands now | Firestore `cases/{id}` | Yes, updated |
 | History | What was recommended and what the person chose | Firestore `cases/{id}/history` | Yes, only added to |
 
-The case is saved four times: masked email, after Gemini's analysis, after the recommendation and
-draft, after the human decision.
+**One case is one document.** Our saver (`workflow/checkpoint.py`) writes the readable fields and
+LangGraph's checkpoint together, three times: after reading the email, after Gemini's analysis, and at
+the review pause. Graph steps do not save anything themselves. The person's decision is one
+transaction that updates the case, adds a history record and clears the checkpoint.
 
-**Human review:** after saving the result the graph pauses (`interrupt`). The review request checks
-the person's rights and resumes it (`Command(resume=...)`), which records the decision. Noise is not
-paused.
+**Human review:** the graph pauses (`interrupt`). The review request checks the person's rights and
+resumes it (`Command(resume=...)`). Noise is not paused.
 
-**If a run fails:** the Gemini and save steps are tried 3 times. If it still fails, press Retry (run
-the case again): LangGraph continues from the checkpoint. A checkpoint is one Firestore document per
-case, written after save, analyze, draft and at the pause, and deleted after the decision.
+**If a run fails:** Gemini steps and saves are tried 3 times. If it still fails, press Retry (run the
+case again): LangGraph continues from the checkpoint.
 `recommend` decides what to do (rules); `draft` writes what to say.
 
-This is the design. The saving code is story 14 and is not built yet.
+The case store and these saves are in the base, tested in memory only. The decision, history and
+lists are still to be built.
 
 ## Start (everyone, once)
 ```bash
@@ -59,7 +60,7 @@ Changing a `schemas.py` needs agreement from the people who use it.
 ## Om (@ompatil034): Getting emails in, and proving it works
 An email typed in a form or uploaded as `.eml`, with its files, becomes one case. At the end you run the 14 scenarios and report what passed.
 
-- **You need:** Abhishek's simple case store on day 1.
+- **You need:** Nothing to start: the case store is in the base (`cases/store.py`).
 - **Others need from you:** A case with a stable ID and files in Cloud Storage, for everyone.
 
 ### Story 01, day 1: Submit an email (#2)
@@ -142,7 +143,7 @@ Rules that choose the action, the LangGraph flow, CI, deployment, and the daily 
 The case record, the history, the review action and access checks. Sign-in is already in the base.
 
 - **You need:** Nothing to start.
-- **Others need from you:** A case store on day 1, and routes to open a file and restore a case. Everyone depends on it.
+- **Others need from you:** The decision and history, the case lists, and routes to open a file and restore a case.
 
 ### Story 13, day 4: Review and approve (#14)
 - **Work in:** `backend/app/modules/cases/service.py (check_review)`
@@ -150,4 +151,4 @@ The case record, the history, the review action and access checks. Sign-in is al
 
 ### Story 14, day 4: Status and history (#15)
 - **Work in:** `backend/app/modules/cases/service.py and router.py (case_history)`
-- **Do:** Firestore. Four saves, one batch each. History keeps recommendation beside decision. Build the simple store on day 1.
+- **Do:** `save_decision` as one transaction; history keeps the recommendation beside the decision. The store and graph saves are done.

@@ -6,6 +6,7 @@ import pytest
 from app.errors.domain import AppError, not_built
 from app.modules.cases import service as cases
 from app.modules.cases.schemas import CaseStatus, Decision, Review
+from app.modules.cases.store import MemoryDocuments
 from app.modules.decisions import service as decisions
 from app.modules.decisions.schemas import Recommendation
 from app.modules.drafts import service as drafts
@@ -17,7 +18,7 @@ from app.modules.retrieval.schemas import MatchStatus, SopSearchResult
 from app.modules.triage import service as triage
 from app.modules.triage.schemas import Analysis, Category, Priority
 from app.modules.workflow import service
-from app.modules.workflow.checkpoint import LatestCheckpoint, MemoryDocuments
+from app.modules.workflow.checkpoint import CaseCheckpoint
 from app.modules.workflow.graph import build_graph, is_temporary
 
 
@@ -31,11 +32,7 @@ def fake(
     found = Extraction(elements=[], needs_human=unreadable)
     result = Recommendation(status=status, action_code="share", reason="r", source_ids=[])
     reply = Draft(action_code="share", draft_text="t", source_ids=[], missing_facts=[])
-    monkeypatch.setattr(cases, "current_status", lambda _: CaseStatus.RECEIVED)
-    monkeypatch.setattr(cases, "save_intake", lambda *_: None)
-    monkeypatch.setattr(cases, "save_result", lambda *_: None)
     monkeypatch.setattr(cases, "save_decision", lambda *_: None)
-    monkeypatch.setattr(cases, "save_analysis", lambda *_: None)
     monkeypatch.setattr(extraction, "extract", lambda _: found)
     monkeypatch.setattr(triage, "analyze", lambda _: analysis)
     empty = SopSearchResult(status=MatchStatus.MATCHED, hits=[])
@@ -71,76 +68,175 @@ def test_dispute_with_an_image_gets_no_draft(monkeypatch: pytest.MonkeyPatch) ->
     assert "draft" not in build_graph().invoke({"case_id": "c1"})
 
 
-def test_the_draft_is_saved_with_the_result(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
-    saved: list[object] = []
-    monkeypatch.setattr(cases, "save_result", lambda *args: saved.extend(args))
-    state = build_graph().invoke({"case_id": "c1"})
-    assert saved[-1] == state["draft"]
+APPROVE = Review(decision=Decision.APPROVE, reason="checked", expected_version=1)
 
 
 class Counting(MemoryDocuments):
     def __init__(self) -> None:
         super().__init__()
-        self.reads = self.writes = self.deletes = 0
+        self.reads = self.writes = 0
+        self.data["c1"] = {"status": "RECEIVED", "version": 1}
 
     def get(self, key: str) -> dict[str, Any] | None:
         self.reads += 1
         return super().get(key)
 
-    def set(self, key: str, value: dict[str, Any]) -> None:
+    def write(self, key: str, fields: dict[str, Any]) -> None:
         self.writes += 1
-        super().set(key, value)
-
-    def delete(self, key: str) -> None:
-        self.deletes += 1
-        super().delete(key)
+        super().write(key, fields)
 
 
 def use(monkeypatch: pytest.MonkeyPatch) -> Counting:
+    """A new saver for every request, as after a restart. Only the documents survive."""
     documents = Counting()
-    saver = LatestCheckpoint(documents)
-    monkeypatch.setattr(service, "get_checkpointer", lambda: saver)
+    monkeypatch.setattr(service, "get_checkpointer", lambda: CaseCheckpoint(documents))
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+
+    def decided(case_id: str, review: Review, *_: object) -> None:
+        documents.write(case_id, {"status": "APPROVED", "checkpoint": None})
+
+    monkeypatch.setattr(cases, "save_decision", decided)
     return documents
 
 
-def test_a_successful_run_is_cheap_and_leaves_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+def general(monkeypatch: pytest.MonkeyPatch) -> Counting:
     fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
+    return use(monkeypatch)
+
+
+def fail(*_: object) -> None:
+    raise ValueError("down")
+
+
+def test_a_run_reads_once_and_writes_three_times(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    service.process("c1")
+    case = documents.data["c1"]
+    assert (documents.reads, documents.writes) == (1, 3)
+    assert case["status"] == "READY_FOR_REVIEW" and case["category"] == "GENERAL_QUERY"
+    assert case["draft"]["draft_text"] == "t" and case["checkpoint"]
+
+
+def test_noise_is_not_sent_for_review(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake(monkeypatch, Category.NON_ACTIONABLE, CaseStatus.ESCALATE, False)
     documents = use(monkeypatch)
     service.process("c1")
-    assert (documents.writes, documents.deletes, documents.reads) == (4, 0, 2)
-    assert "c1" in documents.data  # paused, waiting for a person
+    assert documents.writes == 2
+    assert documents.data["c1"]["status"] == "SUPPRESSED"
+    assert documents.data["c1"]["checkpoint"] is None
 
 
-@pytest.mark.parametrize("failing", ["write_draft", "save_result"])
-def test_a_failed_run_resumes_without_repeating_gemini(
-    monkeypatch: pytest.MonkeyPatch, failing: str
-) -> None:
-    fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
+def test_an_unreadable_email_waits_for_a_person(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake(monkeypatch, Category.DISPUTE, CaseStatus.ESCALATE, True)
     documents = use(monkeypatch)
-    module = drafts if failing == "write_draft" else cases
-    working = getattr(module, failing)
+    service.process("c1")
+    assert documents.data["c1"]["status"] == "NEEDS_INFORMATION"
+    assert documents.data["c1"]["checkpoint"]
 
-    def broken(*_: object) -> None:
-        raise ValueError("down")
 
-    monkeypatch.setattr(module, failing, broken)
+def test_the_decision_resumes_the_graph(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    service.process("c1")
+    saved: list[tuple[object, ...]] = []
+
+    def record(*args: object) -> None:
+        saved.append(args)
+        documents.write("c1", {"status": "APPROVED", "checkpoint": None})
+
+    monkeypatch.setattr(cases, "save_decision", record)
+    monkeypatch.setattr(drafts, "write_draft", lambda *_: pytest.fail("drafted again"))
+    documents.reads = documents.writes = 0
+    service.decide("c1", APPROVE, "officer")
+    assert (documents.reads, documents.writes) == (1, 1)
+    ((case_id, review, actor, recommended, draft),) = saved
+    assert (case_id, review, actor) == ("c1", APPROVE, "officer")
+    assert recommended is not None and draft is not None
+    with pytest.raises(AppError):
+        service.decide("c1", APPROVE, "officer")
+
+
+def test_a_decision_that_fails_to_save_can_be_sent_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    general(monkeypatch)
+    service.process("c1")
+    working = cases.save_decision
+    monkeypatch.setattr(cases, "save_decision", fail)
+    with pytest.raises(ValueError):
+        service.decide("c1", APPROVE, "officer")
+    monkeypatch.setattr(cases, "save_decision", working)
+    service.decide("c1", APPROVE, "officer")
+
+
+def test_a_failed_draft_resumes_without_repeating_gemini(monkeypatch: pytest.MonkeyPatch) -> None:
+    general(monkeypatch)
+    working = drafts.write_draft
+    monkeypatch.setattr(drafts, "write_draft", fail)
     with pytest.raises(ValueError):
         service.process("c1")
-    assert "c1" in documents.data
-
-    monkeypatch.setattr(module, failing, working)
+    monkeypatch.setattr(drafts, "write_draft", working)
     monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini again"))
     monkeypatch.setattr(extraction, "extract", lambda _: pytest.fail("read the email again"))
-    if failing == "save_result":
-        monkeypatch.setattr(drafts, "write_draft", lambda *_: pytest.fail("drafted again"))
     assert service.process("c1").status == CaseStatus.READY_FOR_REVIEW
-    assert "c1" in documents.data
 
 
-@pytest.mark.parametrize(("error", "tries"), [(ConnectionError, 3), (TimeoutError, 3)])
+def test_a_failed_last_save_keeps_the_analysis(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    real = documents.write
+
+    def third_write_fails(key: str, fields: dict[str, Any]) -> None:
+        if fields.get("draft"):
+            raise ValueError("down")
+        real(key, fields)
+
+    monkeypatch.setattr(documents, "write", third_write_fails)
+    with pytest.raises(ValueError):
+        service.process("c1")
+    monkeypatch.setattr(documents, "write", real)
+    monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini again"))
+    service.process("c1")
+    assert documents.data["c1"]["status"] == "READY_FOR_REVIEW"
+
+
+def test_a_dropped_connection_while_saving_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    real = documents.write
+    dropped: list[int] = []
+
+    def drop_once(key: str, fields: dict[str, Any]) -> None:
+        if not dropped:
+            dropped.append(1)
+            raise ConnectionError("dropped")
+        real(key, fields)
+
+    monkeypatch.setattr(documents, "write", drop_once)
+    service.process("c1")
+    assert documents.data["c1"]["status"] == "READY_FOR_REVIEW"
+
+
+def test_a_processed_or_unknown_case_is_not_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    documents.data["c1"]["status"] = "APPROVED"
+    monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini"))
+    for case_id, status in (("c1", 409), ("missing", 404)):
+        with pytest.raises(AppError) as refused:
+            service.process(case_id)
+        assert refused.value.http_status == status
+
+
+def test_a_new_file_restarts_the_run_as_a_new_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    service.process("c1")
+    service.forget("c1")
+    case = documents.data["c1"]
+    assert (case["status"], case["version"], case["checkpoint"]) == ("RECEIVED", 2, None)
+    service.process("c1")
+    documents.data["c1"]["status"] = "APPROVED"
+    with pytest.raises(AppError):
+        service.forget("c1")
+
+
+@pytest.mark.parametrize("error", [ConnectionError, TimeoutError])
 def test_temporary_errors_are_tried_three_times(
-    monkeypatch: pytest.MonkeyPatch, error: type[Exception], tries: int
+    monkeypatch: pytest.MonkeyPatch, error: type[Exception]
 ) -> None:
     fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
     monkeypatch.setattr(time, "sleep", lambda _: None)
@@ -153,86 +249,8 @@ def test_temporary_errors_are_tried_three_times(
     monkeypatch.setattr(triage, "analyze", broken)
     with pytest.raises(error):
         build_graph().invoke({"case_id": "c1"})
-    assert len(calls) == tries
+    assert len(calls) == 3
 
 
 def test_our_own_errors_are_not_retried() -> None:
     assert not is_temporary(not_built("EDM-05"))
-
-
-def test_a_processed_case_is_not_run_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
-    use(monkeypatch)
-    monkeypatch.setattr(cases, "current_status", lambda _: CaseStatus.APPROVED)
-    monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini again"))
-    with pytest.raises(AppError) as refused:
-        service.process("c1")
-    assert refused.value.http_status == 409
-
-
-def test_after_a_new_file_the_email_is_read_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
-    documents = use(monkeypatch)
-    working = drafts.write_draft
-
-    def broken(*_: object) -> None:
-        raise ValueError("down")
-
-    monkeypatch.setattr(drafts, "write_draft", broken)
-    with pytest.raises(ValueError):
-        service.process("c1")
-    service.forget("c1")
-    assert documents.data == {}
-    read: list[str] = []
-    found = Extraction(elements=[], needs_human=False)
-    monkeypatch.setattr(extraction, "extract", lambda case: read.append(case) or found)
-    monkeypatch.setattr(drafts, "write_draft", working)
-    service.process("c1")
-    assert read == ["c1"]
-
-
-APPROVE = Review(decision="approve", reason="checked", expected_version=1)
-
-
-def test_noise_is_not_sent_for_review(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake(monkeypatch, Category.NON_ACTIONABLE, CaseStatus.ESCALATE, False)
-    documents = use(monkeypatch)
-    service.process("c1")
-    assert documents.data == {}
-
-
-def test_the_decision_resumes_the_graph_and_is_recorded(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
-    documents = use(monkeypatch)
-    saved: list[tuple[object, ...]] = []
-    monkeypatch.setattr(cases, "save_decision", lambda *args: saved.append(args))
-    service.process("c1")
-    monkeypatch.setattr(drafts, "write_draft", lambda *_: pytest.fail("drafted again"))
-    service.decide("c1", APPROVE, "officer")
-    assert documents.data == {}
-    ((case_id, review, actor, recommended, draft),) = saved
-    assert (case_id, review, actor) == ("c1", APPROVE, "officer")
-    assert recommended is not None and draft is not None
-    with pytest.raises(AppError):
-        service.decide("c1", APPROVE, "officer")
-
-
-def test_a_decision_that_fails_to_save_can_be_sent_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
-    use(monkeypatch)
-    service.process("c1")
-
-    def broken(*_: object) -> None:
-        raise ValueError("down")
-
-    monkeypatch.setattr(cases, "save_decision", broken)
-    with pytest.raises(ValueError):
-        service.decide("c1", APPROVE, "officer")
-    saved: list[str] = []
-
-    def record(case: str, review: Review, *_: object) -> None:
-        saved.append(review.decision)
-
-    monkeypatch.setattr(cases, "save_decision", record)
-    service.decide("c1", APPROVE.model_copy(update={"decision": Decision.REJECT}), "officer")
-    assert saved == ["reject"]
