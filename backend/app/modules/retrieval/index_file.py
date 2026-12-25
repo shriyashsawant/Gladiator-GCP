@@ -26,6 +26,7 @@ def _model_name() -> str:
 
 def publish(ids: list[str], texts: list[str], metadatas: list[dict[str, Any]]) -> None:
     """Embed the passages and replace the index in one write."""
+    global _cached
     index = {
         "model": _model_name(),
         "ids": ids,
@@ -36,11 +37,13 @@ def publish(ids: list[str], texts: list[str], metadatas: list[dict[str, Any]]) -
     data = json.dumps(index)
     if get_settings().bucket:
         files.bucket().blob(NAME).upload_from_string(data, content_type="application/json")
+        _cached = None
         return
     target = Path(get_settings().files_dir) / NAME
     target.parent.mkdir(parents=True, exist_ok=True)
     target.with_suffix(".tmp").write_text(data)
     target.with_suffix(".tmp").replace(target)
+    _cached = None
 
 
 def latest() -> tuple[object, dict[str, Any]] | None:
@@ -67,3 +70,29 @@ def latest() -> tuple[object, dict[str, Any]] | None:
         _cached = (version, index)
     _checked = time.monotonic()
     return _cached
+
+
+def load_collections() -> dict[str, Any]:
+    """Load a published snapshot into three in-memory Chroma collections."""
+    import chromadb
+
+    found = latest()
+    if found is None:
+        return {}
+    index = found[1]
+    client = chromadb.EphemeralClient()
+    collections = {}
+    existing = {collection.name for collection in client.list_collections()}
+    for name in ("sops", "policies", "history"):
+        if name in existing:
+            client.delete_collection(name)
+        collection = client.create_collection(name)
+        positions = [i for i, metadata in enumerate(index["metadatas"])
+                     if metadata["collection"] == name]
+        if positions:
+            collection.add(ids=[index["ids"][i] for i in positions],
+                           documents=[index["texts"][i] for i in positions],
+                           metadatas=[index["metadatas"][i] for i in positions],
+                           embeddings=[index["vectors"][i] for i in positions])
+        collections[name] = collection
+    return collections
