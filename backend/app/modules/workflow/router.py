@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/cases", tags=["workflow"])
 def process_case(
     case_id: str, user: User = Depends(require(Role.AGENT, Role.OFFICER))
 ) -> Recommendation:
-    return service.process(case_id)
+    return service.process(case_id, user)
 
 
 @router.post("/{case_id}/reviews", response_model=CaseDetail)
