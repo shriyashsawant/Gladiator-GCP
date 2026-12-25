@@ -1,0 +1,69 @@
+{
+  "synthetic": true,
+  "policies": [
+    {
+      "policy_id": "POL-01",
+      "version": "1.0",
+      "effective_date": "2026-01-01",
+      "dispute_type": "DUPLICATE_CHARGE",
+      "title": "Duplicate charges",
+      "file": "POL-01.md"
+    },
+    {
+      "policy_id": "POL-02",
+      "version": "1.0",
+      "effective_date": "2026-01-01",
+      "dispute_type": "UNAUTHORIZED_PAYMENT",
+      "title": "Payments you did not make",
+      "file": "POL-02.md"
+    },
+    {
+      "policy_id": "POL-03",
+      "version": "1.0",
+      "effective_date": "2026-01-01",
+      "dispute_type": "BILLING_MISMATCH",
+      "title": "Wrong amount, fee or discount",
+      "file": "POL-03.md"
+    },
+    {
+      "policy_id": "POL-04",
+      "version": "1.0",
+      "effective_date": "2026-01-01",
+      "dispute_type": "REFUND_OVERDUE",
+      "title": "Refund timelines",
+      "file": "POL-04.md"
+    },
+    {
+      "policy_id": "POL-05",
+      "version": "1.0",
+      "effective_date": "2026-01-01",
+      "dispute_type": "DELIVERY_ISSUE",
+      "title": "Late or missing parcels",
+      "file": "POL-05.md"
+    },
+    {
+      "policy_id": "POL-06",
+      "version": "1.0",
+      "effective_date": "2026-01-01",
+      "dispute_type": "ITEM_ISSUE",
+      "title": "Wrong, damaged or incomplete items",
+      "file": "POL-06.md"
+    },
+    {
+      "policy_id": "POL-07",
+      "version": "1.0",
+      "effective_date": "2026-01-01",
+      "dispute_type": "RETURN_OR_CANCELLATION",
+      "title": "Returns and cancellations",
+      "file": "POL-07.md"
+    },
+    {
+      "policy_id": "POL-08",
+      "version": "1.0",
+      "effective_date": "2026-01-01",
+      "dispute_type": "OTHER",
+      "title": "Service complaints and open disputes",
+      "file": "POL-08.md"
+    }
+  ]
+}

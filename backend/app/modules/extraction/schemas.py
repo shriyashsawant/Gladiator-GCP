@@ -10,4 +10,5 @@ class TextElement(BaseModel):
 class Extraction(BaseModel):
     elements: list[TextElement]
     needs_human: bool
+    image_refs: list[str] = []
     reason: str | None = None

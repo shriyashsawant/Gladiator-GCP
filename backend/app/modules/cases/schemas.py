@@ -24,6 +24,9 @@ class Case(NewCase):
     case_id: str
     status: CaseStatus
     version: int
+    image_refs: list[str] = []
+    act_by: datetime | None = None
+    reasons: list[str] = []
     created_at: datetime
 
 
@@ -38,6 +41,7 @@ class Review(BaseModel):
     reason: str = Field(min_length=1, max_length=1_000)
     expected_version: int
     edited_text: str | None = None
+    chosen_action: str | None = None
 
 
 class HistoryEvent(BaseModel):
@@ -45,3 +49,7 @@ class HistoryEvent(BaseModel):
     action: str
     reason: str
     at: datetime
+    recommended_action: str | None = None
+    recommended_text: str | None = None
+    chosen_action: str | None = None
+    final_text: str | None = None

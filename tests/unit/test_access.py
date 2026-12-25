@@ -1,6 +1,10 @@
+from collections.abc import Iterator
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.identity import Role, User, issue_token
 from app.core.settings import Settings, get_settings
 from app.main import app
 
@@ -8,8 +12,13 @@ NEW_CASE = {"sender": "a@example.test", "subject": "Charged twice", "body": "Two
 
 
 @pytest.fixture
-def client() -> TestClient:
-    app.dependency_overrides[get_settings] = lambda: Settings(app_env="local", auth_mode="dev")
+def settings(tmp_path: Path) -> Settings:
+    return Settings(jwt_secret="t" * 32, demo_password="pw", sqlite_path=str(tmp_path / "db"))
+
+
+@pytest.fixture
+def client(settings: Settings) -> Iterator[TestClient]:
+    app.dependency_overrides[get_settings] = lambda: settings
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -19,23 +28,31 @@ def post_case(client: TestClient, token: str) -> int:
     return client.post("/api/cases", json=NEW_CASE, headers=headers).status_code
 
 
+def login(client: TestClient, username: str, password: str) -> tuple[int, str]:
+    response = client.post("/api/login", json={"username": username, "password": password})
+    return response.status_code, response.json().get("access_token", "")
+
+
 def test_health(client: TestClient) -> None:
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
-def test_missing_token_is_rejected(client: TestClient) -> None:
-    assert post_case(client, "") == 401
+def test_officer_logs_in_and_reaches_the_unbuilt_story(client: TestClient) -> None:
+    status, token = login(client, "officer", "pw")
+    assert status == 200
+    assert post_case(client, token) == 501
+
+
+@pytest.mark.parametrize(("username", "password"), [("officer", "no"), ("nobody", "pw")])
+def test_bad_login_is_rejected(client: TestClient, username: str, password: str) -> None:
+    assert login(client, username, password)[0] == 401
 
 
 def test_admin_cannot_submit_cases(client: TestClient) -> None:
-    assert post_case(client, "dev-admin") == 403
+    assert post_case(client, login(client, "admin", "pw")[1]) == 403
 
 
-def test_officer_reaches_the_unbuilt_story(client: TestClient) -> None:
-    assert post_case(client, "dev-officer") == 501
-
-
-@pytest.mark.parametrize("env", ["staging", "prod"])
-def test_dev_tokens_fail_when_deployed(client: TestClient, env: str) -> None:
-    app.dependency_overrides[get_settings] = lambda: Settings(app_env=env, auth_mode="dev")
-    assert post_case(client, "dev-officer") == 401
+def test_forged_token_is_rejected(client: TestClient) -> None:
+    forged = issue_token(User(user_id="x", role=Role.OFFICER), Settings(jwt_secret="f" * 32))
+    assert post_case(client, forged) == 401
+    assert post_case(client, "") == 401
