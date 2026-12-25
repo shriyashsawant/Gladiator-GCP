@@ -28,10 +28,9 @@ Supported PDF/image files stored and linked to the case. Validate file types/siz
 
 **Team verification**
 
-- [ ] Link a validated text PDF in GCS. Reject oversized inputs. Keep image bytes local and retain only review metadata. Record SME exception.
+- [ ] Link a validated text PDF in GCS. Reject oversized inputs. Store attached images in Cloud Storage for human review. Do not read text from them.
 - [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
- - Pending deviation from EDM-02. Obtain SME sign-off on local-only image review."
+- [ ] Confirm permissions, safe failures and redacted logs where applicable."
 EDM-03 • View case and source material,"As an officer, I want to view the submitted email and attachments so that I can verify the source.
 
 **Sprint 1 · Day 1 · EDM-E01 · Should · 1 SP**  
@@ -44,7 +43,8 @@ Case screen displays original email and attachment references.
 
 **Team verification**
 
-- [ ] Display sanitized email and authorized document references. Label local-only evidence explicitly.
+- [ ] Display sanitized email and authorized document references. Show attached images beside the analysis, visible only to the reviewer.
+- [ ] A Restore button brings back an email wrongly marked as needing no reply.
 - [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
@@ -60,7 +60,7 @@ Schema-validated fields extracted where present; missing fields marked unknown. 
 
 **Team verification**
 
-- [ ] Parse text with Unstructured. Validate evidence spans and preserve unknown values. Hold unreadable scans.
+- [ ] Parse text with Unstructured. Validate evidence spans and preserve unknown values. Hold unreadable scans. Do not run OCR on images; pass their references on for human review.
 - [ ] Mask card and account numbers before any text reaches the model.
 - [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.

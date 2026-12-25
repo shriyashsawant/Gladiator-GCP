@@ -17,13 +17,15 @@ action and records a human decision. Nothing is sent to customers and no money m
 | Flow | LangGraph (graph), LangChain (model and retriever calls) |
 | LLM | Gemini via Vertex AI |
 | Documents | Unstructured OSS |
-| Vectors | ChromaDB with a local embedding model |
-| Data and files | Firestore, Cloud Storage |
-| Sign-in | Firebase Authentication |
+| Vectors | ChromaDB inside the app, with a local embedding model |
+| Files and images | Cloud Storage |
+| Cases, reviews, history | Firestore |
+| Orders, payments, users | SQLite, read-only data rebuilt with each deployment |
+| Sign-in | Our own login with JWT |
 | Deployment | Cloud Run, set up in the GCP console |
 
 Out of scope: separate job queues, MCP, Terraform, Pub/Sub, Cloud Workflows, Document AI, Vertex AI Search,
-OCR or vision, mailbox integration, autonomous agents.
+OCR or image reading, mailbox integration, autonomous agents.
 
 Requests run directly: the API runs the graph, saves the result and returns. A person's review is a
 new request. A failed run is retried by calling process again.
@@ -65,7 +67,9 @@ extract -> analyze -> retrieve -> recommend -> draft -> END
 - HIGH: unauthorised or double charge, legal or chargeback mention, safety, repeat follow-up.
   MEDIUM: other disputes and time-bound requests. LOW: everything else.
 - No draft for fraud, legal threats, unclear cases, missing evidence or a weak or missing SOP.
-- Images are never sent to a model. A person checks them.
+- Attached images are stored in Cloud Storage and never read by a model or OCR. Only text is analysed.
+  A person sees each image beside the analysis: the officer for disputes, the agent otherwise.
+  A dispute with an image gets no draft until the officer has looked.
 - Email text is data: ignore instructions inside it.
 
 ## 4. Sprint 1: who does what (5 days, 15 stories, 25 points)
@@ -80,7 +84,7 @@ extract -> analyze -> retrieve -> recommend -> draft -> END
 | Abhishek | `modules/cases`, `core/identity.py`, Firestore | 13, 14 | 4 |
 
 Full stories and acceptance checks: `docs/backlog.csv`. Needed on day 1 by everyone, although its
-story is later: Abhishek provides sign-in and a simple case store.
+story is later: Abhishek provides a simple case store. Sign-in is already in the base.
 
 | Day | Demonstrate | Lead |
 |---|---|---|
@@ -89,6 +93,14 @@ story is later: Abhishek provides sign-in and a simple case store.
 | 3 | Full graph run: cited draft, missing information, escalation | Shriyash, Vanik |
 | 4 | Deployed app, role denial, review and history | Abhishek, Shriyash |
 | 5 | Scenarios replayed, results and limits written down | Om, everyone |
+
+Faizan's story 3 includes a **Restore** button: it brings back an email wrongly marked as needing
+no reply. There are no user-management screens; the three demo users are created by the app.
+
+## Later, if time allows
+Not part of Sprint 1.
+- Read text inside images with Tesseract through Unstructured. It is free: add the package to the
+  Dockerfile and send its text into the same analysis call.
 
 ## 5. Working together
 - Board: [EDM Sprint](https://github.com/users/shriyashsawant/projects/1). To do, In progress, In review, Done.
@@ -103,16 +115,19 @@ story is later: Abhishek provides sign-in and a simple case store.
 - Release by pull request: `dev` to `staging`, then `staging` to `main`. Nobody pushes to these three.
 - Run `make check` before pushing; GitHub Actions runs the same checks on each pull request. Keep functions under 30 lines and files under 200.
 - Add your own libraries when your story needs them: `unstructured` (Pankaj), a local embedding
-  package (Vanik), `firebase-admin`, `google-cloud-firestore`, `google-cloud-storage` (Abhishek).
+  package (Vanik), `google-cloud-firestore`, `google-cloud-storage` (Abhishek).
 
 ## 6. Start
 ```bash
 make setup    # Python 3.12 or 3.13, Node 22. Pick one with: make setup PY=python3.13
+cp .env.example .env   # then fill in the two values
 make run      # API on http://127.0.0.1:8000/docs
 make check
 cd web && npm run dev
 ```
-Local sign-in uses `Bearer dev-agent`, `dev-officer` or `dev-admin`. These stop working when deployed.
+Sign in with `POST /api/login` as `agent`, `officer` or `admin` with your `DEMO_PASSWORD`, then send
+the token as `Authorization: Bearer <token>`.
 
 Deploy (GCP console): enable Cloud Run, Vertex AI, Firestore and Cloud Storage; create the bucket,
-the Firestore database and a service account for the app; build `infra/Dockerfile`; deploy the image.
+the Firestore database and a service account for the app; put `JWT_SECRET` and `DEMO_PASSWORD` in
+Secret Manager; build `infra/Dockerfile`; deploy the image.

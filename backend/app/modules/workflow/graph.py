@@ -21,7 +21,9 @@ def after_analyze(state: CaseState) -> str:
 def after_recommend(state: CaseState) -> str:
     result = state["recommendation"]
     ready = result.status is CaseStatus.READY_FOR_REVIEW and result.action_code
-    return "draft" if ready else END
+    disputed = state["analysis"].category is Category.DISPUTE
+    unseen_images = disputed and bool(state["extraction"].image_refs)
+    return "draft" if ready and not unseen_images else END
 
 
 def build_graph() -> CompiledStateGraph[Any, Any, Any, Any]:
