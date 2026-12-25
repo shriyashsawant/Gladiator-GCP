@@ -1,12 +1,16 @@
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
+import jwt
 from fastapi import Depends, Header
 from pydantic import BaseModel
 
 from app.core.settings import Settings, get_settings
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
+
+TOKEN_LIFETIME = timedelta(hours=8)
 
 
 class Role(StrEnum):
@@ -20,18 +24,33 @@ class User(BaseModel):
     role: Role
 
 
-DEV_TOKENS = {f"dev-{role.name.lower()}": role for role in Role}
+def unauthenticated() -> AppError:
+    return AppError(ErrorCode.UNAUTHENTICATED, "Sign in to continue.", 401)
+
+
+def signing_key(settings: Settings) -> str:
+    if len(settings.jwt_secret) < 32:
+        raise unauthenticated()
+    return settings.jwt_secret
+
+
+def issue_token(user: User, settings: Settings) -> str:
+    claims = {"sub": user.user_id, "role": user.role, "exp": datetime.now(UTC) + TOKEN_LIFETIME}
+    return jwt.encode(claims, signing_key(settings), algorithm="HS256")
 
 
 def current_user(
     authorization: str = Header(default=""), settings: Settings = Depends(get_settings)
 ) -> User:
     token = authorization.removeprefix("Bearer ")
-    # Fake tokens exist for local work only, so a deployed service can never accept them.
-    dev_allowed = settings.auth_mode == "dev" and settings.app_env == "local"
-    if dev_allowed and token in DEV_TOKENS:
-        return User(user_id=token, role=DEV_TOKENS[token])
-    raise AppError(ErrorCode.UNAUTHENTICATED, "Sign in to continue.", 401)
+    try:
+        claims = jwt.decode(
+            token, signing_key(settings), algorithms=["HS256"],
+            options={"require": ["exp", "sub", "role"]},
+        )
+        return User(user_id=claims["sub"], role=claims["role"])
+    except (jwt.InvalidTokenError, ValueError) as error:
+        raise unauthenticated() from error
 
 
 def require(*roles: Role) -> Callable[[User], User]:

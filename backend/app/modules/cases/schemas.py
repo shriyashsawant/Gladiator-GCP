@@ -24,6 +24,7 @@ class Case(NewCase):
     case_id: str
     status: CaseStatus
     version: int
+    image_refs: list[str] = []
     created_at: datetime
 
 

@@ -13,7 +13,7 @@
 <p>Read each row left to right. The case ID connects intake, processing and review.</p>
 <div class=flow>
 <div class="H"><b>Support agent</b>Local synthetic mail</div>
-<div class="D"><b>Next.js</b>Remove binary evidence</div>
+<div class="D"><b>Next.js</b>Submit text and files</div>
 <div class="D"><b>FastAPI</b>Verify user and deduplicate</div>
 <div class="D"><b>GCS + Firestore</b>Safe source + case</div>
 </div>
@@ -46,14 +46,14 @@
 <div class="D"><b>Unstructured OSS</b>Text elements + source IDs</div>
 </div>
 <p>Start with the submission form or synthetic JSON. Raw EML is never uploaded. Strip quoted history, signatures, trackers and inline images. Render plain text. Keep Message-ID, References and a digest of the sanitized content. Link replies by validated thread and customer match. A new message is a new event, even on a closed case.</p>
-<p>Use Unstructured partition_text on normalized text and partition_docx on validated text-only DOCX. Reject embedded media, external relationships, macros and oversized archives before parsing. For PDF, extract selectable text locally, then partition the text. Scans, mixed pages, encrypted files, unknown formats and parser failures require manual review. Disable OCR, vision and automatic parser fallback.</p>
+<p>Use Unstructured partition_text on normalized text and partition_docx on validated text-only DOCX. Reject embedded media, external relationships, macros and oversized archives before parsing. For PDF, extract selectable text locally, then partition the text. Scans, mixed pages, encrypted files, unknown formats and parser failures require manual review. Text is never read out of images: no OCR or vision.</p>
 <div class=flow>
-<div class="H"><b>Local evidence</b>Open original on device</div>
+<div class="H"><b>Image evidence</b>Stored in Cloud Storage</div>
 <div class="H"><b>Officer</b>Check item and order</div>
 <div class="D"><b>Record outcome</b>Verdict, reason, time</div>
 <div class="D"><b>Resume</b>Recheck evidence gate</div>
 </div>
-<aside>Store only an image-present flag, attachment reference and review record. No image bytes, thumbnails, base64 or image embeddings. A remote reviewer needs access to the original outside this app. If unavailable, keep the case on hold. A local preview cannot prove authenticity.</aside>
+<aside>Images are stored as private files and are never read by a model, OCR or embeddings. A dispute with an image waits for the officer, who sees the image beside the analysis. An image cannot prove its own authenticity.</aside>
 <p>Proposed limits per message are 5 attachments, 10 MB total and 20 pages. Enforce limits before decompression and again on expanded content. Reject malformed payloads with a reason. Mask payment details and personal identifiers before inference. Treat all customer text as untrusted data.</p>
 </section>
 <section id=s2><h2><em>03 / </em>One structured triage call</h2>
@@ -101,7 +101,7 @@ OUTPUT
 <div class="H"><b>Admin</b>Approve versioned SOPs</div>
 <div class="D"><b>Offline build</b>Split by rule and section</div>
 <div class="M"><b>Local encoder</b>Embed once</div>
-<div class="D"><b>GCS</b>Versioned Chroma snapshot</div>
+<div class="D"><b>ChromaDB</b>Index inside the app</div>
 </div>
 <div class=flow>
 <div class="D"><b>Query</b>Issue + verified facts</div>
@@ -120,7 +120,7 @@ OUTPUT
 <tr><td>Exact replay or verified system bounce without risk</td><td>Reuse prior result or suppress</td><td>0</td></tr>
 <tr><td>Uncertain class, unsafe content, fraud, legal threat or conflicting orders</td><td>Hold for reviewer. No draft.</td><td>0–1</td></tr>
 <tr><td>Non-actionable without risk</td><td>Suppress with reason, allow restoration</td><td>1</td></tr>
-<tr><td>Missing proof, unseen image or weak SOP match</td><td>Hold. Officer may approve a fixed evidence request under a matching rule.</td><td>1</td></tr>
+<tr><td>Missing proof, unreviewed image or weak SOP match</td><td>Hold. Officer may approve a fixed evidence request under a matching rule.</td><td>1</td></tr>
 <tr><td>Routine question with verified answer</td><td>Fill approved template and show source</td><td>1</td></tr>
 <tr><td>Supported complex dispute with verified facts and no template</td><td>Generate a draft and suggested action within the allowed rule</td><td>2</td></tr>
 </table></div>
@@ -147,7 +147,7 @@ Reject • unknown IDs, new amounts or dates, refund promises, credentials,
 <div class=wrap><table>
 <tr><th>User</th><th>Workspace and actions</th><th>Restrictions</th></tr>
 <tr><td>Customer Support Agent</td><td>Import, search, triage, restore suppressed items, answer general queries, escalate</td><td>No dispute approval or policy changes</td></tr>
-<tr><td>Dispute Resolution Officer</td><td>Investigate assigned disputes, verify local evidence, override with reason, approve and resolve</td><td>No role or SOP administration</td></tr>
+<tr><td>Dispute Resolution Officer</td><td>Investigate assigned disputes, check image evidence, override with reason, approve and resolve</td><td>No role or SOP administration</td></tr>
 <tr><td>Administrator</td><td>Manage access, publish SOPs, monitor failures and inspect audit metadata</td><td>No customer response approval or routine body access</td></tr>
 </table></div>
 <p>Inbox filters cover category, dispute type, priority, owner, age and status. Case detail shows sanitized source and timeline on the left, extracted facts and policy citations in the middle, and next action, blocking reason and draft on the right. Show last successful stage and retry state. Poll only open processing cases with backoff.</p>
@@ -169,8 +169,9 @@ POST /api/admin/sops/reindex     → administrator only</pre>
 </div>
 <div class=wrap><table>
 <tr><th>Store</th><th>Proposed records</th><th>Rule</th></tr>
-<tr><td>Cloud Storage</td><td>cases/id/message/text, cleaned document text, draft revisions, SOPs and snapshots</td><td>Private objects, version references, expiry by data type</td></tr>
-<tr><td>Firestore</td><td>cases, messages, receipts, reviews, audit, users, synthetic orders and transactions</td><td>Metadata and pointers only for long content. Index queue + priority + age.</td></tr>
+<tr><td>Cloud Storage</td><td>cases/id/message/text, attached images, cleaned document text, draft revisions, SOPs</td><td>Private objects, version references, expiry by data type</td></tr>
+<tr><td>Firestore</td><td>cases, messages, receipts, reviews, audit</td><td>Metadata and pointers only for long content. Index queue + priority + age.</td></tr>
+<tr><td>SQLite</td><td>orders, payments, demo users</td><td>Read-only, rebuilt with each deployment.</td></tr>
 <tr><td>ChromaDB</td><td>SOP vectors, chunk IDs, source metadata</td><td>Rebuildable from approved inputs. No live evidence.</td></tr>
 </table></div>
 <p>Derive a receipt from Message-ID, with a digest of the cleaned content as fallback. A replay returns the existing case and makes no model call. The same ID with changed content goes to review.</p>
@@ -186,11 +187,10 @@ Concurrency  stale case version → HTTP 409 → reload before deciding</pre>
 <div class="D"><b>Managed services</b>Firestore, storage, Vertex</div>
 </div>
 <p>Export the Next.js dashboard as static assets served by FastAPI. Use client-side case routes such as /case?id=… and avoid server-only Next.js features. One image, one backend process per instance. Start at zero minimum instances, two maximum and two concurrent requests per instance. Measure cold starts and memory before raising limits.</p>
-<aside>Cloud Run local storage is temporary. Build Chroma offline with a pinned version, close the writer, checksum the snapshot and store it in GCS. At startup copy the pinned snapshot to local scratch, verify it and open a single-process client for queries only. Bundle the encoder. Promote a new revision to change the index. Never share a writable SQLite directory between instances.</aside>
-<p>For this small synthetic pilot, benchmark the snapshot against the memory budget. If it grows too large, move Chroma to a private persistent host. Keep intake usable during retrieval outages and mark affected cases on hold.</p>
-<p>Serve only the UI shell publicly. Verify Firebase ID tokens and active role records on every business API. Deny direct browser database access. Use least-privilege runtime IAM, and no static keys.</p>
-<p>Set up resources in the GCP console. Configure region, model ID, bucket, database, snapshot digest and feature flags per environment. Set token limits, daily model quotas and budget alerts. Logs include trace ID, stage, duration, attempt, version and reason code. Exclude bodies and prompts. Alert on failures, denied actions, retrieval misses and token spikes.</p>
-<p>Before release, test backups and restore, data expiry across all stores, role revocation, concurrent review and a failed revision. To roll back, restore the previous image and compatible policy snapshot, smoke-test, then resume. Confirm retention, region and escalation times with the SME before using real data.</p>
+<aside>Cloud Run local storage is temporary. ChromaDB runs inside the app and its index is built from the SOP files at startup. SQLite holds only read-only data rebuilt with each deployment. Everything the app writes goes to Firestore or Cloud Storage.</aside>
+<p>Serve only the UI shell publicly. Sign-in issues a JWT; every business API verifies it and checks the role. Deny direct browser database access. Use least-privilege runtime IAM, and no static keys.</p>
+<p>Set up resources in the GCP console. Configure region, model ID, bucket, database, feature flags per environment. Set token limits, daily model quotas and budget alerts. Logs include trace ID, stage, duration, attempt, version and reason code. Exclude bodies and prompts. Alert on failures, denied actions, retrieval misses and token spikes.</p>
+<p>Before release, test backups and restore, data expiry across all stores, role revocation, concurrent review and a failed revision. To roll back, restore the previous image and SOP files, smoke-test, then resume. Confirm retention, region and escalation times with the SME before using real data.</p>
 </section>
 <section id=s8><h2><em>09 / </em>Modular monolith</h2>
 <pre>repo/
@@ -235,7 +235,7 @@ Concurrency  stale case version → HTTP 409 → reload before deciding</pre>
 <tr><td>Seven days passed. Refund still missing. Verified overdue.</td><td>Refund overdue</td><td>Medium</td><td>Officer checks status template</td><td>1</td></tr>
 <tr><td>A17 charged ₹899 twice. Two settled entries, SOP matched.</td><td>Duplicate charge</td><td>Medium</td><td>Officer reviews reconciliation draft</td><td>2</td></tr>
 <tr><td>I never placed this order.</td><td>Unauthorized payment</td><td>High</td><td>Fraud hold, no reply</td><td>1</td></tr>
-<tr><td>Wrong item. See attached image.</td><td>Item issue</td><td>Medium</td><td>Officer checks original locally</td><td>1</td></tr>
+<tr><td>Wrong item. See attached image.</td><td>Item issue</td><td>Medium</td><td>Officer checks the image</td><td>1</td></tr>
 <tr><td>Delivered but missing. SOP unavailable.</td><td>Delivery issue</td><td>Medium</td><td>Hold for policy</td><td>1</td></tr>
 <tr><td>Thanks, all sorted.</td><td>Non-actionable</td><td>Low</td><td>Suppress and allow restore</td><td>1</td></tr>
 <tr><td>Verified bounce without open claim</td><td>Non-actionable</td><td>Low</td><td>Suppress</td><td>0</td></tr>
@@ -247,8 +247,8 @@ Concurrency  stale case version → HTTP 409 → reload before deciding</pre>
 </table></div>
 </details><script>const sel=document.querySelector('#example'),rs=document.querySelectorAll('details tr');function show(){document.querySelector('#result').textContent=Array.from(rs[sel.selectedIndex+1].cells).slice(1).map((c,i)=>rs[0].cells[i+1].textContent+' = '+c.textContent).join('   •   ')}sel.onchange=show;show()</script>
 <p>Generate 600 seeded synthetic messages linked to fictional orders, payments, delivery histories and policy versions. Include typos, forwarded threads, Hindi-English mixtures, class imbalance, deadline boundaries, duplicate IDs, contradictory attachments and missing facts. Keep gold labels outside inference. These are test fixtures, not training data, so there are no data splits. Have two reviewers adjudicate ambiguous examples.</p>
-<aside>Proposed release targets, unmeasured. Aim for top-level macro F1 ≥ 0.90, dispute recall ≥ 0.95, entity exact match ≥ 0.95 and SOP recall@3 ≥ 0.90. Report per-subtype confusion, abstentions, false suppression, p95 latency and cost per case. Count holds separately and include missed disputes in recall. Require zero outbound sends, unauthorized approvals, image uploads and duplicate case creations in the test suite.</aside>
-<p>Demo sequence: import A17 twice, verify one case, inspect the two debits and policy, approve an internal draft, then show the general question and image hold. Disable the index to demonstrate safe failure. Release only after capturing actual results.</p>
+<aside>Proposed release targets, unmeasured. Aim for top-level macro F1 ≥ 0.90, dispute recall ≥ 0.95, entity exact match ≥ 0.95 and SOP recall@3 ≥ 0.90. Report per-subtype confusion, abstentions, false suppression, p95 latency and cost per case. Count holds separately and include missed disputes in recall. Require zero outbound sends, unauthorized approvals, images sent to a model and duplicate case creations in the test suite.</aside>
+<p>Demo sequence: import A17 twice, verify one case, inspect the two debits and policy, approve an internal draft, then show the general question and image review. Disable the index to demonstrate safe failure. Release only after capturing actual results.</p>
 <footer>Technical references · <a href="https://docs.cloud.google.com/run/docs/container-contract">Cloud Run</a> <a href="https://docs.unstructured.io/open-source/core-functionality/partitioning">Unstructured</a> <a href="https://docs.trychroma.com/docs/run-chroma/clients">Chroma</a></footer>
 </section>
 </main></html>

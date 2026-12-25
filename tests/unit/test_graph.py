@@ -50,3 +50,10 @@ def test_routes(
     state = build_graph().invoke({"case_id": "c1"})
     assert state["recommendation"].status == expected
     assert ("draft" in state) is drafted
+
+
+def test_dispute_with_an_image_gets_no_draft(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake(monkeypatch, Category.DISPUTE, CaseStatus.READY_FOR_REVIEW, False)
+    found = Extraction(elements=[], needs_human=False, image_refs=["cases/c1/photo.jpg"])
+    monkeypatch.setattr(extraction, "extract", lambda _: found)
+    assert "draft" not in build_graph().invoke({"case_id": "c1"})
