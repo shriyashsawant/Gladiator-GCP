@@ -83,6 +83,7 @@ The screens: sign in, see the inbox, open a case.
 - [ ] Attached images appear only to a signed-in reviewer.
 - [ ] A case whose run failed shows a Retry button that runs it again.
 - [ ] List cases with a field selection that leaves out `checkpoint`.
+- [ ] An officer sees only assigned disputes: check this in the list, detail, history and process routes.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -413,6 +414,8 @@ graph's saves are already in the base (`cases/store.py`, `cases/record.py`).
 - [ ] Two decisions on the same version: one succeeds, the other is refused.
 - [ ] A role that is not allowed cannot change the status.
 - [ ] The attachment download route and the case lock are built; restore is still yours.
+- [ ] Build `POST /api/cases/{id}/restore` (agent only, with a reason).
+- [ ] History records the reviewer's role (`actor_role`); `save_decision` receives the whole user.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 

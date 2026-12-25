@@ -1,5 +1,6 @@
 from langgraph.types import interrupt
 
+from app.core.identity import User
 from app.modules.cases import service as cases
 from app.modules.cases.schemas import CaseStatus, Decision, Review
 from app.modules.decisions import service as decisions
@@ -53,7 +54,7 @@ def review(state: CaseState) -> CaseState:
     cases.save_decision(
         state["case_id"],
         Review.model_validate(decision["review"]),
-        decision["actor"],
+        User.model_validate(decision["actor"]),
         state["recommendation"],
         state.get("draft"),
     )

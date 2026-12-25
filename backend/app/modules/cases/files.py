@@ -1,7 +1,9 @@
 """Case files: Cloud Storage when a bucket is set, otherwise a local folder."""
 
 import re
+from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from app.core.settings import get_settings
 from app.errors.codes import ErrorCode
@@ -30,16 +32,18 @@ def content_type(name: str) -> str:
     return TYPES[Path(name).suffix.lower()]
 
 
-def _blob(path: str):  # type: ignore[no-untyped-def]
+@lru_cache
+def bucket() -> Any:
+    """One client for the life of the app."""
     from google.cloud import storage  # type: ignore[attr-defined]
 
-    return storage.Client().bucket(get_settings().bucket).blob(path)
+    return storage.Client().bucket(get_settings().bucket)
 
 
 def save(case_id: str, name: str, data: bytes) -> str:
     path = path_of(case_id, name)
     if get_settings().bucket:
-        _blob(path).upload_from_string(data, content_type=content_type(name))
+        bucket().blob(path).upload_from_string(data, content_type=content_type(name))
     else:
         target = Path(get_settings().files_dir) / path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -51,7 +55,7 @@ def read(case_id: str, name: str) -> bytes:
     path = path_of(case_id, name)
     try:
         if get_settings().bucket:
-            data: bytes = _blob(path).download_as_bytes()
+            data: bytes = bucket().blob(path).download_as_bytes()
             return data
         return (Path(get_settings().files_dir) / path).read_bytes()
     except Exception as error:

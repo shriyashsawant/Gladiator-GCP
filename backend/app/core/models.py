@@ -48,6 +48,7 @@ def embeddings() -> Embeddings:
     return LocalEmbeddings()
 
 
+@lru_cache
 def structured(schema: type[BaseModel]) -> Runnable[Any, Any]:
     """Gemini that answers in this schema. The graph does the retries, so the client does not."""
     settings = get_settings()

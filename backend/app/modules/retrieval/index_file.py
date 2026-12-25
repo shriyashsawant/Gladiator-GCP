@@ -10,6 +10,7 @@ from typing import Any
 
 from app.core import models
 from app.core.settings import get_settings
+from app.modules.cases import files
 
 NAME = "sop-index/index.json"
 CHECK_EVERY = 60  # seconds between looks for a newer file
@@ -23,12 +24,6 @@ def _model_name() -> str:
     return "local" if local else get_settings().embedding_model
 
 
-def _blob() -> Any:
-    from google.cloud import storage  # type: ignore[attr-defined]
-
-    return storage.Client().bucket(get_settings().bucket).blob(NAME)
-
-
 def publish(ids: list[str], texts: list[str], metadatas: list[dict[str, Any]]) -> None:
     """Embed the passages and replace the index in one write."""
     index = {
@@ -40,7 +35,7 @@ def publish(ids: list[str], texts: list[str], metadatas: list[dict[str, Any]]) -
     }
     data = json.dumps(index)
     if get_settings().bucket:
-        _blob().upload_from_string(data, content_type="application/json")
+        files.bucket().blob(NAME).upload_from_string(data, content_type="application/json")
         return
     target = Path(get_settings().files_dir) / NAME
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -54,10 +49,9 @@ def latest() -> tuple[object, dict[str, Any]] | None:
     if _cached and time.monotonic() - _checked < CHECK_EVERY:
         return _cached
     if get_settings().bucket:
-        blob = _blob()
-        if not blob.exists():
+        blob = files.bucket().get_blob(NAME)  # one call: does it exist, and which version
+        if blob is None:
             return None
-        blob.reload()
         version: object = blob.generation
         read = blob.download_as_bytes
     else:

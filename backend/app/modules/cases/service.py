@@ -12,7 +12,7 @@ def check_review(case_id: str, review: Review, user: User) -> None:
 
 
 def save_decision(
-    case_id: str, review: Review, actor: str, recommended: Recommendation, draft: Draft | None
+    case_id: str, review: Review, actor: User, recommended: Recommendation, draft: Draft | None
 ) -> None:
     """In one transaction: check the version, set the status, add one history record and
     set the case's `checkpoint` field to None."""

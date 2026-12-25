@@ -1,7 +1,9 @@
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from app.core.identity import Role
 
 
 class CaseStatus(StrEnum):
@@ -46,9 +48,22 @@ class Review(BaseModel):
     edited_text: str | None = None
     chosen_action: str | None = None
 
+    @model_validator(mode="after")
+    def has_what_it_needs(self) -> "Review":
+        if self.decision is Decision.EDIT and not (self.edited_text or "").strip():
+            raise ValueError("An edit needs the edited text.")
+        if self.decision is Decision.REJECT and not self.chosen_action:
+            raise ValueError("A rejection needs the action chosen instead.")
+        return self
+
+
+class Restore(BaseModel):
+    reason: str = Field(min_length=1, max_length=1_000)
+
 
 class HistoryEvent(BaseModel):
     actor_id: str
+    actor_role: Role
     action: str
     reason: str
     at: datetime

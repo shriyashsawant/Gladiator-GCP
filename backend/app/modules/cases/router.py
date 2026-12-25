@@ -4,7 +4,7 @@ from app.core.identity import Role, User, require
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError, not_built
 from app.modules.cases import files
-from app.modules.cases.schemas import Case, HistoryEvent
+from app.modules.cases.schemas import Case, HistoryEvent, Restore
 from app.modules.cases.store import get_store
 from app.modules.cases.views import CaseDetail
 
@@ -27,6 +27,14 @@ def get_case(
 def case_history(
     case_id: str, user: User = Depends(require(Role.AGENT, Role.OFFICER))
 ) -> list[HistoryEvent]:
+    raise not_built("EDM-14")
+
+
+@router.post("/{case_id}/restore", response_model=Case)
+def restore_case(
+    case_id: str, restore: Restore, user: User = Depends(require(Role.AGENT))
+) -> Case:
+    """Bring back an email wrongly marked as needing no reply."""
     raise not_built("EDM-14")
 
 
