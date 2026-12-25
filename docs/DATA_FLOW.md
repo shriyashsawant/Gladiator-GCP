@@ -214,11 +214,13 @@ locally it is under `../dataset/`. Make the paths settings, as `records_path` is
 | Firestore | Create a database in **Native mode**, same region as Cloud Run |
 | Bucket | Private, public access prevention on |
 | Service account | `roles/datastore.user`, `roles/storage.objectUser` (on the bucket), `roles/aiplatform.user`, `roles/secretmanager.secretAccessor` |
-| Secrets | `JWT_SECRET`, `DEMO_PASSWORD` |
+| Secrets | `JWT_SECRET`, `AGENT_PASSWORD`, `OFFICER_PASSWORD`, `ADMIN_PASSWORD` |
 | Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 2**, 2 GiB memory to start |
 | Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `EVENTS_AUDIENCE`, `EVENTS_SERVICE_ACCOUNT` |
 | Access | Allow public requests; the app's own login protects it |
 | Firestore index | `status` + `act_by`; turn off indexing for the `checkpoint` field |
+
+Also turn off indexing for `body`: it is long and never searched.
 
 No key files: on Cloud Run the clients sign in as the service account. On a laptop, to use real GCP:
 `gcloud auth application-default login`.

@@ -22,5 +22,5 @@ def review_case(
     case_id: str, review: Review, user: User = Depends(require(Role.AGENT, Role.OFFICER))
 ) -> CaseDetail:
     cases.check_review(case_id, review, user)
-    service.decide(case_id, review, user.user_id)
+    service.decide(case_id, review, user)
     return cases.get_case(case_id)

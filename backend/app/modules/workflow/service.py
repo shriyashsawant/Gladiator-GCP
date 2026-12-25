@@ -4,6 +4,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
+from app.core.identity import User
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 from app.modules.cases.schemas import CaseStatus, Review
@@ -27,10 +28,8 @@ def _open(case_id: str) -> tuple[CaseCheckpoint, Graph, RunnableConfig, dict[str
     return saver, build_graph(saver), {"configurable": {"thread_id": case_id}}, case
 
 
-def process(case_id: str) -> Recommendation:
-    """Run the graph up to the human review, continuing from the checkpoint if a run failed."""
-    saver = get_checkpointer()
-    # The lock is in Firestore, so a second click or a second instance cannot pay Gemini twice.
+def _lock(saver: CaseCheckpoint, case_id: str) -> dict[str, Any]:
+    """Lock the case in Firestore and return it. The caller must release it."""
     try:
         case = saver.claim(case_id, LOCK_SECONDS)
     except Busy:
@@ -38,6 +37,14 @@ def process(case_id: str) -> Recommendation:
         raise AppError(ErrorCode.BUSY, message, 409, True) from None
     if case is None:
         raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
+    return case
+
+
+def process(case_id: str) -> Recommendation:
+    """Run the graph up to the human review, continuing from the checkpoint if a run failed."""
+    saver = get_checkpointer()
+    # A second click or a second instance cannot pay Gemini twice.
+    case = _lock(saver, case_id)
     try:
         graph = build_graph(saver)
         thread: RunnableConfig = {"configurable": {"thread_id": case_id}}
@@ -55,7 +62,7 @@ def process(case_id: str) -> Recommendation:
         saver.release(case_id)
 
 
-def decide(case_id: str, review: Review, actor: str) -> None:
+def decide(case_id: str, review: Review, actor: User) -> None:
     """Resume the paused graph with a person's decision. Check the person's rights first.
 
     No lock: save_decision is a transaction that refuses an old version.
@@ -64,14 +71,18 @@ def decide(case_id: str, review: Review, actor: str) -> None:
     if case["status"] in DECIDED or graph.get_state(thread).next != ("review",):
         message = "This case is not waiting for review."
         raise AppError(ErrorCode.NOT_AWAITING_REVIEW, message, 409)
-    decision = {"review": review.model_dump(), "actor": actor}
+    decision = {"review": review.model_dump(), "actor": actor.model_dump(mode="json")}
     graph.invoke(Command(resume=decision), thread, durability="sync")
 
 
 def forget(case_id: str) -> None:
     """Call after a file is added: the next run reads everything again."""
-    saver, _, _, case = _open(case_id)
-    if case["status"] in DECIDED:
-        raise AppError(ErrorCode.ALREADY_PROCESSED, "A decided case takes no new files.", 409)
-    reset = {"checkpoint": None, "status": CaseStatus.RECEIVED.value}
-    saver.write(case_id, {**reset, "version": case["version"] + 1})
+    saver = get_checkpointer()
+    case = _lock(saver, case_id)  # never reset a case while a run is writing to it
+    try:
+        if case["status"] in DECIDED:
+            raise AppError(ErrorCode.ALREADY_PROCESSED, "A decided case takes no new files.", 409)
+        reset = {"checkpoint": None, "status": CaseStatus.RECEIVED.value, "locked_until": None}
+        saver.write(case_id, {**reset, "version": case["version"] + 1})
+    finally:
+        saver.release(case_id)

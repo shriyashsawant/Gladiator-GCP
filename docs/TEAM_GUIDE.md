@@ -46,7 +46,7 @@ lists are still to be built.
 git clone -b dev https://github.com/shriyashsawant/Gladiator-GCP.git
 cd Gladiator-GCP
 make setup PY=python3.13      # or python3.12, and Node 22
-cp .env.example .env          # fill in JWT_SECRET and DEMO_PASSWORD
+cp .env.example .env          # fill in JWT_SECRET and the three passwords
 make run                      # http://127.0.0.1:8000/docs
 make check
 ```
