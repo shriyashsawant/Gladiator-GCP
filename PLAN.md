@@ -17,14 +17,15 @@ action and records a human decision. Nothing is sent to customers and no money m
 | Flow | LangGraph (graph), LangChain (model and retriever calls) |
 | LLM | Gemini via Vertex AI |
 | Documents | Unstructured OSS |
-| Vectors | ChromaDB inside the app, with a local embedding model |
+| Vectors | ChromaDB inside the app. Vertex `text-embedding-005`; free local model if Vertex is unavailable |
+| Model | `gemini-3.5-flash-lite` (location `global`); optional free-tier key as fallback, synthetic data only |
 | Files and images | Cloud Storage |
 | Cases, reviews, history | Firestore |
 | Orders, payments, users | SQLite, reference data rebuilt with each deployment; the app records nothing in it |
 | Sign-in | Our own login with JWT |
 | Deployment | Cloud Run, set up in the GCP console |
 
-Out of scope: separate job queues, MCP, Terraform, Pub/Sub, Cloud Workflows, Document AI, Vertex AI Search,
+Out of scope: separate job queues, MCP, Terraform, Pub/Sub (except inside Eventarc for SOP files), Cloud Workflows, Document AI, Vertex AI Search,
 OCR or image reading, mailbox integration, autonomous agents.
 
 Requests run directly: the API runs the graph, saves the result and returns. For review the graph
@@ -34,7 +35,7 @@ pauses with LangGraph `interrupt()`; the review request resumes it with `Command
 | Role | Can | Cannot |
 |---|---|---|
 | Support agent | Submit, search, triage, restore suppressed items, answer general queries, escalate | Approve disputes |
-| Dispute officer | Work assigned disputes, check evidence, approve or reject | Manage roles or SOPs |
+| Dispute officer | Work assigned disputes, check evidence, approve, reject or escalate | Manage roles or SOPs |
 | Administrator | Manage access, publish SOPs, read audit metadata | Read email bodies, approve replies |
 
 ## Inbox order: the act-by clock
@@ -88,11 +89,14 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> review
   aimed at the AI), so unmasked text never reaches Firestore.
 - A case is one Firestore document, `cases/{id}`, holding its readable fields and LangGraph's
   checkpoint. Both are written together after reading the email, after Gemini's analysis and at the
-  review pause: three writes and one read per run. Noise takes two writes.
+  review pause: three saves, plus one write to lock the case, and one read per run.
 - Running a failed case again continues from the checkpoint, so finished Gemini calls are not repeated.
 - The Gemini and Firestore steps get 3 tries (waits of about 1s and 2s). Our own errors are not
   retried. Turn off the Gemini client's own retries, or the tries multiply.
-- One run per case at a time (a lock in the app, so one Cloud Run instance).
+- One run per case at a time: a 5 minute lock on the case document. An agent can `escalate` a
+  dispute; the graph then waits again for the officer.
+- A changed file in the bucket's `sops/` folder calls `/api/events/sops` through Eventarc, which
+  rebuilds the search index. Keep one Cloud Run instance, so the rebuild reaches it.
 - Orders and payments load into SQLite at startup (`modules/records`); `make db` builds it by hand.
 - The decision is one transaction: check the version, update the case, add one history record and
   clear the checkpoint.

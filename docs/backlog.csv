@@ -50,6 +50,7 @@ Files sent with an email are kept, and a whole `.eml` file can be uploaded.
 - [ ] A file that is too big is rejected.
 - [ ] After a file is added, call `workflow.service.forget(case_id)` and set the case back to RECEIVED.
 - [ ] A case that is already approved or rejected takes no new files.
+- [ ] Save and read files with `cases/files.py`.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -140,6 +141,7 @@ Ask Gemini once what the email is about.
 - [ ] Sample emails come back as dispute, general query or no action.
 - [ ] An unclear email goes to a person.
 - [ ] The Gemini client's own retries are off; the graph does the 3 tries.
+- [ ] Call Gemini with `core.models.structured(Analysis)` (model and free fallback are set up).
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -197,6 +199,8 @@ Load the rules into ChromaDB so they can be searched by meaning.
 ## Done when
 - [ ] All three collections load with no paid service.
 - [ ] Each result can be traced to its document and section.
+- [ ] Use `core.models.embeddings()`.
+- [ ] Write `retrieval.service.reindex()`: load `sops/` from the bucket, safe to run twice. Eventarc calls it.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -338,6 +342,7 @@ The graph sends each case down the right path.
 - [ ] Check it against real Firestore on Cloud Run.
 - [ ] The review pause (`interrupt`) is in the base. Show a case pausing, then resuming after the decision, including after an app restart.
 - [ ] Deploy with Cloud Run maximum instances 1: the one-run-per-case lock lives in the app.
+- [ ] Set up the Eventarc trigger for the bucket's `sops/` folder (docs/DATA_FLOW.md section 8).
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -368,6 +373,7 @@ A person makes the final decision.
 - [ ] The wrong role and an old version are rejected.
 - [ ] An officer sees and decides only disputes assigned to them; another officer is refused.
 - [ ] Write `cases.check_review` (role, assigned officer, version). The route in `workflow/router.py` then resumes the graph with `Command(resume=...)`.
+- [ ] `check_review` lets an agent choose `escalate` on a dispute; the case then waits for the officer.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -400,6 +406,7 @@ graph's saves are already in the base (`cases/store.py`, `cases/record.py`).
 - [ ] History reloads and shows what was recommended and what was chosen.
 - [ ] Two decisions on the same version: one succeeds, the other is refused.
 - [ ] A role that is not allowed cannot change the status.
+- [ ] The attachment download route and the case lock are built; restore is still yours.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 

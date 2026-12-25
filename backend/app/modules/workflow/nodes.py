@@ -1,7 +1,7 @@
 from langgraph.types import interrupt
 
 from app.modules.cases import service as cases
-from app.modules.cases.schemas import CaseStatus, Review
+from app.modules.cases.schemas import CaseStatus, Decision, Review
 from app.modules.decisions import service as decisions
 from app.modules.decisions.schemas import Recommendation
 from app.modules.drafts import service as drafts
@@ -57,4 +57,7 @@ def review(state: CaseState) -> CaseState:
         state["recommendation"],
         state.get("draft"),
     )
-    return {}
+    if decision["review"]["decision"] != Decision.ESCALATE:
+        return {"escalated": False}
+    held = state["recommendation"].model_copy(update={"status": CaseStatus.ESCALATE})
+    return {"escalated": True, "recommendation": held}

@@ -32,7 +32,7 @@
 <div class=flow>
 <div class="D"><b>Reply decision</b>Suppress, hold or draft</div>
 <div class="L"><b>Call 2 · optional</b>Complex grounded draft</div>
-<div class="H"><b>Assigned reviewer</b>Edit, approve or reject</div>
+<div class="H"><b>Assigned reviewer</b>Edit, approve, reject or escalate</div>
 <div class="D"><b>Firestore + GCS</b>Status, audit and draft</div>
 </div>
 <aside>A template skips call 2. A hold stops processing until the missing input is supplied. No model can send mail, authorize a refund or close a dispute.</aside>
@@ -165,7 +165,9 @@ POST /api/cases/{id}/documents   → add a PDF or DOCX
 POST /api/cases/{id}/process     → run the graph, return the next action
 GET  /api/cases                  → queue for the signed-in role
 GET  /api/cases/{id}             → facts, sources, actions, status
-POST /api/cases/{id}/reviews     → approve | reject | edit, with reason and version
+POST /api/cases/{id}/reviews     → approve | reject | edit | escalate, with reason and version
+GET  /api/cases/{id}/files/{name} → download an attachment
+POST /api/events/sops            → Eventarc: a SOP file changed
 GET  /api/cases/{id}/history     → audit timeline
 POST /api/admin/sops/reindex     → administrator only</pre>
 </section>
