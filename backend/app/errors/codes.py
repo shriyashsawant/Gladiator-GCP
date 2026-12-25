@@ -4,6 +4,7 @@ from enum import StrEnum
 class ErrorCode(StrEnum):
     UNAUTHENTICATED = "UNAUTHENTICATED"
     NOT_FOUND = "NOT_FOUND"
+    BUSY = "BUSY"
     FORBIDDEN = "FORBIDDEN"
     INVALID_INPUT = "INVALID_INPUT"
     FILE_TOO_LARGE = "FILE_TOO_LARGE"
