@@ -21,6 +21,7 @@ class NewCase(BaseModel):
 
 
 class Case(NewCase):
+    body: str = ""  # masked text, filled once the email has been read
     case_id: str
     status: CaseStatus
     version: int

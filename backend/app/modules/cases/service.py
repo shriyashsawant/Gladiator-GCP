@@ -1,6 +1,7 @@
 from app.core.identity import User
 from app.errors.domain import not_built
-from app.modules.cases.schemas import Case, Review
+from app.modules.cases.schemas import Review
+from app.modules.cases.views import CaseDetail
 from app.modules.decisions.schemas import Recommendation
 from app.modules.drafts.schemas import Draft
 
@@ -18,5 +19,5 @@ def save_decision(
     raise not_built("EDM-14")
 
 
-def get_case(case_id: str) -> Case:
+def get_case(case_id: str) -> CaseDetail:
     raise not_built("EDM-03")

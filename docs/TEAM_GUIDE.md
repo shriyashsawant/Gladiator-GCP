@@ -1,6 +1,7 @@
 # Team guide
 
-Who builds what. `PLAN.md` is the plan; this explains your part of it.
+Who builds what. `PLAN.md` is the plan; this explains your part of it. What data you read and write
+is in `DATA_FLOW.md`.
 Board: https://github.com/users/shriyashsawant/projects/1
 
 ## How an email moves
