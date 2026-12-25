@@ -121,7 +121,7 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> finish
 | Shriyash (Scrum Master) | `modules/workflow`, `modules/decisions`, CI, deploy | 10, 12 | 4 |
 | Abhishek | `modules/cases`, `core/identity.py`, Firestore | 13, 14 | 4 |
 
-Full stories and acceptance checks: `docs/backlog.csv`. Needed on day 1 by everyone, although its
+Each person's work is explained in `docs/TEAM_GUIDE.md`. Each person's work is explained in `docs/TEAM_GUIDE.md`. Full stories and acceptance checks: `docs/backlog.csv`. Needed on day 1 by everyone, although its
 story is later: Abhishek provides a simple case store. Sign-in is already in the base.
 
 | Day | Demonstrate | Lead |
