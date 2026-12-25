@@ -12,6 +12,22 @@ A module is one folder in `backend/app/modules/`. `router.py` is the URL, `schem
 the data, `service.py` the logic. You mostly write the `service.py` of your folder. A function that
 says `not_built("EDM-..")` is waiting for you.
 
+## What gets saved, and where
+**Everything the app saves goes to Firestore.** Uploaded files go to Cloud Storage. SQLite (orders,
+payments, demo users) and ChromaDB (SOPs, policies, past cases) are only read by the case flow.
+
+| | What it is | Where | Kept? |
+|---|---|---|---|
+| State | Working notes of one graph run (`CaseState`) | Memory | No, gone when the request ends |
+| Case record | How the email stands now | Firestore `cases/{id}` | Yes, updated |
+| History | What was recommended and what the person chose | Firestore `cases/{id}/history` | Yes, only added to |
+
+The case is saved four times: masked email, after Gemini's analysis, after the recommendation and
+draft, after the human decision. We do **not** use LangGraph checkpointing; a rerun reuses the saved
+analysis. `recommend` decides what to do (rules); `draft` writes what to say.
+
+This is the design. The saving code is story 14 and is not built yet.
+
 ## Start (everyone, once)
 ```bash
 git clone -b dev https://github.com/shriyashsawant/Gladiator-GCP.git
@@ -118,7 +134,7 @@ Rules that choose the action, the LangGraph flow, CI, deployment, and the daily 
 The case record, the history, the review action and access checks. Sign-in is already in the base.
 
 - **You need:** Nothing to start.
-- **Others need from you:** A case store on day 1. Everyone depends on it.
+- **Others need from you:** A case store on day 1, and routes to open a file and restore a case. Everyone depends on it.
 
 ### Story 13, day 4: Review and approve (#14)
 - **Work in:** `backend/app/modules/cases/router.py (review_case)`
