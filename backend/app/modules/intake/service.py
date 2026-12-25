@@ -34,23 +34,35 @@ def no_reply_needed(new: NewCase) -> str | None:
     return None
 
 
-def create_case(new: NewCase) -> Case:
+def create_case(
+    new: NewCase,
+    *,
+    original: bytes | None = None,
+    attachments: dict[str, bytes] | None = None,
+    skipped: list[str] | None = None,
+) -> Case:
     """The same email always gets the same ID, so sending it twice makes one case."""
-    content = "\n".join([new.sender, new.subject, new.body])
+    content = original or "\n".join([new.sender, new.subject, new.body]).encode()
+    case_id = f"DSP-{sha256(content).hexdigest()[:16]}"
+    # The unmasked original goes to private storage, where the extract step reads it.
+    sources = {"message.txt": new.body.encode()} if original is None else {"original.eml": original}
+    sources |= attachments or {}
+    paths = [files.save(case_id, name, data) for name, data in sources.items()]
     reason = no_reply_needed(new)
     case = Case(
-        case_id=f"DSP-{sha256(content.encode()).hexdigest()[:16]}",
+        case_id=case_id,
         sender=new.sender,
         subject=mask(new.subject),
         body=mask(new.body),
         status=CaseStatus.SUPPRESSED if reason else CaseStatus.RECEIVED,
         reasons=[reason] if reason else [],
+        files=paths,
+        image_refs=[path for path in paths if path.endswith(files.IMAGES)],
+        skipped_files=skipped or [],
         version=1,
         created_at=datetime.now(UTC),
     )
-    # The unmasked original goes to private storage, where the extract step reads it.
-    files.save(case.case_id, "message.txt", new.body.encode())
     store = get_store()
-    if store.create(case.case_id, case.model_dump()):
+    if store.create(case_id, case.model_dump()):
         return case
-    return Case.model_validate(store.get(case.case_id))
+    return Case.model_validate(store.get(case_id))

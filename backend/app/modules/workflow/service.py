@@ -4,10 +4,12 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
-from app.core.identity import Role, User
+from app.core.identity import User
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
+from app.modules.cases import files
 from app.modules.cases.schemas import CaseStatus, Review
+from app.modules.cases.service import require_owner
 from app.modules.cases.store import Busy
 from app.modules.decisions.schemas import Recommendation
 from app.modules.workflow.checkpoint import CaseCheckpoint, get_checkpointer
@@ -47,10 +49,7 @@ def process(case_id: str, user: User) -> Recommendation:
     # A second click or a second instance cannot pay Gemini twice.
     case = _lock(saver, case_id)
     try:
-        owner = case.get("assigned_to")
-        if user.role is Role.OFFICER and owner and owner != user.user_id:
-            message = "This case is assigned to another officer."
-            raise AppError(ErrorCode.FORBIDDEN, message, 403)
+        require_owner(case, user)
         graph = build_graph(saver)
         thread: RunnableConfig = {"configurable": {"thread_id": case_id}}
         unfinished = graph.get_state(thread).next
@@ -80,14 +79,19 @@ def decide(case_id: str, review: Review, actor: User) -> None:
     graph.invoke(Command(resume=decision), thread, durability="sync")
 
 
-def forget(case_id: str) -> None:
+def forget(case_id: str, added: str | None = None) -> None:
     """Call after a file is added: the next run reads everything again."""
     saver = get_checkpointer()
     case = _lock(saver, case_id)  # never reset a case while a run is writing to it
     try:
         if case["status"] in DECIDED:
             raise AppError(ErrorCode.ALREADY_PROCESSED, "A decided case takes no new files.", 409)
-        reset = {"checkpoint": None, "status": CaseStatus.RECEIVED.value, "locked_until": None}
+        status = CaseStatus.RECEIVED.value
+        reset: dict[str, Any] = {"checkpoint": None, "status": status, "locked_until": None}
+        if added:  # saved with the reset, under the same lock
+            reset["files"] = list(dict.fromkeys([*case.get("files", []), added]))
+            if added.endswith(files.IMAGES):
+                reset["image_refs"] = [*case.get("image_refs", []), added]
         saver.write(case_id, {**reset, "version": case["version"] + 1})
     finally:
         saver.release(case_id)

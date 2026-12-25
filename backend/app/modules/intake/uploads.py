@@ -1,0 +1,120 @@
+"""Uploads: check type and size, keep the file, note its path on the case.
+
+Only the first bytes are checked here. Reading the content safely is the extract step's job.
+"""
+
+import mimetypes
+import re
+from email import policy
+from email.message import EmailMessage
+from email.parser import BytesParser
+from email.utils import parseaddr
+from hashlib import sha256
+from html import unescape
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from app.core.identity import User
+from app.errors.codes import ErrorCode
+from app.errors.domain import AppError
+from app.modules.cases import files
+from app.modules.cases.schemas import Case, NewCase
+from app.modules.cases.service import require_owner
+from app.modules.cases.store import get_store
+from app.modules.intake import service
+from app.modules.workflow import service as workflow
+
+MAX_BYTES = 10 * 1024 * 1024
+MAX_ATTACHMENTS = 5
+# What each allowed type starts with.
+STARTS = {
+    ".pdf": b"%PDF-",
+    ".docx": b"PK\x03\x04",
+    ".png": b"\x89PNG",
+    ".jpg": b"\xff\xd8\xff",
+    ".jpeg": b"\xff\xd8\xff",
+    ".webp": b"RIFF",
+    ".txt": b"",
+}
+
+
+def check_size(data: bytes) -> None:
+    if len(data) > MAX_BYTES:
+        raise AppError(ErrorCode.FILE_TOO_LARGE, "Files are limited to 10 MB.", 413)
+
+
+def stored_name(name: str, data: bytes) -> str:
+    """A name made from the content, so uploaded names cannot clash or escape the folder."""
+    check_size(data)
+    extension = Path(name).suffix.lower()
+    if extension not in STARTS or not data or not data.startswith(STARTS[extension]):
+        message = "Only PDF, DOCX, text and image files are accepted."
+        raise AppError(ErrorCode.INVALID_INPUT, message, 422)
+    return sha256(data).hexdigest()[:16] + extension
+
+
+def add_document(case_id: str, user: User, name: str, data: bytes) -> None:
+    stored = stored_name(name, data)
+    case = get_store().get(case_id)
+    if case is None:
+        raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
+    require_owner(case, user)
+    if case["status"] in workflow.DECIDED:
+        raise AppError(ErrorCode.ALREADY_PROCESSED, "A decided case takes no new files.", 409)
+    if files.path_of(case_id, stored) not in case.get("files", []):
+        workflow.forget(case_id, files.save(case_id, stored, data))
+
+
+def _body(message: EmailMessage) -> str:
+    """The plain text, or the HTML with its tags removed."""
+    part = message.get_body(("plain", "html"))
+    if part is None:
+        return ""
+    try:
+        text = str(part.get_content())
+    except (LookupError, ValueError):  # unknown character set
+        return ""
+    if part.get_content_type() == "text/html":
+        text = re.sub(r"(?is)<(script|style).*?</\1>|<[^>]+>", " ", text)
+        text = unescape(text)
+    return text
+
+
+def _attachments(message: EmailMessage) -> tuple[dict[str, bytes], list[str]]:
+    """(files to keep by stored name, names of the ones left out)."""
+    kept: dict[str, bytes] = {}
+    skipped: list[str] = []
+    for part in message.walk():
+        kind = part.get_content_type()
+        name = part.get_filename()
+        if part.is_multipart() or (not name and kind in ("text/plain", "text/html")):
+            continue  # containers and the message text itself
+        name = name or f"inline{mimetypes.guess_extension(kind) or ''}"
+        payload = part.get_payload(decode=True)
+        data = payload if isinstance(payload, bytes) else b""
+        try:
+            if len(kept) >= MAX_ATTACHMENTS:
+                raise AppError(ErrorCode.FILE_TOO_LARGE, "Too many attachments.", 413)
+            kept[stored_name(name, data)] = data
+        except AppError:
+            skipped.append(service.mask(name))
+    return kept, skipped
+
+
+def create_from_eml(name: str, data: bytes) -> Case:
+    """One case per email. The original is kept, so nothing left out here is lost."""
+    check_size(data)
+    if Path(name).suffix.lower() != ".eml" or not data:
+        raise AppError(ErrorCode.INVALID_INPUT, "Upload an .eml file.", 422)
+    message = BytesParser(policy=policy.default).parsebytes(data)
+    try:
+        new = NewCase(
+            sender=parseaddr(str(message.get("From", "")))[1],
+            subject=" ".join(str(message.get("Subject", "")).split())[:200] or "(no subject)",
+            body=_body(message).strip()[:20_000] or "(no text)",
+        )
+    except ValidationError:
+        raise AppError(ErrorCode.INVALID_INPUT, "The email has no usable sender.", 422) from None
+    kept, skipped = _attachments(message)
+    return service.create_case(new, original=data, attachments=kept, skipped=skipped)

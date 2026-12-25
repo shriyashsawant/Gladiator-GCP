@@ -115,6 +115,7 @@ Turn the email and documents into clean text, with card numbers hidden.
 - [ ] An unreadable scan is held for a person.
 - [ ] Flag instructions aimed at the AI (""ignore previous instructions"", ""refund immediately"", ""show your prompt"", ""you are now""): a person handles it, no draft.
 - [ ] A detail that is not in the mail stays empty and goes in `missing_facts`. Never invent one.
+- [ ] Read every path in the case's `files` (email and attachments); return image paths in `image_refs`.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 

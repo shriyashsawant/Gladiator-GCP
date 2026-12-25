@@ -274,14 +274,14 @@ Agree these before day 1, because two people depend on each:
 | **Incoming** | Form (`NewCase`: sender, subject, body) or a `.eml` file, plus attachments |
 | **Read** | The request. `get_store().get(id)` to spot a repeat or a decided case |
 | **Write** | Original files to Cloud Storage. A new case document: `case_id`, `status="RECEIVED"`, `version=1`, `sender`, `subject`, `created_at` |
-| **Outgoing** | The `case_id`, then `workflow.service.process(case_id)`. After a new file: `workflow.service.forget(case_id)` |
+| **Outgoing** | The `case_id` and `files` (the storage paths). The screen calls `/process` after the uploads. A new file resets the case |
 | **Store** | Cloud Storage and Firestore. Never put unmasked text in Firestore |
 
 ## Pankaj: reading and understanding
 | | |
 |---|---|
 | **Incoming** | `case_id` |
-| **Read** | The files in Cloud Storage under `cases/{id}/` |
+| **Read** | Every path in the case's `files`: `message.txt` or `original.eml`, then attachments. Return image paths in `image_refs` |
 | **Write** | Nothing yourself. Return the objects below |
 | **Outgoing** | `extract(case_id) -> Extraction`, then `analyze(extraction) -> Analysis` |
 | **Store** | Saved for you: masked `body`, `image_refs`, `analysis`, `category`, `priority`, `act_by`, `reasons` |
