@@ -57,7 +57,6 @@
         "manage_access_roles",
         "publish_versioned_sops",
         "monitor_processing_failures",
-        "retry_idempotent_safe_stages",
         "inspect_operational_audit_metadata",
         "view_case_status_and_non_content_identifiers"
       ],
@@ -119,36 +118,6 @@
       "case_id"
     ],
     "officer_or_admin_restore": "not granted by this matrix"
-  },
-  "safe_stage_retry": {
-    "administrator_permission": "retry_idempotent_safe_stages",
-    "allowlist": [
-      "extraction",
-      "classification",
-      "retrieval",
-      "response_generation"
-    ],
-    "blocked_stages": [
-      "customer_response_send",
-      "refund_or_credit_execution",
-      "dispute_approval"
-    ],
-    "required_checks": [
-      "idempotency_key_present",
-      "stage_is_retryable",
-      "no conflicting active attempt",
-      "retry reason captured"
-    ],
-    "audit_fields": [
-      "actor_id",
-      "role_id",
-      "case_id",
-      "stage",
-      "attempt",
-      "reason",
-      "timestamp",
-      "idempotency_key"
-    ]
   },
   "audit_requirements": {
     "every_role_action": [
