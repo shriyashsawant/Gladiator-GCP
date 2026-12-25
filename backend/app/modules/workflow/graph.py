@@ -29,6 +29,11 @@ def after_recommend(state: CaseState) -> str:
     return "draft" if ready and not unseen_images else "finish"
 
 
+def after_finish(state: CaseState) -> str:
+    noise = state["recommendation"].status is CaseStatus.SUPPRESSED
+    return END if noise else "review"
+
+
 def is_temporary(error: Exception) -> bool:
     """Worth trying again: timeouts, dropped connections, server errors. Not our own errors."""
     if isinstance(error, TimeoutError):
@@ -40,7 +45,7 @@ def is_temporary(error: Exception) -> bool:
 
 # Three tries in all, waiting about 1s and then 2s.
 RETRY = RetryPolicy(max_attempts=3, initial_interval=1.0, retry_on=is_temporary)
-RETRIED = ("save", "analyze", "record", "draft", "finish")
+RETRIED = ("save", "analyze", "record", "draft", "finish", "review")
 
 
 def build_graph(
@@ -51,7 +56,7 @@ def build_graph(
         "extract", "save", "analyze", "record", "retrieve",
         "recommend", "draft", "hold", "suppress",
     ]
-    for name in (*steps, "finish"):
+    for name in (*steps, "finish", "review"):
         retry = RETRY if name in RETRIED else None
         graph.add_node(name, getattr(nodes, name), retry_policy=retry)
     graph.add_edge(START, "extract")
@@ -63,5 +68,6 @@ def build_graph(
     graph.add_conditional_edges("recommend", after_recommend, ["draft", "finish"])
     for name in ("draft", "hold", "suppress"):
         graph.add_edge(name, "finish")
-    graph.add_edge("finish", END)
+    graph.add_conditional_edges("finish", after_finish, ["review", END])
+    graph.add_edge("review", END)
     return graph.compile(checkpointer=checkpointer)

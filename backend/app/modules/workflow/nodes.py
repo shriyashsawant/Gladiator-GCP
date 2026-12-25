@@ -1,5 +1,7 @@
+from langgraph.types import interrupt
+
 from app.modules.cases import service as cases
-from app.modules.cases.schemas import CaseStatus
+from app.modules.cases.schemas import CaseStatus, Review
 from app.modules.decisions import service as decisions
 from app.modules.decisions.schemas import Recommendation
 from app.modules.drafts import service as drafts
@@ -59,3 +61,16 @@ def hold(state: CaseState) -> CaseState:
 
 def suppress(state: CaseState) -> CaseState:
     return _stop(CaseStatus.SUPPRESSED, "Nothing to answer.")
+
+
+def review(state: CaseState) -> CaseState:
+    """Pauses here until a person decides, then records the decision."""
+    decision = interrupt({"case_id": state["case_id"]})
+    cases.save_decision(
+        state["case_id"],
+        Review.model_validate(decision["review"]),
+        decision["actor"],
+        state["recommendation"],
+        state.get("draft"),
+    )
+    return {}

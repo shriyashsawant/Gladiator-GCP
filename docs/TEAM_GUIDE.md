@@ -25,9 +25,13 @@ payments, demo users) and ChromaDB (SOPs, policies, past cases) are only read by
 The case is saved four times: masked email, after Gemini's analysis, after the recommendation and
 draft, after the human decision.
 
+**Human review:** after saving the result the graph pauses (`interrupt`). The review request checks
+the person's rights and resumes it (`Command(resume=...)`), which records the decision. Noise is not
+paused.
+
 **If a run fails:** the Gemini and save steps are tried 3 times. If it still fails, press Retry (run
 the case again): LangGraph continues from the checkpoint. A checkpoint is one Firestore document per
-case, written after save, analyze and draft, and deleted when the run succeeds.
+case, written after save, analyze, draft and at the pause, and deleted after the decision.
 `recommend` decides what to do (rules); `draft` writes what to say.
 
 This is the design. The saving code is story 14 and is not built yet.
@@ -141,7 +145,7 @@ The case record, the history, the review action and access checks. Sign-in is al
 - **Others need from you:** A case store on day 1, and routes to open a file and restore a case. Everyone depends on it.
 
 ### Story 13, day 4: Review and approve (#14)
-- **Work in:** `backend/app/modules/cases/router.py (review_case)`
+- **Work in:** `backend/app/modules/cases/service.py (check_review)`
 - **Do:** Approve, edit, or reject and choose another action. Officer for disputes, agent for general queries. Old version is rejected.
 
 ### Story 14, day 4: Status and history (#15)

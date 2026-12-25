@@ -1,7 +1,8 @@
 """Keeps a failed run resumable, with as few reads and writes as possible.
 
 One Firestore document per case holds the latest checkpoint. It is written only at the points
-where the graph has something worth keeping, and deleted when the run finishes.
+where the graph has something worth keeping. It stays while the case waits for a person, and is
+deleted after the decision (or at once for noise).
 """
 
 from functools import lru_cache
@@ -19,8 +20,9 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 
 from app.core.settings import get_settings
 
-# Checkpoint when the next step is one of these: after save, after analyze, after draft.
-KEEP_BEFORE = ("analyze", "record", "finish")
+# Checkpoint when the next step is one of these: after save, after analyze, after draft, and at
+# the pause for review.
+KEEP_BEFORE = ("analyze", "record", "finish", "review")
 
 
 class Documents(Protocol):
