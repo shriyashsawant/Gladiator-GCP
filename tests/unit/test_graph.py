@@ -60,3 +60,11 @@ def test_dispute_with_an_image_gets_no_draft(monkeypatch: pytest.MonkeyPatch) ->
     found = Extraction(elements=[], needs_human=False, image_refs=["cases/c1/photo.jpg"])
     monkeypatch.setattr(extraction, "extract", lambda _: found)
     assert "draft" not in build_graph().invoke({"case_id": "c1"})
+
+
+def test_the_draft_is_saved_with_the_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
+    saved: list[object] = []
+    monkeypatch.setattr(cases, "save_result", lambda *args: saved.extend(args))
+    state = build_graph().invoke({"case_id": "c1"})
+    assert saved[-1] == state["draft"]
