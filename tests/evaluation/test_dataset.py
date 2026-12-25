@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -56,3 +57,17 @@ def test_every_dispute_type_has_a_policy_and_past_cases() -> None:
     assert {p["dispute_type"] for p in index} == set(DisputeType)
     assert {h["dispute_type"] for h in history} == set(DisputeType)
     assert all((DATA / "policies" / p["file"]).is_file() for p in index)
+
+
+def test_emails_agree_with_the_order_records() -> None:
+    records: dict[str, Any] = {}
+    for world in rows("synthetic_world_fixtures.jsonl"):
+        assert world["case_id"] not in records  # one set of records for each case
+        records[world["case_id"]] = world
+    pairs = zip(rows("pipeline_inputs.jsonl"), rows("expected_outcomes.jsonl"), strict=True)
+    for mail, outcome in pairs:
+        world = records[outcome["case_id"]]
+        for order_id in re.findall(r"ORD-\d{6}", mail["app_request"]["sanitized_text"]):
+            assert world["order"]["order_id"] == order_id
+        if mail["test_setup"]["fixture_family_id"].startswith("duplicate_charge"):
+            assert len(world["payment_events"]) == 2
