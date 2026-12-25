@@ -1,6 +1,6 @@
 # SOP-PAY-02: Unrecognized charge lookup
 
-Synthetic operational SOP for case-study demonstration. Version 1.0; effective 2026-12-24.
+Synthetic operational SOP for case-study demonstration. Version 1.0; effective 2026-01-01.
 
 ## Purpose and applicability
 Use when a customer asks what a charge is but has not said whether it was unauthorized.

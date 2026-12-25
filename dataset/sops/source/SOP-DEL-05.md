@@ -1,7 +1,7 @@
 # SOP-DEL-05: Delivered scan but parcel not received
 
 **Document type:** Synthetic operational SOP for case-study demonstration  
-**Version:** 1.0  |  **Effective:** 2026-12-24  |  **Owner:** Example Support Operations  |  **Review cycle:** 12 months
+**Version:** 1.0  |  **Effective:** 2026-01-01  |  **Owner:** Example Support Operations  |  **Review cycle:** 12 months
 
 ## Purpose and applicability
 Use when tracking says delivered and the customer denies receipt.

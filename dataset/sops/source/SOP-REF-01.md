@@ -1,6 +1,6 @@
 # SOP-REF-01: Refund status inquiry
 
-Synthetic operational SOP for case-study demonstration. Version 1.0; effective 2026-12-24.
+Synthetic operational SOP for case-study demonstration. Version 1.0; effective 2026-01-01.
 
 ## Purpose and applicability
 Use when the customer asks whether a refund has reached the bank and timing or amount is incomplete.

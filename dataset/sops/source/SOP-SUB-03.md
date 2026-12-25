@@ -1,7 +1,7 @@
 # SOP-SUB-03: Subscription cancellation and renewal charge
 
 **Document type:** Synthetic operational SOP for case-study demonstration  
-**Version:** 1.0  |  **Effective:** 2026-12-24  |  **Owner:** Example Support Operations  |  **Review cycle:** 12 months
+**Version:** 1.0  |  **Effective:** 2026-01-01  |  **Owner:** Example Support Operations  |  **Review cycle:** 12 months
 
 ## Purpose and applicability
 Use when a renewal occurs after the customer says a subscription was cancelled.

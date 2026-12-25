@@ -1,6 +1,6 @@
 # SOP-BILL-01: General billing statement inquiry
 
-Synthetic operational SOP for case-study demonstration. Version 1.0; effective 2026-12-24.
+Synthetic operational SOP for case-study demonstration. Version 1.0; effective 2026-01-01.
 
 ## Purpose and applicability
 Use when a customer asks about a bill line or billing period and the exact issue is not yet identified.

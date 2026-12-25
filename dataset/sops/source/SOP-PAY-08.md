@@ -1,7 +1,7 @@
 # SOP-PAY-08: Installment or payment-plan mismatch
 
 **Document type:** Synthetic operational SOP for case-study demonstration  
-**Version:** 1.0  |  **Effective:** 2026-12-24  |  **Owner:** Example Support Operations  |  **Review cycle:** 12 months
+**Version:** 1.0  |  **Effective:** 2026-01-01  |  **Owner:** Example Support Operations  |  **Review cycle:** 12 months
 
 ## Purpose and applicability
 Use when selected installment terms differ from the captured or issuer-posted payment.

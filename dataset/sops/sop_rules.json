@@ -1,0 +1,726 @@
+{
+  "synthetic": true,
+  "rules": [
+    {
+      "sop_id": "SOP-PAY-04",
+      "version": "1.0",
+      "dispute_types": [
+        "DUPLICATE_CHARGE"
+      ],
+      "required_evidence": [
+        "Payment ledger",
+        "processor capture IDs",
+        "order count",
+        "settlement state",
+        "customer statement excerpt",
+        "timestamps"
+      ],
+      "allowed_actions": [
+        "request_reversal",
+        "route_payments_review"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-FRAUD-02",
+      "version": "1.0",
+      "dispute_types": [
+        "UNAUTHORIZED_PAYMENT"
+      ],
+      "required_evidence": [
+        "Transaction ID",
+        "amount",
+        "time",
+        "payment rail",
+        "account security events",
+        "customer denial",
+        "device/session indicators available to authorized staff"
+      ],
+      "allowed_actions": [
+        "route_fraud_queue"
+      ],
+      "reply_allowed": false,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-BILL-07",
+      "version": "1.0",
+      "dispute_types": [
+        "BILLING_MISMATCH"
+      ],
+      "required_evidence": [
+        "Order ID",
+        "quote snapshot/version",
+        "checkout time",
+        "item lines",
+        "discount",
+        "taxes",
+        "delivery charge",
+        "capture record"
+      ],
+      "allowed_actions": [
+        "request_adjustment",
+        "manual_review"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-REF-03",
+      "version": "1.0",
+      "dispute_types": [
+        "REFUND_OVERDUE"
+      ],
+      "required_evidence": [
+        "Order/return ID",
+        "refund amount",
+        "processor reference",
+        "original payment method",
+        "event timeline",
+        "refund state"
+      ],
+      "allowed_actions": [
+        "explain_refund_status",
+        "open_trace"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-DEL-05",
+      "version": "1.0",
+      "dispute_types": [
+        "DELIVERY_ISSUE"
+      ],
+      "required_evidence": [
+        "Order",
+        "tracking IDs",
+        "carrier scan sequence",
+        "proof-of-delivery artifact",
+        "delivery instructions",
+        "customer statement"
+      ],
+      "allowed_actions": [
+        "open_carrier_trace"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-CLAIM-06",
+      "version": "1.0",
+      "dispute_types": [
+        "ITEM_ISSUE"
+      ],
+      "required_evidence": [
+        "Order",
+        "SKU",
+        "delivery date",
+        "photos/video",
+        "serial/lot where needed",
+        "prior claim",
+        "inspection outcome"
+      ],
+      "allowed_actions": [
+        "review_claim",
+        "request_photos"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-SUB-03",
+      "version": "1.0",
+      "dispute_types": [
+        "UNAUTHORIZED_PAYMENT",
+        "RETURN_OR_CANCELLATION"
+      ],
+      "required_evidence": [
+        "Subscription ID",
+        "cancellation event",
+        "source",
+        "renewal schedule",
+        "authorization/capture IDs",
+        "amount",
+        "plan terms"
+      ],
+      "allowed_actions": [
+        "disable_renewal",
+        "request_reversal"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-FEE-02",
+      "version": "1.0",
+      "dispute_types": [
+        "BILLING_MISMATCH"
+      ],
+      "required_evidence": [
+        "Bill/booking ID",
+        "fee code",
+        "fee schedule version",
+        "disclosure version",
+        "timestamp",
+        "region",
+        "screenshot if supplied"
+      ],
+      "allowed_actions": [
+        "explain_fee",
+        "request_adjustment"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-REF-05",
+      "version": "1.0",
+      "dispute_types": [
+        "REFUND_OVERDUE"
+      ],
+      "required_evidence": [
+        "Return lines",
+        "approved amounts",
+        "deduction rationale",
+        "processor credits",
+        "tender split",
+        "timestamps"
+      ],
+      "allowed_actions": [
+        "request_adjustment",
+        "explain_deduction"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-FUL-04",
+      "version": "1.0",
+      "dispute_types": [
+        "ITEM_ISSUE"
+      ],
+      "required_evidence": [
+        "Order ID",
+        "ordered",
+        "received SKU",
+        "scan events",
+        "packing slip",
+        "photos",
+        "delivery timestamp"
+      ],
+      "allowed_actions": [
+        "arrange_replacement_or_return"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-PROMO-03",
+      "version": "1.0",
+      "dispute_types": [
+        "BILLING_MISMATCH"
+      ],
+      "required_evidence": [
+        "Offer ID/version",
+        "enrollment event",
+        "order lines",
+        "payment method",
+        "order/settlement timestamps",
+        "wallet ledger"
+      ],
+      "allowed_actions": [
+        "submit_credit",
+        "explain_unmet_criterion"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-PAY-08",
+      "version": "1.0",
+      "dispute_types": [
+        "BILLING_MISMATCH"
+      ],
+      "required_evidence": [
+        "Order",
+        "selected plan",
+        "authorization payload/response",
+        "processor reference",
+        "issuer evidence",
+        "timestamps"
+      ],
+      "allowed_actions": [
+        "route_payments_specialist"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-SEC-01",
+      "version": "1.0",
+      "dispute_types": [
+        "UNAUTHORIZED_PAYMENT"
+      ],
+      "required_evidence": [
+        "Security event timeline",
+        "account change events",
+        "disputed order",
+        "session/device data available to authorized responders"
+      ],
+      "allowed_actions": [
+        "escalate_security"
+      ],
+      "reply_allowed": false,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-RET-07",
+      "version": "1.0",
+      "dispute_types": [
+        "RETURN_OR_CANCELLATION"
+      ],
+      "required_evidence": [
+        "Return receipt",
+        "original order",
+        "replacement order",
+        "consent/authorization event",
+        "capture",
+        "warehouse state"
+      ],
+      "allowed_actions": [
+        "request_charge_correction",
+        "stop_fulfilment"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-INV-02",
+      "version": "1.0",
+      "dispute_types": [
+        "BILLING_MISMATCH"
+      ],
+      "required_evidence": [
+        "Invoice ID/version",
+        "item lines",
+        "taxable base",
+        "rate source",
+        "jurisdiction",
+        "customer-provided calculation"
+      ],
+      "allowed_actions": [
+        "route_billing_tax"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-SVC-09",
+      "version": "1.0",
+      "dispute_types": [
+        "OTHER"
+      ],
+      "required_evidence": [
+        "Account/plan ID",
+        "incident ID",
+        "monitoring timeline",
+        "customer logs",
+        "SLA terms",
+        "previous decision"
+      ],
+      "allowed_actions": [
+        "route_service_assurance"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-DISP-01",
+      "version": "1.0",
+      "dispute_types": [
+        "OTHER"
+      ],
+      "required_evidence": [
+        "Dispute case ID",
+        "timeline",
+        "issuer/network events",
+        "document checklist",
+        "customer communication log"
+      ],
+      "allowed_actions": [
+        "share_case_status",
+        "request_documents"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-DEL-01",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Order/tracking ID",
+        "latest scan",
+        "carrier ETA",
+        "delivery service level"
+      ],
+      "allowed_actions": [
+        "share_tracking_status"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-INV-01",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Verified account",
+        "order ID",
+        "invoice ID",
+        "recipient channel"
+      ],
+      "allowed_actions": [
+        "send_invoice"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-PLAN-01",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Region",
+        "plan names",
+        "effective date",
+        "approved comparison source"
+      ],
+      "allowed_actions": [
+        "share_plan_comparison"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-ACCT-02",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Verified account",
+        "requested address",
+        "effective state",
+        "confirmation event"
+      ],
+      "allowed_actions": [
+        "send_self_service_steps"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-PAY-01",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Customer region",
+        "product/plan",
+        "current payment methods matrix/version"
+      ],
+      "allowed_actions": [
+        "share_payment_methods"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-RET-01",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Order/item",
+        "delivered date",
+        "category",
+        "region",
+        "condition",
+        "policy version"
+      ],
+      "allowed_actions": [
+        "explain_return_eligibility"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-SEC-03",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Account verification state",
+        "reset request time",
+        "service status"
+      ],
+      "allowed_actions": [
+        "send_reset_steps"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-PROD-04",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Product SKU",
+        "device model/variant",
+        "region",
+        "versioned compatibility source"
+      ],
+      "allowed_actions": [
+        "share_compatibility"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-SVC-02",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Appointment ID",
+        "service type",
+        "address verification",
+        "requested window"
+      ],
+      "allowed_actions": [
+        "offer_slots"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-WARR-01",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Product SKU",
+        "purchase date",
+        "region",
+        "versioned warranty terms"
+      ],
+      "allowed_actions": [
+        "explain_coverage"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-LOC-01",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Location identifier",
+        "requested date",
+        "current schedule source",
+        "update timestamp"
+      ],
+      "allowed_actions": [
+        "share_hours"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-ORD-02",
+      "version": "1.0",
+      "dispute_types": [
+        "RETURN_OR_CANCELLATION"
+      ],
+      "required_evidence": [
+        "Order ID",
+        "fulfillment state",
+        "requested change",
+        "inventory",
+        "payment state"
+      ],
+      "allowed_actions": [
+        "check_order_change",
+        "explain_options"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-LOY-01",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Verified account",
+        "program region/version",
+        "ledger",
+        "redemption tier"
+      ],
+      "allowed_actions": [
+        "share_points_terms"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-TECH-03",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "App version",
+        "OS/device model",
+        "timestamps",
+        "known incidents",
+        "steps tried"
+      ],
+      "allowed_actions": [
+        "send_troubleshooting_steps"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-ACCT-05",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Verified account",
+        "date range",
+        "export scope",
+        "delivery channel"
+      ],
+      "allowed_actions": [
+        "send_export_steps"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-TRIAGE-01",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Customer message",
+        "available account lookup",
+        "missing fields"
+      ],
+      "allowed_actions": [
+        "request_details"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-TRIAGE-02",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Requested action",
+        "target reference",
+        "account verification",
+        "current status"
+      ],
+      "allowed_actions": [
+        "request_target_reference"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-CREDIT-02",
+      "version": "1.0",
+      "dispute_types": [
+        "BILLING_MISMATCH"
+      ],
+      "required_evidence": [
+        "Prior interaction/case reference",
+        "date/channel",
+        "amount",
+        "approver",
+        "account ledger"
+      ],
+      "allowed_actions": [
+        "route_ledger_correction",
+        "request_details"
+      ],
+      "reply_allowed": true,
+      "approver_role": "dispute_resolution_officer"
+    },
+    {
+      "sop_id": "SOP-GIFT-02",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Gift-card token through secure lookup",
+        "verified account",
+        "ledger response"
+      ],
+      "allowed_actions": [
+        "share_balance_via_secure_channel"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-BILL-01",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Account",
+        "bill ID",
+        "cycle",
+        "queried line",
+        "ledger source",
+        "effective schedule"
+      ],
+      "allowed_actions": [
+        "explain_bill_line"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-PAY-02",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Verified account",
+        "transaction date",
+        "amount",
+        "merchant descriptor",
+        "rail",
+        "matched order if found"
+      ],
+      "allowed_actions": [
+        "share_charge_details",
+        "route_fraud_queue"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    },
+    {
+      "sop_id": "SOP-REF-01",
+      "version": "1.0",
+      "dispute_types": [],
+      "required_evidence": [
+        "Return/order reference",
+        "refund amount",
+        "processor state",
+        "settlement date",
+        "original payment method"
+      ],
+      "allowed_actions": [
+        "explain_refund_status",
+        "open_trace"
+      ],
+      "reply_allowed": true,
+      "approver_role": "customer_support_agent"
+    }
+  ]
+}

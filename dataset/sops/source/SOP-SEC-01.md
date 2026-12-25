@@ -1,7 +1,7 @@
 # SOP-SEC-01: Account compromise and disputed order
 
 **Document type:** Synthetic operational SOP for case-study demonstration  
-**Version:** 1.0  |  **Effective:** 2026-12-24  |  **Owner:** Example Support Operations  |  **Review cycle:** 12 months
+**Version:** 1.0  |  **Effective:** 2026-01-01  |  **Owner:** Example Support Operations  |  **Review cycle:** 12 months
 
 ## Purpose and applicability
 Use when suspicious access and an order or account change are linked.

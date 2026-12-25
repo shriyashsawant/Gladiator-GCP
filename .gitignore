@@ -29,3 +29,7 @@ dist/
 .DS_Store
 .vscode/
 .idea/
+
+# Build artefacts
+*.tsbuildinfo
+*.egg-info/

@@ -5,12 +5,6 @@
   "message_samples": 600,
   "template_families": 40,
   "samples_per_template_family": 15,
-  "triage_queue_counts": {
-    "needs_review": 194,
-    "dispute_resolution": 198,
-    "support_agent": 156,
-    "suppressed": 52
-  },
   "linked_world_fixture_records": 600,
   "duplicate_replay_events": 24,
   "variant_counts": {
@@ -42,8 +36,7 @@
     "dispute_resolution": 190,
     "support_agent": 156
   },
-  "inference_input_file": "email_dispute_inference.jsonl",
-  "gold_labels_file": "email_dispute_gold_labels.csv",
+  "inference_input_file": "pipeline_inputs.jsonl",
   "annotated_reference_file": "email_dispute_cases.jsonl",
   "gold_labels_separate_from_inference": true,
   "dataset_purpose": "application pipeline fixtures and acceptance-test data",
