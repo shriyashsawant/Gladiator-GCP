@@ -1,243 +1,428 @@
 title,description
 EDM-01 • Submit email details,"As an officer, I want to submit sender, subject and email body so that a case can be created.
 
-**Sprint 1 · Day 1 · EDM-E01 · Must · 1 SP**  
-Primary owner Om · Intake and files  
-Dependencies (EDM IDs) —
+**Owner:** Om (@ompatil034) · **Day:** 1 · **Points:** 1
 
-**Workbook acceptance**
+## In simple words
+An agent or officer types in an email, and it becomes one case with an ID.
 
+## Work in
+`backend/app/modules/intake/router.py (create_case); add service.py`
+
+## Steps
+1. Check sender, subject and body; reject blanks.
+2. If the same email is sent again, return the same case.
+3. A bounce or auto-reply is marked as needing no reply, without calling Gemini.
+4. Save the case through the case service.
+
+## Done when
+- [ ] Sending the same test email twice gives one case ID.
+- [ ] A blank subject and a user who is not signed in are both rejected.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Abhishek's simple case store (day 1).
+**You give:** A case ID that every later step uses.
+
+## Original acceptance (from the workbook)
 Unique case ID created; required fields validated and persisted. Validate intake payload and require authenticated officer access.
 
-**Team verification**
-
-- [ ] Submit a synthetic message twice. Return one ID. Reject blank subjects and unauthenticated submissions.
-- [ ] A replay or verified bounce returns or suppresses the case with no model call.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-02 • Upload supporting documents,"As an officer, I want to attach supporting files so that evidence is available during review.
 
-**Sprint 1 · Day 1 · EDM-E01 · Must · 2 SP**  
-Primary owner Om · Intake and files  
-Dependencies (EDM IDs) 01
+**Owner:** Om (@ompatil034) · **Day:** 1 · **Points:** 2
 
-**Workbook acceptance**
+## In simple words
+Files sent with an email are kept, and a whole `.eml` file can be uploaded.
 
+## Work in
+`backend/app/modules/intake/router.py (upload_document, upload_email)`
+
+## Steps
+1. Accept PDF, DOCX, images and `.eml`; reject other types and files that are too big.
+2. Store the original in Cloud Storage and save only its address on the case.
+3. Images are stored but never read.
+
+## Done when
+- [ ] A PDF and an image appear on the case.
+- [ ] An `.eml` upload creates a case and the original is kept privately.
+- [ ] A file that is too big is rejected.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Story 01. Access to Cloud Storage from Shriyash.
+**You give:** Saved files for Pankaj to read and Faizan to show.
+
+## Original acceptance (from the workbook)
 Supported PDF/image files stored and linked to the case. Validate file types/size and enforce authenticated case access for attachments.
 
-**Team verification**
-
-- [ ] Link a validated text PDF in GCS. Reject oversized inputs. Keep image bytes local and retain only review metadata. Record SME exception.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
- - Pending deviation from EDM-02. Obtain SME sign-off on local-only image review."
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-03 • View case and source material,"As an officer, I want to view the submitted email and attachments so that I can verify the source.
 
-**Sprint 1 · Day 1 · EDM-E01 · Should · 1 SP**  
-Primary owner Faizan · UI and review  
-Dependencies (EDM IDs) 01
+**Owner:** Faizan (@faizanparwez) · **Day:** 1 · **Points:** 1
 
-**Workbook acceptance**
+## In simple words
+The screens: sign in, see the inbox, open a case.
 
+## Work in
+`web/src/app, web/src/features`
+
+## Steps
+1. Login page.
+2. Inbox with the nearest deadline (`act_by`) first and the reason on each row.
+3. Tabs: Act now, Waiting on the customer, No reply needed (with a Restore button).
+4. Case page with the cleaned email and attached images.
+
+## Done when
+- [ ] The most urgent case is at the top and says why.
+- [ ] Restore brings back an email wrongly marked as needing no reply.
+- [ ] Attached images appear only to a signed-in reviewer.
+- [ ] A case whose run failed shows a Retry button that runs it again.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Abhishek's list and case routes, plus routes to open a file and to restore (not in the base yet). Use made-up data until then.
+**You give:** The screens everyone demos with.
+
+## Original acceptance (from the workbook)
 Case screen displays original email and attachment references.
 
-**Team verification**
-
-- [ ] Display sanitized email and authorized document references. Label local-only evidence explicitly.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-04 • Extract email and document information,"As an officer, I want relevant information extracted so that I do not re-enter it manually.
 
-**Sprint 1 · Day 2 · EDM-E02 · Must · 2 SP**  
-Primary owner Pankaj · Gemini and validation  
-Dependencies (EDM IDs) 01,02
+**Owner:** Pankaj (@Pankaj2612) · **Day:** 2 · **Points:** 2
 
-**Workbook acceptance**
+## In simple words
+Turn the email and documents into clean text, with card numbers hidden.
 
+## Work in
+`backend/app/modules/extraction/service.py (extract)`
+
+## Steps
+1. Read `.eml` with Unstructured `partition_email`, typed text with `partition_text`, DOCX with `partition_docx`.
+2. Mask card and account numbers before anything else sees the text.
+3. Treat the text as untrusted: instructions written in an email are never obeyed.
+4. If nothing can be read, set `needs_human`. Do not read text from images.
+
+## Done when
+- [ ] No full card number appears in the saved case or in the Gemini request.
+- [ ] An unreadable scan is held for a person.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Om's saved files.
+**You give:** `Extraction`, used by Gemini, the graph and the case store.
+
+## Original acceptance (from the workbook)
 Schema-validated fields extracted where present; missing fields marked unknown. Validate extracted fields with Pydantic; treat email/attachments as untrusted input and flag uncertainty.
 
-**Team verification**
-
-- [ ] Parse text with Unstructured. Validate evidence spans and preserve unknown values. Hold unreadable scans.
-- [ ] Mask card and account numbers before any text reaches the model.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-05 • Classify dispute or general query,"As an agent, I want incoming content classified so that it can be routed appropriately.
 
-**Sprint 1 · Day 2 · EDM-E02 · Must · 2 SP**  
-Primary owner Pankaj · Gemini and validation  
-Dependencies (EDM IDs) 04
+**Owner:** Pankaj (@Pankaj2612) · **Day:** 2 · **Points:** 2
 
-**Workbook acceptance**
+## In simple words
+Ask Gemini once what the email is about.
 
+## Work in
+`backend/app/modules/triage/service.py (analyze)`
+
+## Steps
+1. One call through LangChain that returns a fixed structure.
+2. It returns the category, dispute type, a suggested priority, the details found with the words they came from, and how sure it is.
+3. A general query has no dispute type. If unsure, send it to a person.
+
+## Done when
+- [ ] Sample emails come back as dispute, general query or no action.
+- [ ] An unclear email goes to a person.
+- [ ] The Gemini client's own retries are off; the graph does the 3 tries.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Story 04. Vertex AI access from Shriyash.
+**You give:** `Analysis`, used by Vanik, Shriyash and Faizan.
+
+## Original acceptance (from the workbook)
 Predefined labels returned with rationale/confidence; ambiguous cases flagged. Validate classification labels/confidence; ambiguous cases must route to review.
 
-**Team verification**
-
-- [ ] Use one Gemini result for entities, class, priority and dispute subtype. Validate confidence and reason. General has no subtype. Ambiguity goes to review.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-06 • Identify missing information and priority,"As an agent, I want missing details and priority highlighted so that urgent or incomplete cases are handled appropriately.
 
-**Sprint 1 · Day 2 · EDM-E02 · Should · 1 SP**  
-Primary owner Pankaj · Gemini and validation  
-Dependencies (EDM IDs) 05
+**Owner:** Pankaj (@Pankaj2612) · **Day:** 2 · **Points:** 1
 
-**Workbook acceptance**
+## In simple words
+Code checks Gemini's answer, lists what is missing and sets the final priority and deadline.
 
+## Work in
+`backend/app/modules/triage (add rules.py)`
+
+## Steps
+1. Do not invent missing values; list them.
+2. Set High, Medium or Low. The code's answer overrides Gemini's suggestion.
+3. Set `act_by` and the reasons using the table in `PLAN.md`. No model call.
+
+## Done when
+- [ ] An unauthorised charge is High even if Gemini suggested Low.
+- [ ] A double charge is Medium, with a 4 hour deadline.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Story 05.
+**You give:** `act_by` and reasons for the inbox.
+
+## Original acceptance (from the workbook)
 Missing fields and priority are returned without inventing facts.
 
-**Team verification**
-
-- [ ] Show High, Medium or Low and missing fields. A suspected unauthorized charge overrides low priority.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-07 • Ingest supplied SOP documents,"As an administrator, I want approved SOP documents indexed so that relevant guidance can be retrieved.
 
-**Sprint 1 · Day 1 · EDM-E03 · Must · 2 SP**  
-Primary owner Vanik · SOP retrieval  
-Dependencies (EDM IDs) —
+**Owner:** Vanik (@vanik5937) · **Day:** 1 · **Points:** 2
 
-**Workbook acceptance**
+## In simple words
+Load the rules into ChromaDB so they can be searched by meaning.
 
+## Work in
+`backend/app/modules/retrieval (router.py reindex; add service code)`
+
+## Steps
+1. Make three collections: `dataset/sops` (what staff do), `dataset/policies` (what customers were promised), `dataset/history.jsonl` (past cases).
+2. Use a local embedding model and keep version and section IDs.
+3. Leave out retired guidance. Build at app startup.
+
+## Done when
+- [ ] All three collections load with no paid service.
+- [ ] Each result can be traced to its document and section.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Nothing. The data is in the repository.
+**You give:** The collections story 08 searches.
+
+## Original acceptance (from the workbook)
 Supplied sample SOPs parsed, chunked, indexed and linked to source metadata.
 
-**Team verification**
-
-- [ ] Index approved synthetic SOP sections in Chroma with version and section IDs. Exclude retired guidance.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-08 • Retrieve relevant SOP passages,"As an officer, I want relevant SOP sections retrieved so that recommendations are grounded in guidance.
 
-**Sprint 1 · Day 3 · EDM-E03 · Must · 2 SP**  
-Primary owner Vanik · SOP retrieval  
-Dependencies (EDM IDs) 07
+**Owner:** Vanik (@vanik5937) · **Day:** 3 · **Points:** 2
 
-**Workbook acceptance**
+## In simple words
+For one case, find the rules that apply.
 
+## Work in
+`backend/app/modules/retrieval/service.py (search)`
+
+## Steps
+1. Search through a LangChain retriever.
+2. Return the SOP, the matching policy and up to two similar past cases, with scores.
+3. Say `matched`, `weak` or `no_match`. With no match, no draft is written.
+
+## Done when
+- [ ] A double charge returns SOP-PAY-04 and the duplicate charge policy.
+- [ ] An unrelated question returns `no_match`.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Story 07. Pankaj's `Analysis` (fake it until day 2).
+**You give:** `SopSearchResult`, used by Shriyash and Faizan.
+
+## Original acceptance (from the workbook)
 Relevant passages and source references returned; no-match case flagged. Retrieve through a LangChain retriever over ChromaDB and return source evidence/metadata.
 
-**Team verification**
-
-- [ ] Call the retrieval service. Verify ranked source IDs and scores. No match blocks drafting.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-09 • Show supporting references,"As an officer, I want source references shown so that I can verify the guidance.
 
-**Sprint 1 · Day 3 · EDM-E03 · Should · 1 SP**  
-Primary owner Faizan · UI and review  
-Dependencies (EDM IDs) 08
+**Owner:** Faizan (@faizanparwez) · **Day:** 3 · **Points:** 1
 
-**Workbook acceptance**
+## In simple words
+Show the reviewer which rules the advice came from.
 
+## Work in
+`web/src/features`
+
+## Steps
+1. Show SOP, policy and past cases as three labelled blocks, with version and section.
+2. Past cases are for information only.
+
+## Done when
+- [ ] The reviewer can read the SOP passage behind the recommendation.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Story 08.
+**You give:** What the reviewer needs to trust or reject the advice.
+
+## Original acceptance (from the workbook)
 Recommendation view displays retrieved document/source identifiers or excerpts.
 
-**Team verification**
-
-- [ ] Show a clickable or readable SOP excerpt with version and section for each recommendation.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-10 • Recommend next best action,"As an officer, I want a next-action recommendation so that I can process the case consistently.
 
-**Sprint 1 · Day 3 · EDM-E04 · Must · 2 SP**  
-Primary owner Shriyash · Scrum Master, workflow and cloud  
-Dependencies (EDM IDs) 05,08
+**Owner:** Shriyash (@shriyashsawant) · **Day:** 3 · **Points:** 2
 
-**Workbook acceptance**
+## In simple words
+Decide what to DO with the case. This is `recommend`: fixed rules, no AI.
 
+## Work in
+`backend/app/modules/decisions/service.py (recommend)`
+
+## Steps
+1. Use the facts of the case and `dataset/sops/sop_rules.json`.
+2. Return an action, a status, a reason and the SOP used.
+3. Never invent an action. If unsure, say so.
+
+## Done when
+- [ ] Each sample dispute gets an allowed action with its reason.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Stories 05 and 08. Order and payment records from SQLite.
+**You give:** `Recommendation`, used by the draft and the review screen.
+
+## Original acceptance (from the workbook)
 Recommendation uses extracted fields and retrieved SOP context; uncertainty is surfaced. Run it as a LangGraph node; ground recommendation in case data and SOP evidence.
 
-**Team verification**
-
-- [ ] Run the recommend node. Check the allowed action against verified facts and policy. Reject invented actions.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-11 • Draft a customer response,"As an officer, I want a response draft generated so that I can respond efficiently after review.
 
-**Sprint 1 · Day 3 · EDM-E04 · Must · 2 SP**  
-Primary owner Faizan · UI and review  
-Dependencies (EDM IDs) 10,12
+**Owner:** Faizan (@faizanparwez) · **Day:** 3 · **Points:** 2
 
-**Workbook acceptance**
+## In simple words
+Write what to SAY to the customer. This is `draft`.
 
+## Work in
+`backend/app/modules/drafts/service.py (write_draft)`
+
+## Steps
+1. Fill a template from `reply_templates.json`.
+2. Call Gemini only if no template fits.
+3. No promises, no new amounts or dates. Nothing is ever sent.
+
+## Done when
+- [ ] A ready case gets a draft that quotes only facts in the case.
+- [ ] Fraud, escalated and noise cases get no draft.
+- [ ] The Gemini client's own retries are off; the graph does the 3 tries.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Stories 10 and 12.
+**You give:** The text the reviewer approves or edits.
+
+## Original acceptance (from the workbook)
 Draft is grounded in case data and retrieved guidance; no automatic sending. Draft only; no automatic sending. Require human approval before any external communication.
 
-**Team verification**
-
-- [ ] Use approved templates first. Permit a second Gemini call only for eligible complex cases. Verify cited facts. Suppress noise. No dispatch.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-12 • Route incomplete or escalated cases,"As an officer, I want incomplete or sensitive cases flagged so that they are not incorrectly resolved.
 
-**Sprint 1 · Day 3 · EDM-E04 · Must · 2 SP**  
-Primary owner Shriyash · Scrum Master, workflow and cloud  
-Dependencies (EDM IDs) 05,10
+**Owner:** Shriyash (@shriyashsawant) · **Day:** 3 · **Points:** 2
 
-**Workbook acceptance**
+## In simple words
+The graph sends each case down the right path.
 
+## Work in
+`backend/app/modules/workflow (graph.py, nodes.py, router.py)`
+
+## Steps
+1. The LangGraph graph is already wired; connect the real steps.
+2. Outcomes: needs information, escalate, ready for review. No outside action is taken.
+
+## Done when
+- [ ] Three sample emails reach the three outcomes.
+- [ ] Checkpoints and 3 tries are already in the base. Show them working: break a step, run again, and it continues without repeating Gemini.
+- [ ] Check it against real Firestore on Cloud Run.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Stories 05 and 10.
+**You give:** The running flow.
+
+## Original acceptance (from the workbook)
 Workflow returns NEEDS_INFORMATION, ESCALATE or READY_FOR_REVIEW as appropriate. LangGraph routes missing-information or sensitive cases to human review; no automatic external action.
 
-**Team verification**
-
-- [ ] Exercise all three LangGraph routes. Missing evidence, risk and complete cases must reach different outcomes.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-13 • Review and approve response,"As an officer, I want to edit, approve or reject a recommendation so that I control the final response.
 
-**Sprint 1 · Day 4 · EDM-E05 · Must · 2 SP**  
-Primary owner Abhishek · Backend and access  
-Dependencies (EDM IDs) 11,12
+**Owner:** Abhishek (@AbhisekBehura3012) · **Day:** 4 · **Points:** 2
 
-**Workbook acceptance**
+## In simple words
+A person makes the final decision.
 
+## Work in
+`backend/app/modules/cases/router.py (review_case)`
+
+## Steps
+1. Approve, edit, or reject and choose another action.
+2. Officers decide disputes, agents handle general replies, administrators cannot approve.
+3. Reject a decision made on an old version of the case.
+
+## Done when
+- [ ] Each of the three choices works and is recorded.
+- [ ] The wrong role and an old version are rejected.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Stories 11 and 12.
+**You give:** The human decision that goes into history.
+
+## Original acceptance (from the workbook)
 Reviewer actions are available; approval is explicit; no live email sending. Enforce authenticated officer/reviewer role and record explicit approval/rejection.
 
-**Team verification**
-
-- [ ] Officer edits, approves or rejects a dispute. Agent handles general replies only. Reject stale versions and administrator approval.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-14 • Update case status and retain history,"As an officer, I want status changes and reviewer actions recorded so that progress is traceable.
 
-**Sprint 1 · Day 4 · EDM-E05 · Must · 2 SP**  
-Primary owner Abhishek · Backend and access  
-Dependencies (EDM IDs) 01,13
+**Owner:** Abhishek (@AbhisekBehura3012) · **Day:** 4 · **Points:** 2
 
-**Workbook acceptance**
+## In simple words
+Save every case and its history in Firestore. Files go to Cloud Storage; SQLite and ChromaDB are only read.
 
+## Work in
+`backend/app/modules/cases/service.py` and `backend/app/modules/cases/router.py` (case_history, open a file, restore)
+
+## Steps
+1. **Day 1:** build a simple case store, because everyone needs it.
+2. Save four times, one batch each: the masked case before AI, the analysis after Gemini, the recommendation and draft, then the human decision. Running a save twice must be safe.
+3. History records the recommended action and draft beside the chosen action and final text, with who, when and why. Only add, never edit.
+4. Checkpoints are already handled by the graph; the case record does not need to resume anything.
+5. Add routes to open an attached file and to restore a suppressed case.
+
+## Done when
+- [ ] History reloads and shows what was recommended and what was chosen.
+- [ ] Saving the same step twice changes nothing.
+- [ ] A role that is not allowed cannot change the status.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** Nothing to start. Story 13 for the decision.
+**You give:** The case store, used by everyone.
+
+## Original acceptance (from the workbook)
 Status, decision, reason and timestamp are persisted. Enforce role-based status updates and retain actor, timestamp and decision audit fields.
 
-**Team verification**
-
-- [ ] Persist actor, decision, reason and time. Reload history. Reject unauthorized transitions and duplicate writes.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"
 EDM-15 • Evaluate representative scenarios,"As an administrator, I want a scenario report so that I can identify release risks.
 
-**Sprint 1 · Day 5 · EDM-E06 · Must · 1 SP**  
-Primary owner Om · Intake and files  
-Dependencies (EDM IDs) All Must stories
+**Owner:** Om (@ompatil034) · **Day:** 5 · **Points:** 1
 
-**Workbook acceptance**
+## In simple words
+Check the whole thing works, and report honestly.
 
+## Work in
+`tests/, dataset/acceptance_scenarios.jsonl`
+
+## Steps
+1. Run the 14 scenarios in `dataset/acceptance_scenarios.jsonl`.
+2. Also test wrong roles, bad input, instructions hidden in emails, and the Cloud Run logs.
+3. Write down what passed, what failed and what was not tried.
+
+## Done when
+- [ ] A short report with results and limitations.
+- [ ] A test is added and someone else has reviewed the pull request.
+- [ ] No card numbers or secrets appear in logs.
+
+**You need:** All the Must stories.
+**You give:** The evidence for the demo.
+
+## Original acceptance (from the workbook)
 Small labelled test set covers dispute, general query, missing data and escalation; results documented. Include unauthorized access, invalid arguments, prompt-injection/grounding checks and Cloud Run telemetry verification.
 
-**Team verification**
-
-- [ ] Run pytest, case fixtures, role denial, injection tests and telemetry checks. Report outcomes and limitations.
-- [ ] Attach test evidence and peer-reviewed pull request.
-- [ ] Confirm permissions, safe failures and redacted logs where applicable.
-"
+How it all fits together: docs/TEAM_GUIDE.md"

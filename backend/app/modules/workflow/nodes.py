@@ -1,3 +1,4 @@
+from app.modules.cases import service as cases
 from app.modules.cases.schemas import CaseStatus
 from app.modules.decisions import service as decisions
 from app.modules.decisions.schemas import Recommendation
@@ -12,8 +13,24 @@ def extract(state: CaseState) -> CaseState:
     return {"extraction": extraction.extract(state["case_id"])}
 
 
+def save(state: CaseState) -> CaseState:
+    cases.save_intake(state["case_id"], state["extraction"])
+    return {}
+
+
+def finish(state: CaseState) -> CaseState:
+    analysis, draft = state.get("analysis"), state.get("draft")
+    cases.save_result(state["case_id"], analysis, state["recommendation"], draft)
+    return {}
+
+
 def analyze(state: CaseState) -> CaseState:
     return {"analysis": triage.analyze(state["extraction"])}
+
+
+def record(state: CaseState) -> CaseState:
+    cases.save_analysis(state["case_id"], state["analysis"])
+    return {}
 
 
 def retrieve(state: CaseState) -> CaseState:

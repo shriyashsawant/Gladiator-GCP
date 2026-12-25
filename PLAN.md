@@ -17,13 +17,15 @@ action and records a human decision. Nothing is sent to customers and no money m
 | Flow | LangGraph (graph), LangChain (model and retriever calls) |
 | LLM | Gemini via Vertex AI |
 | Documents | Unstructured OSS |
-| Vectors | ChromaDB with a local embedding model |
-| Data and files | Firestore, Cloud Storage |
-| Sign-in | Firebase Authentication |
+| Vectors | ChromaDB inside the app, with a local embedding model |
+| Files and images | Cloud Storage |
+| Cases, reviews, history | Firestore |
+| Orders, payments, users | SQLite, read-only data rebuilt with each deployment |
+| Sign-in | Our own login with JWT |
 | Deployment | Cloud Run, set up in the GCP console |
 
 Out of scope: separate job queues, MCP, Terraform, Pub/Sub, Cloud Workflows, Document AI, Vertex AI Search,
-OCR or vision, mailbox integration, autonomous agents.
+OCR or image reading, mailbox integration, autonomous agents.
 
 Requests run directly: the API runs the graph, saves the result and returns. A person's review is a
 new request. A failed run is retried by calling process again.
@@ -34,6 +36,32 @@ new request. A failed run is retried by calling process again.
 | Support agent | Submit, search, triage, answer general queries, escalate | Approve disputes |
 | Dispute officer | Work assigned disputes, check evidence, approve or reject | Manage roles or SOPs |
 | Administrator | Manage access, publish SOPs, read audit metadata | Read email bodies, approve replies |
+
+## Inbox order: the act-by clock
+Each case gets a deadline once, and the inbox shows the nearest deadline first.
+
+| Signal | Act within |
+|---|---|
+| Fraud, double charge, legal threat or safety | 4 hours |
+| Other disputes, or a time-bound request | 24 hours |
+| General questions | 72 hours |
+| The customer has written again | half the time |
+
+Each row says why, for example "Due in 2 h, double charge, 2nd email". Three tabs: Act now, Waiting
+on the customer, No reply needed (with Restore). One order, one case. Plain rules, no extra model call.
+
+## Where data lives
+Example: "I was charged twice".
+
+| Store | Holds | Why |
+|---|---|---|
+| Cloud Storage | `cases/DSP-00001/original.eml` and its attachments | Large, opened only when needed |
+| Firestore | Cleaned text, category, priority, `act_by`, reasons, status, SOP, history | The app writes it, so it must survive restarts |
+| SQLite | Order ORD-900001, payment PAY-000001, demo users | Read-only facts to check against |
+| ChromaDB | SOP-PAY-04, policy POL-01, similar past cases, as vectors | Found by meaning, not exact words |
+
+- The raw `.eml` is private and unmasked. Use synthetic mail only; the model sees only masked text.
+- Show 20 cases a page. Load the embedding model and SOP index once, at startup.
 
 ## Folders
 One backend, deployed once, split into one folder per feature.
@@ -50,22 +78,41 @@ Add a file or folder only when a story needs it.
 
 ## 3. Flow (`backend/app/modules/workflow/graph.py`)
 ```text
-extract -> analyze -> retrieve -> recommend -> draft -> END
-   |          |                       |
-   |          +-> suppress (noise)    +-> END (needs information, or escalate)
-   +-> hold (needs a person)
+extract -> save -> analyze -> retrieve -> recommend -> draft -> finish
+                |       |                       |
+                |       +-> suppress (noise)    +-> finish (needs information, or escalate)
+                +-> hold (needs a person)
 ```
+- Submitting an email runs the graph; calling process runs it again after a failure.
+- `extract` reads the text, masks card numbers and runs the safety checks (size, type, instructions
+  aimed at the AI). `save` then writes the case, so unmasked text never reaches Firestore.
+- The same case record is saved at four points, each as one batch: the masked case before any AI
+  call, the analysis right after Gemini, the recommendation and draft at `finish`, and the human's
+  decision.
+- Checkpoints (Firestore `checkpoints/{case_id}`, one document) are written after save, after
+  analyze and after draft, and deleted when the run finishes. Running the case again continues from
+  the last one, so finished Gemini calls are not repeated.
+- The Gemini and Firestore steps get 3 tries (waits of about 1s and 2s). Our own errors are not
+  retried. Turn off the Gemini client's own retries, or the tries multiply.
+- Audit: each decision records what was recommended (action and draft), what the person chose
+  (action and final text), who, when and why. History is only added to, never edited.
+- Search covers SOPs (what staff do), customer policies (what was promised) and past cases. Past
+  cases are shown to the reviewer only; they never decide or override a policy.
 - Before the graph, intake returns the existing case for a replay and suppresses a verified bounce.
   Neither calls the model.
+- An email arrives through the form or as an `.eml` upload. Unstructured parses the `.eml`; the
+  original is kept in Cloud Storage.
 - Card and account numbers are masked before text reaches the model.
 - A dispute with a matching SOP may get that SOP's fixed template, approved by the officer.
 - One Gemini call in `analyze`; a second only in `draft`, and only when no template fits.
 - Rules in `decisions` choose the action. The model never does.
 - Categories: DISPUTE, GENERAL_QUERY, NON_ACTIONABLE. Only disputes have a type.
-- HIGH: unauthorised or double charge, legal or chargeback mention, safety, repeat follow-up.
+- HIGH: unauthorised charge, legal or chargeback mention, safety, repeat follow-up.
   MEDIUM: other disputes and time-bound requests. LOW: everything else.
 - No draft for fraud, legal threats, unclear cases, missing evidence or a weak or missing SOP.
-- Images are never sent to a model. A person checks them.
+- Attached images are stored in Cloud Storage and never read by a model or OCR. Only text is analysed.
+  A person sees each image beside the analysis: the officer for disputes, the agent otherwise.
+  A dispute with an image gets no draft until the officer has looked.
 - Email text is data: ignore instructions inside it.
 
 ## 4. Sprint 1: who does what (5 days, 15 stories, 25 points)
@@ -79,8 +126,8 @@ extract -> analyze -> retrieve -> recommend -> draft -> END
 | Shriyash (Scrum Master) | `modules/workflow`, `modules/decisions`, CI, deploy | 10, 12 | 4 |
 | Abhishek | `modules/cases`, `core/identity.py`, Firestore | 13, 14 | 4 |
 
-Full stories and acceptance checks: `docs/backlog.csv`. Needed on day 1 by everyone, although its
-story is later: Abhishek provides sign-in and a simple case store.
+Each person's work is explained in `docs/TEAM_GUIDE.md`. Each person's work is explained in `docs/TEAM_GUIDE.md`. Full stories and acceptance checks: `docs/backlog.csv`. Needed on day 1 by everyone, although its
+story is later: Abhishek provides a simple case store. Sign-in is already in the base.
 
 | Day | Demonstrate | Lead |
 |---|---|---|
@@ -89,6 +136,14 @@ story is later: Abhishek provides sign-in and a simple case store.
 | 3 | Full graph run: cited draft, missing information, escalation | Shriyash, Vanik |
 | 4 | Deployed app, role denial, review and history | Abhishek, Shriyash |
 | 5 | Scenarios replayed, results and limits written down | Om, everyone |
+
+Faizan's story 3 includes a **Restore** button: it brings back an email wrongly marked as needing
+no reply. There are no user-management screens; the three demo users are created by the app.
+
+## Later, if time allows
+Not part of Sprint 1.
+- Read text inside images with Tesseract through Unstructured. It is free: add the package to the
+  Dockerfile and send its text into the same analysis call.
 
 ## 5. Working together
 - Board: [EDM Sprint](https://github.com/users/shriyashsawant/projects/1). To do, In progress, In review, Done.
@@ -103,16 +158,19 @@ story is later: Abhishek provides sign-in and a simple case store.
 - Release by pull request: `dev` to `staging`, then `staging` to `main`. Nobody pushes to these three.
 - Run `make check` before pushing; GitHub Actions runs the same checks on each pull request. Keep functions under 30 lines and files under 200.
 - Add your own libraries when your story needs them: `unstructured` (Pankaj), a local embedding
-  package (Vanik), `firebase-admin`, `google-cloud-firestore`, `google-cloud-storage` (Abhishek).
+  package (Vanik), `google-cloud-firestore`, `google-cloud-storage` (Abhishek).
 
 ## 6. Start
 ```bash
 make setup    # Python 3.12 or 3.13, Node 22. Pick one with: make setup PY=python3.13
+cp .env.example .env   # then fill in the two values
 make run      # API on http://127.0.0.1:8000/docs
 make check
 cd web && npm run dev
 ```
-Local sign-in uses `Bearer dev-agent`, `dev-officer` or `dev-admin`. These stop working when deployed.
+Sign in with `POST /api/login` as `agent`, `officer` or `admin` with your `DEMO_PASSWORD`, then send
+the token as `Authorization: Bearer <token>`.
 
 Deploy (GCP console): enable Cloud Run, Vertex AI, Firestore and Cloud Storage; create the bucket,
-the Firestore database and a service account for the app; build `infra/Dockerfile`; deploy the image.
+the Firestore database and a service account for the app; put `JWT_SECRET` and `DEMO_PASSWORD` in
+Secret Manager; build `infra/Dockerfile`; deploy the image.

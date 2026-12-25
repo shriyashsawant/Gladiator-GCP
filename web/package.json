@@ -16,8 +16,7 @@
     "@hookform/resolvers": "^3",
     "class-variance-authority": "^0.7",
     "clsx": "^2",
-    "tailwind-merge": "^3",
-    "firebase": "^11"
+    "tailwind-merge": "^3"
   },
   "devDependencies": {
     "typescript": "^5",
