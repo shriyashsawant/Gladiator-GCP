@@ -40,13 +40,13 @@
 </section>
 <section id=s1><h2><em>02 / </em>Intake and evidence</h2>
 <div class=flow>
-<div class="D"><b>Submission form</b>Sender, subject, body</div>
+<div class="D"><b>Form or .eml upload</b>Sender, subject, body</div>
 <div class="D"><b>Allowlist</b>Text + safe documents</div>
 <div class="D"><b>Server validation</b>Reject unsafe payloads</div>
 <div class="D"><b>Unstructured OSS</b>Text elements + source IDs</div>
 </div>
-<p>Start with the submission form or synthetic JSON. Raw EML is never uploaded. Strip quoted history, signatures, trackers and inline images. Render plain text. Keep Message-ID, References and a digest of the sanitized content. Link replies by validated thread and customer match. A new message is a new event, even on a closed case.</p>
-<p>Use Unstructured partition_text on normalized text and partition_docx on validated text-only DOCX. Reject embedded media, external relationships, macros and oversized archives before parsing. For PDF, extract selectable text locally, then partition the text. Scans, mixed pages, encrypted files, unknown formats and parser failures require manual review. Text is never read out of images: no OCR or vision.</p>
+<p>Start with the submission form, a synthetic .eml upload or synthetic JSON. The original .eml is stored privately in Cloud Storage. Strip quoted history, signatures, trackers and inline images. Render plain text. Keep Message-ID, References and a digest of the sanitized content. Link replies by validated thread and customer match. A new message is a new event, even on a closed case.</p>
+<p>Use Unstructured partition_email on .eml files, partition_text on normalized text and partition_docx on validated text-only DOCX. Reject embedded media, external relationships, macros and oversized archives before parsing. For PDF, extract selectable text locally, then partition the text. Scans, mixed pages, encrypted files, unknown formats and parser failures require manual review. Text is never read out of images: no OCR or vision.</p>
 <div class=flow>
 <div class="H"><b>Image evidence</b>Stored in Cloud Storage</div>
 <div class="H"><b>Officer</b>Check item and order</div>
@@ -150,8 +150,9 @@ Reject • unknown IDs, new amounts or dates, refund promises, credentials,
 <tr><td>Dispute Resolution Officer</td><td>Investigate assigned disputes, check image evidence, override with reason, approve and resolve</td><td>No role or SOP administration</td></tr>
 <tr><td>Administrator</td><td>Manage access, publish SOPs, monitor failures and inspect audit metadata</td><td>No customer response approval or routine body access</td></tr>
 </table></div>
-<p>Inbox filters cover category, dispute type, priority, owner, age and status. Case detail shows sanitized source and timeline on the left, extracted facts and policy citations in the middle, and next action, blocking reason and draft on the right. Show last successful stage and retry state. Poll only open processing cases with backoff.</p>
+<p>The inbox lists the nearest act-by deadline first. Filters cover category, dispute type, priority, owner, age and status. Case detail shows sanitized source and timeline on the left, extracted facts and policy citations in the middle, and next action, blocking reason and draft on the right. Show last successful stage and retry state. Poll only open processing cases with backoff.</p>
 <pre>POST /api/cases                  → new case, or the existing one on replay
+POST /api/cases/eml              → new case from an .eml file
 POST /api/cases/{id}/documents   → add a PDF or DOCX
 POST /api/cases/{id}/process     → run the graph, return the next action
 GET  /api/cases                  → queue for the signed-in role
@@ -169,7 +170,7 @@ POST /api/admin/sops/reindex     → administrator only</pre>
 </div>
 <div class=wrap><table>
 <tr><th>Store</th><th>Proposed records</th><th>Rule</th></tr>
-<tr><td>Cloud Storage</td><td>cases/id/message/text, attached images, cleaned document text, draft revisions, SOPs</td><td>Private objects, version references, expiry by data type</td></tr>
+<tr><td>Cloud Storage</td><td>cases/id/original.eml, attached images, cleaned document text, draft revisions, SOPs</td><td>Private objects, version references, expiry by data type</td></tr>
 <tr><td>Firestore</td><td>cases, messages, receipts, reviews, audit</td><td>Metadata and pointers only for long content. Index queue + priority + age.</td></tr>
 <tr><td>SQLite</td><td>orders, payments, demo users</td><td>Read-only, rebuilt with each deployment.</td></tr>
 <tr><td>ChromaDB</td><td>SOP vectors, chunk IDs, source metadata</td><td>Rebuildable from approved inputs. No live evidence.</td></tr>

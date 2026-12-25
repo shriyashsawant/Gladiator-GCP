@@ -29,6 +29,7 @@ Supported PDF/image files stored and linked to the case. Validate file types/siz
 **Team verification**
 
 - [ ] Link a validated text PDF in GCS. Reject oversized inputs. Store attached images in Cloud Storage for human review. Do not read text from them.
+- [ ] An .eml upload creates a case; the original is stored privately in Cloud Storage.
 - [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable."
 EDM-03 • View case and source material,"As an officer, I want to view the submitted email and attachments so that I can verify the source.
@@ -45,6 +46,7 @@ Case screen displays original email and attachment references.
 
 - [ ] Display sanitized email and authorized document references. Show attached images beside the analysis, visible only to the reviewer.
 - [ ] A Restore button brings back an email wrongly marked as needing no reply.
+- [ ] The inbox lists the nearest act-by deadline first, shows why, and has tabs for Act now, Waiting and No reply needed.
 - [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
@@ -62,6 +64,7 @@ Schema-validated fields extracted where present; missing fields marked unknown. 
 
 - [ ] Parse text with Unstructured. Validate evidence spans and preserve unknown values. Hold unreadable scans. Do not run OCR on images; pass their references on for human review.
 - [ ] Mask card and account numbers before any text reaches the model.
+- [ ] Parse .eml with Unstructured partition_email and keep its attachments as files.
 - [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
@@ -94,6 +97,7 @@ Missing fields and priority are returned without inventing facts.
 **Team verification**
 
 - [ ] Show High, Medium or Low and missing fields. A suspected unauthorized charge overrides low priority.
+- [ ] Set act_by and its reasons using the table in PLAN.md.
 - [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "

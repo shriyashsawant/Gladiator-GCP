@@ -37,6 +37,32 @@ new request. A failed run is retried by calling process again.
 | Dispute officer | Work assigned disputes, check evidence, approve or reject | Manage roles or SOPs |
 | Administrator | Manage access, publish SOPs, read audit metadata | Read email bodies, approve replies |
 
+## Inbox order: the act-by clock
+Each case gets a deadline once, and the inbox shows the nearest deadline first.
+
+| Signal | Act within |
+|---|---|
+| Fraud, double charge, legal threat or safety | 4 hours |
+| Other disputes, or a time-bound request | 24 hours |
+| General questions | 72 hours |
+| The customer has written again | half the time |
+
+Each row says why, for example "Due in 2 h, double charge, 2nd email". Three tabs: Act now, Waiting
+on the customer, No reply needed (with Restore). One order, one case. Plain rules, no extra model call.
+
+## Where data lives
+Example: "I was charged twice".
+
+| Store | Holds | Why |
+|---|---|---|
+| Cloud Storage | `cases/DSP-00001/original.eml` and its attachments | Large, opened only when needed |
+| Firestore | Cleaned text, category, priority, `act_by`, reasons, status, SOP, history | The app writes it, so it must survive restarts |
+| SQLite | Order ORD-900001, payment PAY-000001, demo users | Read-only facts to check against |
+| ChromaDB | SOP-PAY-04 as a vector | Found by meaning, not exact words |
+
+- The raw `.eml` is private and unmasked. Use synthetic mail only; the model sees only masked text.
+- Show 20 cases a page. Load the embedding model and SOP index once, at startup.
+
 ## Folders
 One backend, deployed once, split into one folder per feature.
 ```text
@@ -59,12 +85,14 @@ extract -> analyze -> retrieve -> recommend -> draft -> END
 ```
 - Before the graph, intake returns the existing case for a replay and suppresses a verified bounce.
   Neither calls the model.
+- An email arrives through the form or as an `.eml` upload. Unstructured parses the `.eml`; the
+  original is kept in Cloud Storage.
 - Card and account numbers are masked before text reaches the model.
 - A dispute with a matching SOP may get that SOP's fixed template, approved by the officer.
 - One Gemini call in `analyze`; a second only in `draft`, and only when no template fits.
 - Rules in `decisions` choose the action. The model never does.
 - Categories: DISPUTE, GENERAL_QUERY, NON_ACTIONABLE. Only disputes have a type.
-- HIGH: unauthorised or double charge, legal or chargeback mention, safety, repeat follow-up.
+- HIGH: unauthorised charge, legal or chargeback mention, safety, repeat follow-up.
   MEDIUM: other disputes and time-bound requests. LOW: everything else.
 - No draft for fraud, legal threats, unclear cases, missing evidence or a weak or missing SOP.
 - Attached images are stored in Cloud Storage and never read by a model or OCR. Only text is analysed.
