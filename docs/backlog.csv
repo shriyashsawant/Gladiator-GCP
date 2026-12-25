@@ -213,6 +213,7 @@ Reviewer actions are available; approval is explicit; no live email sending. Enf
 **Team verification**
 
 - [ ] Officer edits, approves or rejects a dispute. Agent handles general replies only. Reject stale versions and administrator approval.
+- [ ] The reviewer can accept the recommendation, edit it, or reject it and choose another action.
 - [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
@@ -229,7 +230,9 @@ Status, decision, reason and timestamp are persisted. Enforce role-based status 
 **Team verification**
 
 - [ ] Persist actor, decision, reason and time. Reload history. Reject unauthorized transitions and duplicate writes.
-- [ ] Write the masked case before the Gemini call and update the same record after it, each as one batch.
+- [ ] Save the case before AI, after the analysis, with the recommendation and draft, and after the human decision.
+- [ ] History shows the recommended action and draft beside what the person chose, and is never edited.
+- [ ] A rerun reuses a saved analysis without calling Gemini.
 - [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "

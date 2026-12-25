@@ -27,6 +27,8 @@ def fake(
     reply = Draft(action_code="share", draft_text="t", source_ids=[], missing_facts=[])
     monkeypatch.setattr(cases, "save_intake", lambda *_: None)
     monkeypatch.setattr(cases, "save_result", lambda *_: None)
+    monkeypatch.setattr(cases, "save_analysis", lambda *_: None)
+    monkeypatch.setattr(cases, "load_analysis", lambda _: None)
     monkeypatch.setattr(extraction, "extract", lambda _: found)
     monkeypatch.setattr(triage, "analyze", lambda _: analysis)
     empty = SopSearchResult(status=MatchStatus.MATCHED, hits=[])
@@ -68,3 +70,11 @@ def test_the_draft_is_saved_with_the_result(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(cases, "save_result", lambda *args: saved.extend(args))
     state = build_graph().invoke({"case_id": "c1"})
     assert saved[-1] == state["draft"]
+
+
+def test_a_saved_analysis_is_not_bought_twice(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
+    saved = triage.analyze(Extraction(elements=[], needs_human=False))
+    monkeypatch.setattr(cases, "load_analysis", lambda _: saved)
+    monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini again"))
+    assert build_graph().invoke({"case_id": "c1"})["analysis"] == saved
