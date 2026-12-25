@@ -1,3 +1,4 @@
+from app.modules.cases import service as cases
 from app.modules.cases.schemas import CaseStatus
 from app.modules.decisions import service as decisions
 from app.modules.decisions.schemas import Recommendation
@@ -10,6 +11,16 @@ from app.modules.workflow.state import CaseState
 
 def extract(state: CaseState) -> CaseState:
     return {"extraction": extraction.extract(state["case_id"])}
+
+
+def save(state: CaseState) -> CaseState:
+    cases.save_intake(state["case_id"], state["extraction"])
+    return {}
+
+
+def finish(state: CaseState) -> CaseState:
+    cases.save_result(state["case_id"], state.get("analysis"), state["recommendation"])
+    return {}
 
 
 def analyze(state: CaseState) -> CaseState:

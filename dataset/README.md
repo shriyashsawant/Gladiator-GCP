@@ -10,4 +10,6 @@ All of it is made up. It is for testing the application, not for training a mode
 | `synthetic_world_fixtures.jsonl` | Orders, payments and deliveries to check facts against |
 | `unstructured_fixture_outputs.jsonl` | Sample attachment text |
 | `role_access_policy.json` | What each of the three roles may do |
-| `sops/` | 39 SOPs, their rules and reply templates |
+| `sops/` | 39 internal SOPs: how staff handle a case, with rules and reply templates |
+| `policies/` | 8 customer policies: what the company promises |
+| `history.jsonl` | 40 past resolved cases, to show the reviewer similar outcomes |

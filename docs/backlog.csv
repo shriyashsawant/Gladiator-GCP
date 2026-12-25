@@ -114,6 +114,7 @@ Supplied sample SOPs parsed, chunked, indexed and linked to source metadata.
 **Team verification**
 
 - [ ] Index approved synthetic SOP sections in Chroma with version and section IDs. Exclude retired guidance.
+- [ ] Also index dataset/policies and dataset/history.jsonl as separate collections.
 - [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
@@ -130,6 +131,7 @@ Relevant passages and source references returned; no-match case flagged. Retriev
 **Team verification**
 
 - [ ] Call the retrieval service. Verify ranked source IDs and scores. No match blocks drafting.
+- [ ] Return the matching policy and up to two similar past cases beside the SOP.
 - [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
@@ -146,6 +148,7 @@ Recommendation view displays retrieved document/source identifiers or excerpts.
 **Team verification**
 
 - [ ] Show a clickable or readable SOP excerpt with version and section for each recommendation.
+- [ ] Show the SOP, the policy and similar past cases, each clearly labelled.
 - [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "
@@ -226,6 +229,7 @@ Status, decision, reason and timestamp are persisted. Enforce role-based status 
 **Team verification**
 
 - [ ] Persist actor, decision, reason and time. Reload history. Reject unauthorized transitions and duplicate writes.
+- [ ] Write the masked case before the Gemini call and update the same record after it, each as one batch.
 - [ ] Attach test evidence and peer-reviewed pull request.
 - [ ] Confirm permissions, safe failures and redacted logs where applicable.
 "

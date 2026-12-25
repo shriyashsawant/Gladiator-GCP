@@ -58,7 +58,7 @@ Example: "I was charged twice".
 | Cloud Storage | `cases/DSP-00001/original.eml` and its attachments | Large, opened only when needed |
 | Firestore | Cleaned text, category, priority, `act_by`, reasons, status, SOP, history | The app writes it, so it must survive restarts |
 | SQLite | Order ORD-900001, payment PAY-000001, demo users | Read-only facts to check against |
-| ChromaDB | SOP-PAY-04 as a vector | Found by meaning, not exact words |
+| ChromaDB | SOP-PAY-04, policy POL-01, similar past cases, as vectors | Found by meaning, not exact words |
 
 - The raw `.eml` is private and unmasked. Use synthetic mail only; the model sees only masked text.
 - Show 20 cases a page. Load the embedding model and SOP index once, at startup.
@@ -78,11 +78,18 @@ Add a file or folder only when a story needs it.
 
 ## 3. Flow (`backend/app/modules/workflow/graph.py`)
 ```text
-extract -> analyze -> retrieve -> recommend -> draft -> END
-   |          |                       |
-   |          +-> suppress (noise)    +-> END (needs information, or escalate)
-   +-> hold (needs a person)
+extract -> save -> analyze -> retrieve -> recommend -> draft -> finish
+                |       |                       |
+                |       +-> suppress (noise)    +-> finish (needs information, or escalate)
+                +-> hold (needs a person)
 ```
+- Submitting an email runs the graph; calling process runs it again after a failure.
+- `extract` reads the text, masks card numbers and runs the safety checks (size, type, instructions
+  aimed at the AI). `save` then writes the case, so unmasked text never reaches Firestore.
+- `finish` updates the same record with Gemini's result, the next action and `act_by`. Two writes per
+  email, each one batch. Never write after every step, and never leave a write for after the response.
+- Search covers SOPs (what staff do), customer policies (what was promised) and past cases. Past
+  cases are shown to the reviewer only; they never decide or override a policy.
 - Before the graph, intake returns the existing case for a replay and suppresses a verified bounce.
   Neither calls the model.
 - An email arrives through the form or as an `.eml` upload. Unstructured parses the `.eml`; the
