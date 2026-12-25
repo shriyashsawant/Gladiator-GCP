@@ -39,31 +39,47 @@ STARTS = {
 }
 
 
+# ---- Checking one file ----
+
+
 def check_size(data: bytes) -> None:
     if len(data) > MAX_BYTES:
         raise AppError(ErrorCode.FILE_TOO_LARGE, "Files are limited to 10 MB.", 413)
 
 
+def is_allowed(name: str, data: bytes) -> bool:
+    """A known type, not empty, and the content starts the way that type should."""
+    extension = Path(name).suffix.lower()
+    return extension in STARTS and bool(data) and data.startswith(STARTS[extension])
+
+
 def stored_name(name: str, data: bytes) -> str:
     """A name made from the content, so uploaded names cannot clash or escape the folder."""
-    check_size(data)
-    extension = Path(name).suffix.lower()
-    if extension not in STARTS or not data or not data.startswith(STARTS[extension]):
-        message = "Only PDF, DOCX, text and image files are accepted."
-        raise AppError(ErrorCode.INVALID_INPUT, message, 422)
-    return sha256(data).hexdigest()[:16] + extension
+    return sha256(data).hexdigest()[:16] + Path(name).suffix.lower()
+
+
+# ---- A file added to a case ----
 
 
 def add_document(case_id: str, user: User, name: str, data: bytes) -> None:
-    stored = stored_name(name, data)
+    check_size(data)
+    if not is_allowed(name, data):
+        message = "Only PDF, DOCX, text and image files are accepted."
+        raise AppError(ErrorCode.INVALID_INPUT, message, 422)
+
     case = get_store().get(case_id)
     if case is None:
         raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
     require_owner(case, user)
     if case["status"] in workflow.DECIDED:
         raise AppError(ErrorCode.ALREADY_PROCESSED, "A decided case takes no new files.", 409)
-    if files.path_of(case_id, stored) not in case.get("files", []):
+
+    stored = stored_name(name, data)
+    if files.path_of(case_id, stored) not in case.get("files", []):  # same file sent twice
         workflow.forget(case_id, files.save(case_id, stored, data))
+
+
+# ---- Reading an .eml file ----
 
 
 def _body(message: EmailMessage) -> str:
@@ -89,15 +105,14 @@ def _attachments(message: EmailMessage) -> tuple[dict[str, bytes], list[str]]:
         kind = part.get_content_type()
         name = part.get_filename()
         if part.is_multipart() or (not name and kind in ("text/plain", "text/html")):
-            continue  # containers and the message text itself
+            continue  # containers, and the message text itself
         name = name or f"inline{mimetypes.guess_extension(kind) or ''}"
         payload = part.get_payload(decode=True)
         data = payload if isinstance(payload, bytes) else b""
-        try:
-            if len(kept) >= MAX_ATTACHMENTS:
-                raise AppError(ErrorCode.FILE_TOO_LARGE, "Too many attachments.", 413)
+
+        if len(kept) < MAX_ATTACHMENTS and len(data) <= MAX_BYTES and is_allowed(name, data):
             kept[stored_name(name, data)] = data
-        except AppError:
+        else:
             skipped.append(service.mask(name))
     return kept, skipped
 
@@ -107,6 +122,7 @@ def create_from_eml(name: str, data: bytes) -> Case:
     check_size(data)
     if Path(name).suffix.lower() != ".eml" or not data:
         raise AppError(ErrorCode.INVALID_INPUT, "Upload an .eml file.", 422)
+
     message = BytesParser(policy=policy.default).parsebytes(data)
     try:
         new = NewCase(
@@ -116,5 +132,6 @@ def create_from_eml(name: str, data: bytes) -> Case:
         )
     except ValidationError:
         raise AppError(ErrorCode.INVALID_INPUT, "The email has no usable sender.", 422) from None
+
     kept, skipped = _attachments(message)
     return service.create_case(new, original=data, attachments=kept, skipped=skipped)
