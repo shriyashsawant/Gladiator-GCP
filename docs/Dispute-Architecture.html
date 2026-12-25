@@ -184,7 +184,7 @@ POST /api/admin/sops/reindex     → administrator only</pre>
 <tr><td>ChromaDB</td><td>SOP vectors, chunk IDs, source metadata</td><td>Rebuildable from approved inputs. No live evidence.</td></tr>
 </table></div>
 <p>Derive a receipt from Message-ID, with a digest of the cleaned content as fallback. A replay returns the existing case and makes no model call. The same ID with changed content goes to review.</p>
-<p>The same case record is saved before the model call, after it, with the recommendation and draft, and after the human decision. The history keeps what was recommended beside what the person chose. The graph checkpoints after save, analyze and draft, in one Firestore document per case that is deleted on success, so running it again continues from there. On a timeout or 5xx, retry a few times with backoff, then leave the case on hold so a person can run it again.</p>
+<p>The same case record is saved before the model call, after it, with the recommendation and draft, and after the human decision. The history keeps what was recommended beside what the person chose. The graph checkpoints after save, analyze, draft and at the review pause, in one Firestore document per case, so running it again continues from there. Human approval uses LangGraph interrupt and Command(resume); the checkpoint is deleted after the decision. On a timeout or 5xx, retry a few times with backoff, then leave the case on hold so a person can run it again.</p>
 <pre>Case status  RECEIVED → NEEDS_INFORMATION | ESCALATE | READY_FOR_REVIEW | SUPPRESSED → APPROVED | REJECTED
 Concurrency  stale case version → HTTP 409 → reload before deciding</pre>
 </section>

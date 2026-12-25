@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app.core.identity import Role, User, require
 from app.errors.domain import not_built
-from app.modules.cases.schemas import Case, HistoryEvent, Review
+from app.modules.cases.schemas import Case, HistoryEvent
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 
@@ -15,13 +15,6 @@ def list_cases(user: User = Depends(require(Role.AGENT, Role.OFFICER))) -> list[
 @router.get("/{case_id}", response_model=Case)
 def get_case(case_id: str, user: User = Depends(require(Role.AGENT, Role.OFFICER))) -> Case:
     raise not_built("EDM-03")
-
-
-@router.post("/{case_id}/reviews", response_model=Case)
-def review_case(
-    case_id: str, review: Review, user: User = Depends(require(Role.AGENT, Role.OFFICER))
-) -> Case:
-    raise not_built("EDM-13")
 
 
 @router.get("/{case_id}/history", response_model=list[HistoryEvent])

@@ -27,8 +27,8 @@ action and records a human decision. Nothing is sent to customers and no money m
 Out of scope: separate job queues, MCP, Terraform, Pub/Sub, Cloud Workflows, Document AI, Vertex AI Search,
 OCR or image reading, mailbox integration, autonomous agents.
 
-Requests run directly: the API runs the graph, saves the result and returns. A person's review is a
-new request. A failed run is retried by calling process again.
+Requests run directly: the API runs the graph, saves the result and returns. For review the graph
+pauses with LangGraph `interrupt()`; the review request resumes it with `Command(resume=...)`.
 
 ## Roles
 | Role | Can | Cannot |
@@ -78,7 +78,7 @@ Add a file or folder only when a story needs it.
 
 ## 3. Flow (`backend/app/modules/workflow/graph.py`)
 ```text
-extract -> save -> analyze -> retrieve -> recommend -> draft -> finish
+extract -> save -> analyze -> retrieve -> recommend -> draft -> finish -> review
                 |       |                       |
                 |       +-> suppress (noise)    +-> finish (needs information, or escalate)
                 +-> hold (needs a person)
@@ -90,13 +90,15 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> finish
   call, the analysis right after Gemini, the recommendation and draft at `finish`, and the human's
   decision.
 - Checkpoints (Firestore `checkpoints/{case_id}`, one document) are written after save, after
-  analyze and after draft, and deleted when the run finishes. Running the case again continues from
+  analyze, after draft and at the review pause, and deleted after the decision (noise: at once). Running the case again continues from
   the last one, so finished Gemini calls are not repeated.
 - Only a case still `RECEIVED` starts a new run; a processed case is refused. Adding a file deletes
   the checkpoint and sets the case back to `RECEIVED`. A decided case takes no new files.
 - An officer sees and decides only the disputes assigned to them (`assigned_to`).
 - The Gemini and Firestore steps get 3 tries (waits of about 1s and 2s). Our own errors are not
   retried. Turn off the Gemini client's own retries, or the tries multiply.
+- `review` pauses every case except noise. Before resuming, the API checks role, assigned officer
+  and case version.
 - Audit: each decision records what was recommended (action and draft), what the person chose
   (action and final text), who, when and why. History is only added to, never edited.
 - Search covers SOPs (what staff do), customer policies (what was promised) and past cases. Past
