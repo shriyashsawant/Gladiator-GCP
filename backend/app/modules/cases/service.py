@@ -13,10 +13,6 @@ def save_analysis(case_id: str, analysis: Analysis) -> None:
     raise not_built("EDM-14")
 
 
-def load_analysis(case_id: str) -> Analysis | None:
-    raise not_built("EDM-14")
-
-
 def save_result(
     case_id: str, analysis: Analysis | None, result: Recommendation, draft: Draft | None
 ) -> None:

@@ -88,7 +88,12 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> finish
   aimed at the AI). `save` then writes the case, so unmasked text never reaches Firestore.
 - The same case record is saved at four points, each as one batch: the masked case before any AI
   call, the analysis right after Gemini, the recommendation and draft at `finish`, and the human's
-  decision. A rerun reuses a saved analysis, so Gemini is not paid for twice.
+  decision.
+- Checkpoints (Firestore `checkpoints/{case_id}`, one document) are written after save, after
+  analyze and after draft, and deleted when the run finishes. Running the case again continues from
+  the last one, so finished Gemini calls are not repeated.
+- The Gemini and Firestore steps get 3 tries (waits of about 1s and 2s). Our own errors are not
+  retried. Turn off the Gemini client's own retries, or the tries multiply.
 - Audit: each decision records what was recommended (action and draft), what the person chose
   (action and final text), who, when and why. History is only added to, never edited.
 - Search covers SOPs (what staff do), customer policies (what was promised) and past cases. Past

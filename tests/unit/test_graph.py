@@ -1,5 +1,9 @@
+import time
+from typing import Any
+
 import pytest
 
+from app.errors.domain import not_built
 from app.modules.cases import service as cases
 from app.modules.cases.schemas import CaseStatus
 from app.modules.decisions import service as decisions
@@ -12,7 +16,9 @@ from app.modules.retrieval import service as retrieval
 from app.modules.retrieval.schemas import MatchStatus, SopSearchResult
 from app.modules.triage import service as triage
 from app.modules.triage.schemas import Analysis, Category, Priority
-from app.modules.workflow.graph import build_graph
+from app.modules.workflow import service
+from app.modules.workflow.checkpoint import LatestCheckpoint, MemoryDocuments
+from app.modules.workflow.graph import build_graph, is_temporary
 
 
 def fake(
@@ -28,7 +34,6 @@ def fake(
     monkeypatch.setattr(cases, "save_intake", lambda *_: None)
     monkeypatch.setattr(cases, "save_result", lambda *_: None)
     monkeypatch.setattr(cases, "save_analysis", lambda *_: None)
-    monkeypatch.setattr(cases, "load_analysis", lambda _: None)
     monkeypatch.setattr(extraction, "extract", lambda _: found)
     monkeypatch.setattr(triage, "analyze", lambda _: analysis)
     empty = SopSearchResult(status=MatchStatus.MATCHED, hits=[])
@@ -72,9 +77,82 @@ def test_the_draft_is_saved_with_the_result(monkeypatch: pytest.MonkeyPatch) -> 
     assert saved[-1] == state["draft"]
 
 
-def test_a_saved_analysis_is_not_bought_twice(monkeypatch: pytest.MonkeyPatch) -> None:
+class Counting(MemoryDocuments):
+    def __init__(self) -> None:
+        super().__init__()
+        self.reads = self.writes = self.deletes = 0
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        self.reads += 1
+        return super().get(key)
+
+    def set(self, key: str, value: dict[str, Any]) -> None:
+        self.writes += 1
+        super().set(key, value)
+
+    def delete(self, key: str) -> None:
+        self.deletes += 1
+        super().delete(key)
+
+
+def use(monkeypatch: pytest.MonkeyPatch) -> Counting:
+    documents = Counting()
+    saver = LatestCheckpoint(documents)
+    monkeypatch.setattr(service, "get_checkpointer", lambda: saver)
+    return documents
+
+
+def test_a_successful_run_is_cheap_and_leaves_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
-    saved = triage.analyze(Extraction(elements=[], needs_human=False))
-    monkeypatch.setattr(cases, "load_analysis", lambda _: saved)
+    documents = use(monkeypatch)
+    service.process("c1")
+    assert (documents.writes, documents.deletes, documents.data) == (3, 1, {})
+    assert documents.reads == 2
+
+
+@pytest.mark.parametrize("failing", ["write_draft", "save_result"])
+def test_a_failed_run_resumes_without_repeating_gemini(
+    monkeypatch: pytest.MonkeyPatch, failing: str
+) -> None:
+    fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
+    documents = use(monkeypatch)
+    module = drafts if failing == "write_draft" else cases
+    working = getattr(module, failing)
+
+    def broken(*_: object) -> None:
+        raise ValueError("down")
+
+    monkeypatch.setattr(module, failing, broken)
+    with pytest.raises(ValueError):
+        service.process("c1")
+    assert "c1" in documents.data
+
+    monkeypatch.setattr(module, failing, working)
     monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini again"))
-    assert build_graph().invoke({"case_id": "c1"})["analysis"] == saved
+    monkeypatch.setattr(extraction, "extract", lambda _: pytest.fail("read the email again"))
+    if failing == "save_result":
+        monkeypatch.setattr(drafts, "write_draft", lambda *_: pytest.fail("drafted again"))
+    assert service.process("c1").status == CaseStatus.READY_FOR_REVIEW
+    assert documents.data == {}
+
+
+@pytest.mark.parametrize(("error", "tries"), [(ConnectionError, 3), (TimeoutError, 3)])
+def test_temporary_errors_are_tried_three_times(
+    monkeypatch: pytest.MonkeyPatch, error: type[Exception], tries: int
+) -> None:
+    fake(monkeypatch, Category.GENERAL_QUERY, CaseStatus.READY_FOR_REVIEW, False)
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    calls: list[int] = []
+
+    def broken(_: object) -> None:
+        calls.append(1)
+        raise error("busy")
+
+    monkeypatch.setattr(triage, "analyze", broken)
+    with pytest.raises(error):
+        build_graph().invoke({"case_id": "c1"})
+    assert len(calls) == tries
+
+
+def test_our_own_errors_are_not_retried() -> None:
+    assert not is_temporary(not_built("EDM-05"))
