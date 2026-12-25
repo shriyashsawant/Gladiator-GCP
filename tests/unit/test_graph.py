@@ -228,10 +228,29 @@ def test_a_new_file_restarts_the_run_as_a_new_version(monkeypatch: pytest.Monkey
     service.forget("c1")
     case = documents.data["c1"]
     assert (case["status"], case["version"], case["checkpoint"]) == ("RECEIVED", 2, None)
+    assert case["recommendation"] is None and case["draft"] is None
     service.process("c1")
+    with pytest.raises(AppError) as stale:
+        service.decide("c1", APPROVE, "officer")
+    assert stale.value.code == "STALE_REVIEW"
     documents.data["c1"]["status"] = "APPROVED"
     with pytest.raises(AppError):
         service.forget("c1")
+
+
+def test_reprocessing_keeps_uploaded_images_and_blocks_dispute_draft(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake(monkeypatch, Category.DISPUTE, CaseStatus.READY_FOR_REVIEW, False)
+    documents = use(monkeypatch)
+    service.process("c1")
+    assert documents.data["c1"]["draft"]
+    refs = ["gs://private/cases/c1/documents/photo.png"]
+    service.forget("c1", file_refs={"uploaded_image_refs": refs, "image_refs": refs})
+    service.process("c1")
+    case = documents.data["c1"]
+    assert case["image_refs"] == refs
+    assert case["draft"] is None
 
 
 @pytest.mark.parametrize("error", [ConnectionError, TimeoutError])

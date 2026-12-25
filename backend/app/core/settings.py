@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     sqlite_path: str = "/tmp/edm.db"
     records_path: str = "../dataset/synthetic_world_fixtures.jsonl"
     static_dir: str = "static"
+    storage_bucket: str = ""
 
 
 @lru_cache

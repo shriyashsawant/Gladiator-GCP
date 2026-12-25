@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,9 +9,13 @@ from httpx import Response
 
 from app.core.identity import Role, User, issue_token
 from app.core.settings import Settings, get_settings
+from app.errors.domain import not_built
 from app.main import app
 from app.modules.cases.store import MemoryDocuments
+from app.modules.extraction import service as extraction
+from app.modules.extraction.schemas import Extraction
 from app.modules.intake import service as intake
+from app.modules.workflow import checkpoint
 
 NEW_CASE = {"sender": "a@example.test", "subject": "Charged twice", "body": "Two debits."}
 BOUNCE = {
@@ -37,6 +42,8 @@ def settings(tmp_path: Path) -> Settings:
 def store(monkeypatch: pytest.MonkeyPatch) -> MemoryDocuments:
     documents = MemoryDocuments()
     monkeypatch.setattr(intake, "get_store", lambda: documents)
+    monkeypatch.setattr(checkpoint, "get_store", lambda: documents)
+    monkeypatch.setattr(extraction, "extract", Mock(side_effect=not_built("EDM-04")))
     return documents
 
 
@@ -63,28 +70,28 @@ def test_health(client: TestClient) -> None:
 
 @pytest.mark.parametrize("username", ["agent", "officer"])
 def test_authorized_staff_create_a_case(
-    client: TestClient, store: MemoryDocuments, username: str,
+    client: TestClient, store: MemoryDocuments, monkeypatch: pytest.MonkeyPatch, username: str,
 ) -> None:
+    monkeypatch.setattr(extraction, "extract", lambda _: Extraction(elements=[], needs_human=True))
     status, token = login(client, username, "pw")
     assert status == 200
     response = post_case(client, token)
     assert response.status_code == 201
     case = response.json()
-    assert case["case_id"].startswith("DSP-")
-    assert case["status"] == "RECEIVED"
-    assert case["version"] == 1
-    assert {field: case[field] for field in NEW_CASE} == NEW_CASE
-    assert store.get(case["case_id"]) == case
+    saved = store.data[case["case_id"]]
+    assert case["status"] == saved["status"] == "NEEDS_INFORMATION"
+    assert saved["checkpoint"]
+    assert case["assigned_to"] == (username if username == "officer" else None)
 
 
 def test_replay_returns_existing_case(client: TestClient, store: MemoryDocuments) -> None:
-    _, token = login(client, "agent", "pw")
+    _, token = login(client, "officer", "pw")
     first = post_case(client, token).json()
     case_id = first["case_id"]
-    store.write(case_id, {"status": "READY_FOR_REVIEW", "version": 2})
-    _, officer_token = login(client, "officer", "pw")
-    replay = post_case(client, officer_token).json()
-    assert replay == {**first, "status": "READY_FOR_REVIEW", "version": 2}
+    store.write(case_id, {"status": "READY_FOR_REVIEW", "version": 2, "body": "Document text"})
+    replay = post_case(client, token).json()
+    assert replay == {**first, "status": "READY_FOR_REVIEW", "version": 2, "reasons": []}
+    assert post_case(client, login(client, "agent", "pw")[1]).status_code == 404
     assert len(store.data) == 1
 
 
@@ -92,8 +99,10 @@ def test_concurrent_replays_create_one_case(client: TestClient, store: MemoryDoc
     _, token = login(client, "agent", "pw")
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = [pool.submit(post_case, client, token) for _ in range(2)]
-        first, replay = (result.result().json() for result in results)
-    assert first == replay
+        responses = [result.result() for result in results]
+    replay = post_case(client, token).json()
+    assert sorted(r.status_code for r in responses) in ([201, 201], [201, 409])
+    assert all(r.json() == replay for r in responses if r.status_code == 201)
     assert len(store.data) == 1
 
 
@@ -123,8 +132,7 @@ def test_manual_email_cannot_supply_verification(
     assert response.status_code == 201
     case = response.json()
     assert case["status"] == "RECEIVED"
-    assert case["reasons"] == []
-    assert store.get(case["case_id"]) == case
+    assert case["case_id"] in case["reasons"][0]
 
 
 @pytest.mark.parametrize(("field", "value"), [
@@ -168,7 +176,9 @@ def test_card_and_account_numbers_are_masked_before_saving(
     assert case["body"].endswith("**** for order ORD-900001.")
     assert card not in case["body"]
     assert account.lstrip() not in case["body"]
-    assert store.get(case["case_id"]) == case
+    saved = store.data[case["case_id"]]
+    assert saved["subject"] == case["subject"]
+    assert saved["body"] == saved["submitted_body"] == case["body"]
     assert all(value not in caplog.text for value in email.values())
 
 

@@ -12,7 +12,9 @@ from app.modules.workflow.state import CaseState
 
 
 def extract(state: CaseState) -> CaseState:
-    return {"extraction": extraction.extract(state["case_id"])}
+    result = extraction.extract(state["case_id"])
+    refs = [*state.get("uploaded_image_refs", []), *result.image_refs]
+    return {"extraction": result.model_copy(update={"image_refs": list(dict.fromkeys(refs))})}
 
 
 def analyze(state: CaseState) -> CaseState:
