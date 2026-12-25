@@ -8,6 +8,7 @@ from upload_helpers import FakeArchive, email, pdf, png
 
 from app.core.identity import Role, User
 from app.errors.domain import AppError
+from app.modules.cases import files
 from app.modules.cases.store import FirestoreDocuments, MemoryDocuments
 from app.modules.intake import storage, uploads
 from app.modules.workflow import checkpoint, service
@@ -52,18 +53,18 @@ def test_change_during_upload_cancels_publication(
     with pytest.raises(AppError) as error:
         send_pdf()
     assert error.value.http_status == 409
-    assert store.get("test") == {"status": "RECEIVED", "version": 1, **change}
+    assert store.get("test") == {"status": "RECEIVED", "version": 1, "locked_until": None, **change}
     assert not archive.data
 
 
 def test_busy_case_and_safe_key(store: MemoryDocuments, archive: FakeArchive) -> None:
-    with service.only_one("test"), pytest.raises(AppError) as busy:
+    with service.locked_case("test"), pytest.raises(AppError) as busy:
         send_pdf()
     assert busy.value.http_status == 409
     assert not archive.data
     send_pdf()
     key = next(iter(archive.data))
-    assert key.startswith("cases/test/documents/") and key.endswith(".pdf")
+    assert key.startswith("cases/test/") and key.endswith(".pdf")
     assert "private" not in key and ".." not in key
 
 
@@ -120,8 +121,8 @@ def test_inline_image_is_validated_before_storing_original(
 
 def test_existing_object_requires_matching_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
     client = Mock()
-    monkeypatch.setattr(storage, "Client", client)
-    archive = storage.Archive("private")
+    monkeypatch.setattr(files, "bucket", client)
+    archive = storage.Archive()
     blob = archive.bucket.blob.return_value
     blob.upload_from_string.side_effect = PreconditionFailed("existing")
     blob.size, blob.generation, blob.content_type = 3, 4, "image/png"
@@ -138,8 +139,8 @@ def test_existing_object_requires_matching_bytes(monkeypatch: pytest.MonkeyPatch
 def test_storage_requires_private_bucket(
     monkeypatch: pytest.MonkeyPatch, pap: str, uniform: bool,
 ) -> None:
-    monkeypatch.setattr(storage, "Client", Mock())
-    archive = storage.Archive("private")
+    monkeypatch.setattr(files, "bucket", Mock())
+    archive = storage.Archive()
     archive.bucket.iam_configuration.public_access_prevention = pap
     archive.bucket.iam_configuration.uniform_bucket_level_access_enabled = uniform
     with pytest.raises(AppError):
@@ -177,8 +178,8 @@ def test_uncertain_write_preserves_object_for_safe_retry(
 
 
 def test_cleanup_only_removes_own_generation(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(storage, "Client", Mock())
-    archive = storage.Archive("private")
+    monkeypatch.setattr(files, "bucket", Mock())
+    archive = storage.Archive()
     archive.bucket.iam_configuration.public_access_prevention = "enforced"
     archive.bucket.iam_configuration.uniform_bucket_level_access_enabled = True
     blob = archive.bucket.blob.return_value

@@ -7,7 +7,12 @@ from app.modules.auth.schemas import Login, Token
 
 
 def login(request: Login, settings: Settings) -> Token:
-    expected = settings.demo_password.encode()
+    passwords = {
+        "agent": settings.agent_password,
+        "officer": settings.officer_password,
+        "admin": settings.admin_password,
+    }
+    expected = passwords.get(request.username, "").encode()
     user = repository.find_user(settings.sqlite_path, request.username)
     if not (expected and user and compare_digest(request.password.encode(), expected)):
         raise unauthenticated()

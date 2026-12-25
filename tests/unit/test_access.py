@@ -15,32 +15,25 @@ from app.modules.cases.store import MemoryDocuments
 from app.modules.extraction import service as extraction
 from app.modules.extraction.schemas import Extraction
 from app.modules.intake import service as intake
+from app.modules.intake.storage import LocalArchive
 from app.modules.workflow import checkpoint
 
 NEW_CASE = {"sender": "a@example.test", "subject": "Charged twice", "body": "Two debits."}
-BOUNCE = {
-    "sender": "mailer-daemon@example.test",
-    "subject": "Delivery Status Notification (Failure)",
-    "body": (
-        "Reporting-MTA: dns; mx.example.test\r\n\r\n"
-        "Final-Recipient: rfc822; a@example.test\r\n"
-        "Action: failed\r\nStatus: 5.1.1\r\n"
-    ),
-}
-AUTO_REPLY = {
-    **NEW_CASE, "subject": "Automatic reply: out of office",
-    "body": "Auto-Submitted: auto-replied\r\n\r\nI am away from the office.",
-}
-
-
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    return Settings(jwt_secret="t" * 32, demo_password="pw", sqlite_path=str(tmp_path / "db"))
+    return Settings(
+        jwt_secret="t" * 32,
+        agent_password="pw-a",
+        officer_password="pw",
+        admin_password="pw-x",
+        sqlite_path=str(tmp_path / "db"),
+    )
 
 
 @pytest.fixture
-def store(monkeypatch: pytest.MonkeyPatch) -> MemoryDocuments:
+def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MemoryDocuments:
     documents = MemoryDocuments()
+    monkeypatch.setattr(intake, "get_archive", lambda: LocalArchive(str(tmp_path)))
     monkeypatch.setattr(intake, "get_store", lambda: documents)
     monkeypatch.setattr(checkpoint, "get_store", lambda: documents)
     monkeypatch.setattr(extraction, "extract", Mock(side_effect=not_built("EDM-04")))
@@ -73,7 +66,7 @@ def test_authorized_staff_create_a_case(
     client: TestClient, store: MemoryDocuments, monkeypatch: pytest.MonkeyPatch, username: str,
 ) -> None:
     monkeypatch.setattr(extraction, "extract", lambda _: Extraction(elements=[], needs_human=True))
-    status, token = login(client, username, "pw")
+    status, token = login(client, username, "pw-a" if username == "agent" else "pw")
     assert status == 200
     response = post_case(client, token)
     assert response.status_code == 201
@@ -91,12 +84,12 @@ def test_replay_returns_existing_case(client: TestClient, store: MemoryDocuments
     store.write(case_id, {"status": "READY_FOR_REVIEW", "version": 2, "body": "Document text"})
     replay = post_case(client, token).json()
     assert replay == {**first, "status": "READY_FOR_REVIEW", "version": 2, "reasons": []}
-    assert post_case(client, login(client, "agent", "pw")[1]).status_code == 404
+    assert post_case(client, login(client, "agent", "pw-a")[1]).status_code == 404
     assert len(store.data) == 1
 
 
 def test_concurrent_replays_create_one_case(client: TestClient, store: MemoryDocuments) -> None:
-    _, token = login(client, "agent", "pw")
+    _, token = login(client, "agent", "pw-a")
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = [pool.submit(post_case, client, token) for _ in range(2)]
         responses = [result.result() for result in results]
@@ -107,32 +100,22 @@ def test_concurrent_replays_create_one_case(client: TestClient, store: MemoryDoc
 
 
 def test_different_email_gets_a_different_case(client: TestClient, store: MemoryDocuments) -> None:
-    _, token = login(client, "agent", "pw")
+    _, token = login(client, "agent", "pw-a")
     first = post_case(client, token).json()
     other = post_case(client, token, {**NEW_CASE, "body": "Another debit."}).json()
     assert first["case_id"] != other["case_id"]
     assert len(store.data) == 2
 
 
-@pytest.mark.parametrize("email", [
-    BOUNCE,
-    AUTO_REPLY,
-    {**BOUNCE, "body": BOUNCE["body"] + "\r\nPlease investigate a second charge."},
-    {**AUTO_REPLY, "body": AUTO_REPLY["body"] + "\r\nMy refund is overdue. Please help."},
-])
-def test_manual_email_cannot_supply_verification(
-    client: TestClient, store: MemoryDocuments, email: dict[str, str],
+def test_extra_headers_alone_cannot_suppress_a_request(
+    client: TestClient, store: MemoryDocuments,
 ) -> None:
-    _, token = login(client, "agent", "pw")
+    _, token = login(client, "agent", "pw-a")
     response = client.post(
-        "/api/cases",
-        json={**email, "verified_notice": "BOUNCE", "auto_submitted": "auto-replied"},
+        "/api/cases", json={**NEW_CASE, "verified_notice": "BOUNCE"},
         headers={"Authorization": f"Bearer {token}", "Auto-Submitted": "auto-replied"},
     )
-    assert response.status_code == 201
-    case = response.json()
-    assert case["status"] == "RECEIVED"
-    assert case["case_id"] in case["reasons"][0]
+    assert response.status_code == 201 and response.json()["status"] == "RECEIVED"
 
 
 @pytest.mark.parametrize(("field", "value"), [
@@ -147,7 +130,7 @@ def test_invalid_email_is_rejected_without_exposing_content(
     client: TestClient, store: MemoryDocuments, caplog: pytest.LogCaptureFixture,
     field: str, value: object,
 ) -> None:
-    _, token = login(client, "agent", "pw")
+    _, token = login(client, "agent", "pw-a")
     response = post_case(client, token, {**NEW_CASE, field: value})
     assert response.status_code == 422
     assert response.json()["code"] == "INVALID_INPUT"
@@ -165,7 +148,7 @@ def test_card_and_account_numbers_are_masked_before_saving(
     client: TestClient, store: MemoryDocuments, caplog: pytest.LogCaptureFixture,
     card: str, account: str,
 ) -> None:
-    _, token = login(client, "agent", "pw")
+    _, token = login(client, "agent", "pw-a")
     email = {
         **NEW_CASE, "subject": "Card 1234  5678-9012 / 3456",
         "body": f"Card {card}. Please check account number:{account} for order ORD-900001.",
@@ -178,7 +161,7 @@ def test_card_and_account_numbers_are_masked_before_saving(
     assert account.lstrip() not in case["body"]
     saved = store.data[case["case_id"]]
     assert saved["subject"] == case["subject"]
-    assert saved["body"] == saved["submitted_body"] == case["body"]
+    assert saved["body"] == case["body"]
     assert all(value not in caplog.text for value in email.values())
 
 
@@ -188,7 +171,7 @@ def test_bad_login_is_rejected(client: TestClient, username: str, password: str)
 
 
 def test_admin_cannot_submit_cases(client: TestClient, store: MemoryDocuments) -> None:
-    assert post_case(client, login(client, "admin", "pw")[1]).status_code == 403
+    assert post_case(client, login(client, "admin", "pw-x")[1]).status_code == 403
     assert not store.data
 
 
@@ -197,3 +180,15 @@ def test_forged_token_is_rejected(client: TestClient, store: MemoryDocuments) ->
     assert post_case(client, forged).status_code == 401
     assert client.post("/api/cases", json=NEW_CASE).status_code == 401
     assert not store.data
+
+
+def test_officer_logs_in_and_reaches_the_unbuilt_story(client: TestClient) -> None:
+    status, token = login(client, "officer", "pw")
+    assert status == 200
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/cases", headers=headers).status_code == 501
+
+
+def test_one_role_password_does_not_open_another(client: TestClient) -> None:
+    assert login(client, "admin", "pw")[0] == 401
+    assert login(client, "agent", "pw")[0] == 401

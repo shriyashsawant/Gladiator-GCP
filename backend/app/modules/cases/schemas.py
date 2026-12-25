@@ -1,7 +1,9 @@
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.core.identity import Role
 
 
 class CaseStatus(StrEnum):
@@ -15,12 +17,15 @@ class CaseStatus(StrEnum):
 
 
 class NewCase(BaseModel):
-    sender: str = Field(min_length=3, max_length=254)
+    model_config = ConfigDict(str_strip_whitespace=True)  # so blanks fail min_length
+
+    sender: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     subject: str = Field(min_length=1, max_length=200)
     body: str = Field(min_length=1, max_length=20_000)
 
 
 class Case(NewCase):
+    body: str = ""  # masked text, filled once the email has been read
     case_id: str
     status: CaseStatus
     version: int
@@ -35,6 +40,7 @@ class Decision(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
     EDIT = "edit"
+    ESCALATE = "escalate"  # hand a dispute to an officer; it stays waiting
 
 
 class Review(BaseModel):
@@ -44,9 +50,22 @@ class Review(BaseModel):
     edited_text: str | None = None
     chosen_action: str | None = None
 
+    @model_validator(mode="after")
+    def has_what_it_needs(self) -> "Review":
+        if self.decision is Decision.EDIT and not (self.edited_text or "").strip():
+            raise ValueError("An edit needs the edited text.")
+        if self.decision is Decision.REJECT and not self.chosen_action:
+            raise ValueError("A rejection needs the action chosen instead.")
+        return self
+
+
+class Restore(BaseModel):
+    reason: str = Field(min_length=1, max_length=1_000)
+
 
 class HistoryEvent(BaseModel):
     actor_id: str
+    actor_role: Role
     action: str
     reason: str
     at: datetime

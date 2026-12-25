@@ -3,10 +3,12 @@ from typing import Any
 
 import pytest
 
+from app.core.identity import Role, User
 from app.errors.domain import AppError, not_built
 from app.modules.cases import service as cases
 from app.modules.cases.schemas import CaseStatus, Decision, Review
 from app.modules.cases.store import MemoryDocuments
+from app.modules.cases.views import CaseDetail
 from app.modules.decisions import service as decisions
 from app.modules.decisions.schemas import Recommendation
 from app.modules.drafts import service as drafts
@@ -68,6 +70,8 @@ def test_dispute_with_an_image_gets_no_draft(monkeypatch: pytest.MonkeyPatch) ->
     assert "draft" not in build_graph().invoke({"case_id": "c1"})
 
 
+OFFICER = User(user_id="officer", role=Role.OFFICER)
+AGENT = User(user_id="agent", role=Role.AGENT)
 APPROVE = Review(decision=Decision.APPROVE, reason="checked", expected_version=1)
 
 
@@ -84,6 +88,11 @@ class Counting(MemoryDocuments):
     def write(self, key: str, fields: dict[str, Any]) -> None:
         self.writes += 1
         super().write(key, fields)
+
+    def claim(self, key: str, seconds: int) -> dict[str, Any] | None:
+        self.reads += 1  # a lock is one read and one write
+        self.writes += 1
+        return super().claim(key, seconds)
 
 
 def use(monkeypatch: pytest.MonkeyPatch) -> Counting:
@@ -108,11 +117,11 @@ def fail(*_: object) -> None:
     raise ValueError("down")
 
 
-def test_a_run_reads_once_and_writes_three_times(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_run_reads_once_and_writes_four_times(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
     service.process("c1")
     case = documents.data["c1"]
-    assert (documents.reads, documents.writes) == (1, 3)
+    assert (documents.reads, documents.writes) == (1, 4)  # the lock, then three saves
     assert case["status"] == "READY_FOR_REVIEW" and case["category"] == "GENERAL_QUERY"
     assert case["draft"]["draft_text"] == "t" and case["checkpoint"]
 
@@ -121,7 +130,7 @@ def test_noise_is_not_sent_for_review(monkeypatch: pytest.MonkeyPatch) -> None:
     fake(monkeypatch, Category.NON_ACTIONABLE, CaseStatus.ESCALATE, False)
     documents = use(monkeypatch)
     service.process("c1")
-    assert documents.writes == 2
+    assert documents.writes == 3
     assert documents.data["c1"]["status"] == "SUPPRESSED"
     assert documents.data["c1"]["checkpoint"] is None
 
@@ -146,13 +155,13 @@ def test_the_decision_resumes_the_graph(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(cases, "save_decision", record)
     monkeypatch.setattr(drafts, "write_draft", lambda *_: pytest.fail("drafted again"))
     documents.reads = documents.writes = 0
-    service.decide("c1", APPROVE, "officer")
+    service.decide("c1", APPROVE, OFFICER)
     assert (documents.reads, documents.writes) == (1, 1)
     ((case_id, review, actor, recommended, draft),) = saved
-    assert (case_id, review, actor) == ("c1", APPROVE, "officer")
+    assert (case_id, review, actor) == ("c1", APPROVE, OFFICER)
     assert recommended is not None and draft is not None
     with pytest.raises(AppError):
-        service.decide("c1", APPROVE, "officer")
+        service.decide("c1", APPROVE, OFFICER)
 
 
 def test_a_decision_that_fails_to_save_can_be_sent_again(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -161,9 +170,9 @@ def test_a_decision_that_fails_to_save_can_be_sent_again(monkeypatch: pytest.Mon
     working = cases.save_decision
     monkeypatch.setattr(cases, "save_decision", fail)
     with pytest.raises(ValueError):
-        service.decide("c1", APPROVE, "officer")
+        service.decide("c1", APPROVE, OFFICER)
     monkeypatch.setattr(cases, "save_decision", working)
-    service.decide("c1", APPROVE, "officer")
+    service.decide("c1", APPROVE, OFFICER)
 
 
 def test_a_failed_draft_resumes_without_repeating_gemini(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -231,7 +240,7 @@ def test_a_new_file_restarts_the_run_as_a_new_version(monkeypatch: pytest.Monkey
     assert case["recommendation"] is None and case["draft"] is None
     service.process("c1")
     with pytest.raises(AppError) as stale:
-        service.decide("c1", APPROVE, "officer")
+        service.decide("c1", APPROVE, OFFICER)
     assert stale.value.code == "STALE_REVIEW"
     documents.data["c1"]["status"] = "APPROVED"
     with pytest.raises(AppError):
@@ -276,7 +285,7 @@ def test_our_own_errors_are_not_retried() -> None:
 
 
 def test_a_second_run_of_the_same_case_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    general(monkeypatch)
+    documents = general(monkeypatch)
     analyze = triage.analyze
     refused: list[int] = []
 
@@ -289,5 +298,50 @@ def test_a_second_run_of_the_same_case_is_refused(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(triage, "analyze", click_again)
     service.process("c1")
     assert refused == [409]
-    with service.only_one("c1"):
-        pass  # released after the run
+    assert documents.data["c1"]["locked_until"] is None  # unlocked by the last save
+
+
+def test_the_saved_case_has_everything_the_case_page_needs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    documents = general(monkeypatch)
+    documents.data["c1"].update(
+        case_id="c1", sender="a@example.test", subject="s", created_at="2026-02-02T10:00:00Z"
+    )
+    service.process("c1")
+    page = CaseDetail.model_validate(documents.data["c1"])
+    assert page.analysis and page.sops and page.recommendation and page.draft
+
+
+def test_a_failed_run_unlocks_the_case(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    monkeypatch.setattr(drafts, "write_draft", fail)
+    with pytest.raises(ValueError):
+        service.process("c1")
+    assert documents.data["c1"]["locked_until"] is None
+
+
+def test_an_escalated_case_waits_for_the_officer(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    service.process("c1")
+    seen: list[Decision] = []
+
+    def record(case_id: str, review: Review, *_: object) -> None:
+        seen.append(review.decision)
+
+    monkeypatch.setattr(cases, "save_decision", record)
+    service.decide("c1", APPROVE.model_copy(update={"decision": Decision.ESCALATE}), AGENT)
+    assert documents.data["c1"]["status"] == "ESCALATE" and documents.data["c1"]["checkpoint"]
+    service.decide("c1", APPROVE, OFFICER)
+    assert seen == [Decision.ESCALATE, Decision.APPROVE]
+    with pytest.raises(AppError):
+        documents.data["c1"]["status"] = "APPROVED"
+        service.decide("c1", APPROVE, OFFICER)
+
+
+def test_a_file_added_during_a_run_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    documents.claim("c1", 60)
+    with pytest.raises(AppError):
+        service.forget("c1")
+    assert documents.data["c1"]["locked_until"]  # still the other run's lock

@@ -1,6 +1,7 @@
 # Team guide
 
-Who builds what. `PLAN.md` is the plan; this explains your part of it.
+Who builds what. `PLAN.md` is the plan; this explains your part of it. What data you read and write
+is in `DATA_FLOW.md`.
 Board: https://github.com/users/shriyashsawant/projects/1
 
 ## How an email moves
@@ -45,7 +46,7 @@ lists are still to be built.
 git clone -b dev https://github.com/shriyashsawant/Gladiator-GCP.git
 cd Gladiator-GCP
 make setup PY=python3.13      # or python3.12, and Node 22
-cp .env.example .env          # fill in JWT_SECRET and DEMO_PASSWORD
+cp .env.example .env          # fill in JWT_SECRET and the three passwords
 make run                      # http://127.0.0.1:8000/docs
 make check
 ```
@@ -70,29 +71,19 @@ An email typed in a form or uploaded as `.eml`, with its files, becomes one case
 - **Work in:** `backend/app/modules/intake/router.py (create_case); add service.py`
 - **Do:** Check the fields. A repeat of the same email returns the same case. A bounce is suppressed. Save through the case service.
 
-New manual submissions are saved as received before processing. Officers are assigned to their
-submissions. The case keeps the masked form body in `submitted_body` for extraction, even after
-the readable `body` changes. Only signed-in staff can submit. All form fields are user input.
-Extraction can fall back to `body` for older manual cases that lack `submitted_body`.
-
-Only server-side intake code may pass `VerifiedNotice`. It must obtain the original message
-and its delivery metadata from an authenticated mail transport or provider it is configured to
-trust. The evidence must belong to the exact submitted message. For a bounce, verify a permanent
-delivery failure in the original delivery-status report. For an auto-reply, verify the source's
-automatic-response metadata, such as an authenticated top-level `Auto-Submitted: auto-replied`
-header. In both cases, confirm the message contains no open customer request. Leave the case open
-when the evidence is missing or uncertain. The manual form supplies no such evidence, and this
-story adds no mail connector.
+The form saves the original body privately as `message.txt`. Both submission paths mask text
+and use the reviewed sender and subject rules to suppress bounces and automatic replies.
+An officer's new case is assigned to that officer.
 
 ### Story 02, day 1: Upload files and .eml (#3)
 - **Work in:** `backend/app/modules/intake/router.py (upload_document, upload_email)`
 - **Do:** Check type and size. Store the original in Cloud Storage. Images are stored, never read.
 
-Set `STORAGE_BUCKET` to a private Cloud Storage bucket with uniform bucket-level access and
+Set `BUCKET` (legacy alias `STORAGE_BUCKET`) to a private Cloud Storage bucket with uniform bucket-level access and
 public access prevention explicitly enforced. Limit access to authorized identities. The service
 account needs bucket metadata read and object create, read and delete permissions. Intake checks
 both bucket settings before storing a batch and uses generation checks for retries and cleanup.
-Keep the single-process deployment in PLAN.md. A failed cleanup can leave private objects behind.
+Local runs use `FILES_DIR` when the bucket is empty. Failed cleanup can leave private files behind.
 
 Intake accepts PDF, text-only DOCX, and single-frame JPEG, PNG and WebP as supporting
 files. It limits an upload to 10 MiB and an email to five attachments, with a 10 MiB decoded
@@ -102,15 +93,13 @@ file integrity and dimensions. Only humans use the stored images as evidence.
 The case document keeps the private object references in `original_eml_ref`, `document_refs` and
 `uploaded_image_refs`. Attached images also appear in the existing `image_refs` field. The exact
 email and its headers remain in the private original. Case metadata stores hashes of message
-identifiers for matching. An uploaded `.eml` is user-provided, so its headers cannot verify a
-bounce or auto-reply. An exact `.eml` replay returns the same case. An officer can upload to an
-assigned case. Agents can upload to unassigned cases and their own assigned cases. New cases
-created from an officer's `.eml` upload are assigned to that officer. Validate inline MIME images
-like attachments. Reject HTML data URLs before saving the original. Keep private originals out
-of API responses and use only masked text for analysis.
+identifiers for matching. References use `cases/{id}/{name}` for the case file API.
+Officers can upload to their assigned cases. Agents can upload to unassigned cases and their
+own assigned cases. Validate inline MIME images like attachments. Reject HTML data URLs before
+saving the original. Keep private originals out of submission responses.
 
-After a new manual email or a new `.eml` and its files are saved, intake runs the graph under
-the same case lock. A submission racing with processing can return a retryable HTTP 409.
+Only the caller that creates a new case starts the graph. Processing and file updates use the
+five-minute case lock in Firestore. Overlapping requests can return a retryable HTTP 409.
 HTTP 201 confirms the case is saved. If processing is incomplete, the response includes
 `RECEIVED`, the case ID and retry instructions. An authorized caller can use
 `POST /api/cases/{case_id}/process` to continue from the last checkpoint. Replaying a
@@ -146,7 +135,7 @@ Load the SOPs, customer policies and past cases into ChromaDB and return the one
 
 ### Story 07, day 1: Load SOPs, policies, past cases (#8)
 - **Work in:** `backend/app/modules/retrieval (router.py reindex; add service code)`
-- **Do:** Three ChromaDB collections from dataset/sops, dataset/policies and dataset/history.jsonl, using a local embedding model.
+- **Do:** Three ChromaDB collections from dataset/sops, dataset/policies and dataset/history.jsonl, using `core.models.embeddings()`; write `reindex()` (read `sops/`, then `index_file.publish()`); it runs in the separate SOP service.
 
 ### Story 08, day 3: Search (#9)
 - **Work in:** `backend/app/modules/retrieval/service.py (search)`
@@ -192,7 +181,7 @@ The case record, the history, the review action and access checks. Sign-in is al
 
 ### Story 13, day 4: Review and approve (#14)
 - **Work in:** `backend/app/modules/cases/service.py (check_review)`
-- **Do:** Approve, edit, or reject and choose another action. Officer for disputes, agent for general queries. Old version is rejected.
+- **Do:** Approve, edit, reject and choose another action, or escalate. Officer for disputes; agent for general queries and escalating. Old version is rejected.
 
 ### Story 14, day 4: Status and history (#15)
 - **Work in:** `backend/app/modules/cases/service.py and router.py (case_history)`

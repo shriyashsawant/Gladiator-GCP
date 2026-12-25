@@ -27,7 +27,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> MemoryDocuments:
     monkeypatch.setattr(uploads, "get_store", lambda: result)
     monkeypatch.setattr(checkpoint, "get_store", lambda: result)
     result.write("DSP-test", {"status": "READY_FOR_REVIEW", "version": 3, "checkpoint": "old",
-                             "assigned_to": "officer"})
+                             "assigned_to": "officer", "locked_until": None})
     return result
 
 

@@ -20,7 +20,7 @@ class FakeArchive:
         self.fail_on = 0
 
     def reference(self, key: str) -> str:
-        return f"gs://test-private/{key}"
+        return key
 
     def check_private(self) -> None:
         pass
