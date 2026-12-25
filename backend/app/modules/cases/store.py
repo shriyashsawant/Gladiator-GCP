@@ -25,6 +25,9 @@ class Documents(Protocol):
     def write(self, key: str, fields: dict[str, Any]) -> None:
         """Replace these fields and keep the others. Creates the document if missing."""
 
+    def create(self, key: str, fields: dict[str, Any]) -> bool:
+        """Write a new document. False, and nothing changes, if it already exists."""
+
     def claim(self, key: str, seconds: int) -> dict[str, Any] | None:
         """Read the document and lock it, in one step. None if missing, Busy if locked."""
 
@@ -42,6 +45,13 @@ class MemoryDocuments:
 
     def write(self, key: str, fields: dict[str, Any]) -> None:
         self.data[key] = {**self.data.get(key, {}), **fields}
+
+    def create(self, key: str, fields: dict[str, Any]) -> bool:
+        with self._guard:
+            if key in self.data:
+                return False
+            self.data[key] = dict(fields)
+            return True
 
     def claim(self, key: str, seconds: int) -> dict[str, Any] | None:
         with self._guard:
@@ -63,6 +73,15 @@ class FirestoreDocuments:
 
     def write(self, key: str, fields: dict[str, Any]) -> None:
         self.collection.document(key).set(fields, merge=list(fields))  # type: ignore[arg-type]
+
+    def create(self, key: str, fields: dict[str, Any]) -> bool:
+        from google.api_core.exceptions import AlreadyExists
+
+        try:
+            self.collection.document(key).create(fields)
+        except AlreadyExists:
+            return False
+        return True
 
     def claim(self, key: str, seconds: int) -> dict[str, Any] | None:
         from google.cloud import firestore

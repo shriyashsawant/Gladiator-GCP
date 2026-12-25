@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.identity import Role
 
@@ -17,7 +17,9 @@ class CaseStatus(StrEnum):
 
 
 class NewCase(BaseModel):
-    sender: str = Field(min_length=3, max_length=254)
+    model_config = ConfigDict(str_strip_whitespace=True)  # so blanks fail min_length
+
+    sender: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     subject: str = Field(min_length=1, max_length=200)
     body: str = Field(min_length=1, max_length=20_000)
 

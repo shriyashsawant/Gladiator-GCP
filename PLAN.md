@@ -107,7 +107,7 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> review
   (action and final text), who, when and why. History is only added to, never edited.
 - Search covers SOPs (what staff do), customer policies (what was promised) and past cases. Past
   cases are shown to the reviewer only; they never decide or override a policy.
-- Before the graph, intake returns the existing case for a replay and suppresses a verified bounce.
+- Before the graph, intake returns the existing case for a replay and suppresses a bounce or automatic reply.
   Neither calls the model.
 - An email arrives through the form or as an `.eml` upload. Unstructured parses the `.eml`; the
   original is kept in Cloud Storage.
