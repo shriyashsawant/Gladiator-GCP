@@ -2,6 +2,7 @@ PY ?= python3
 
 setup:
 	cd backend && $(PY) -m venv .venv && .venv/bin/pip install -e ".[dev]"
+	cd backend && .venv/bin/python -m spacy download en_core_web_sm
 	cd web && npm install
 run:
 	set -a && . ./.env && set +a && cd backend && .venv/bin/uvicorn app.main:app --reload

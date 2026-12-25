@@ -6,6 +6,7 @@ dependencies = ["fastapi>=0.115", "uvicorn>=0.32", "pydantic>=2.9", "pydantic-se
   "google-cloud-firestore",
   "google-cloud-storage",
   "tokenizers<1",  # 1.0 breaks Chroma's local embedding model
+  "unstructured[docx]>=0.27,<0.28", "pypdf>=6,<8",
   "langgraph>=0.2", "langchain-core>=0.3", "langchain-google-genai>=2", "langchain-chroma>=0.1"]
 
 [project.optional-dependencies]
