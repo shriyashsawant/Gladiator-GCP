@@ -41,7 +41,11 @@ def read_text(data: bytes) -> Pages:
 
 
 def _email_elements(part: EmailMessage) -> Iterator[object]:
-    """Every piece of body text, including text after a photo and forwarded emails."""
+    """Every piece of body text, including text after a photo and forwarded emails.
+
+    An email is a tree of parts, for example: text, photo, forwarded email (which has its own text).
+    A part that holds other parts is opened by calling this function again.
+    """
     if part.is_multipart():
         children = cast(list[EmailMessage], part.get_payload())
         if part.get_content_type() == "multipart/alternative":  # the same text twice: take one
@@ -89,7 +93,20 @@ def _checked(name: str, pages: Pages) -> tuple[list[TextElement], list[str]]:
     return [TextElement(source_id=name, page=n, text=mask(t)) for n, t in pages], problems
 
 
-# ---- Read every file of the case ----
+# ---- Read one file ----
+
+
+def _read_file(case_id: str, path: str) -> tuple[list[TextElement], list[str]]:
+    name = Path(path).name
+    data = files.read(case_id, name)  # a storage failure is raised, not hidden
+    try:
+        pages = READERS[Path(path).suffix.lower()](data)
+    except Exception:  # damaged or unknown file
+        return [], [f"{name} could not be read"]
+    return _checked(name, pages)
+
+
+# ---- Read the whole case ----
 
 
 def extract(case_id: str) -> Extraction:
@@ -97,32 +114,17 @@ def extract(case_id: str) -> Extraction:
     if case is None:
         raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
 
-    elements: list[TextElement] = []
-    images: list[str] = []
-    problems: list[str] = []
+    paths = case.get("files") or [files.path_of(case_id, "message.txt")]
+    images = [path for path in paths if Path(path).suffix.lower() in IMAGES]
 
-    # The subject often says what the body does not.
+    # Each result is (masked text, problems). The subject often says what the body does not.
+    results = []
     if case.get("subject"):
-        found, issues = _checked("subject", [(None, case["subject"])])
-        elements, problems = found, issues
+        results.append(_checked("subject", [(None, case["subject"])]))
+    results += [_read_file(case_id, path) for path in paths if path not in images]
 
-    for path in case.get("files") or [files.path_of(case_id, "message.txt")]:
-        name = Path(path).name
-        suffix = Path(path).suffix.lower()
-        if suffix in IMAGES:
-            images.append(path)
-            continue
-
-        data = files.read(case_id, name)  # a storage failure is raised, not hidden
-        try:
-            pages = READERS[suffix](data)
-        except Exception:  # damaged or unknown file
-            problems.append(f"{name} could not be read")
-            continue
-
-        found, issues = _checked(name, pages)
-        elements += found
-        problems += issues
+    elements = [element for found, _ in results for element in found]
+    problems = [problem for _, issues in results for problem in issues]
 
     # Any problem sends the case to a person.
     return Extraction(
