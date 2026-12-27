@@ -67,15 +67,16 @@ SME line: *"The same email twice gives the same case, because the case ID is mad
 
 ## `modules/cases/`: the case itself
 
+Read them in this order.
+
 | File | What it does |
 |---|---|
-| `schemas.py` | What a case, a review and a history entry look like. Lists the statuses |
-| `service.py` | **Who may see and decide what.** Also restore, list and history |
-| `store.py` | Reads and writes cases: Firestore, or memory for local runs |
-| `files.py` | Saves and reads files: `cases/{id}/email/` and `cases/{id}/attachments/` |
-| `record.py` | Turns the workflow's results into the fields shown on screen |
+| `schemas.py` | **What** a case, a review and a history entry look like. Lists the statuses |
+| `router.py` | The addresses: list, open, history, restore, download a file |
+| `service.py` | **Who** may see and decide what, in four numbered parts |
 | `views.py` | What the case page receives: the case plus what was found |
-| `router.py` | List, open, history, restore, download a file |
+| `store.py` | Where the record is kept: Firestore, or memory for local runs |
+| `files.py` | Where the files are kept: `cases/{id}/email/` and `cases/{id}/attachments/` |
 
 SME line: *"Two people cannot decide the same case: the save checks the version number."*
 
@@ -134,6 +135,7 @@ facts unclear → no clear SOP → the SOP's action.
 | `service.py` | Start or continue a run, resume after a decision, reset when a file is added |
 | `checkpoint.py` | Saves progress inside the case document, so a failed run continues where it stopped |
 | `state.py` | The data passed from step to step |
+| `record.py` | Turns those results into the fields shown on screen |
 | `router.py` | `POST /process` and `POST /reviews` |
 
 SME line: *"The graph stops and waits for a person. Their decision resumes it."*
