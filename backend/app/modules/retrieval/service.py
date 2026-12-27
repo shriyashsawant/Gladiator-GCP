@@ -6,33 +6,47 @@ The documents are PDFs. The bucket has the same folders as `dataset/rag/`, plus 
 
 import io
 import json
+import re
 import unicodedata
 from pathlib import Path
 from typing import Any
 
 import chromadb
+from langchain_chroma import Chroma
+from langchain_core.documents import Document
 from pypdf import PdfReader
 
 from app.core import models
 from app.core.settings import get_settings
 from app.modules.cases import files
+from app.modules.records import repository as records
 from app.modules.retrieval import index_file
 from app.modules.retrieval.schemas import MatchStatus, Reference, SopHit, SopSearchResult
-from app.modules.triage.schemas import Analysis, Category
+from app.modules.triage.schemas import Analysis, Category, DisputeType
 
 COLLECTIONS = ("sops", "policies", "history")
 
 # The headings that are searched. The others (audit, privacy, tags) read the same in every SOP.
 SOP_HEADINGS = (
-    "Purpose and applicability", "Procedure", "Required evidence", "Recommended outcome",
+    "Purpose and applicability",
+    "Procedure",
+    "Required evidence",
+    "Recommended outcome",
     "Escalation",
 )
 POLICY_HEADINGS = (
-    "Scope", "What we promise", "What we need from you", "How long it takes", "How we decide",
+    "Scope",
+    "What we promise",
+    "What we need from you",
+    "How long it takes",
+    "How we decide",
     "Not covered",
 )
 OTHER_HEADINGS = (
-    "Privacy, security and approval controls", "Audit record", "Retrieval tags", "If you disagree",
+    "Privacy, security and approval controls",
+    "Audit record",
+    "Retrieval tags",
+    "If you disagree",
 )
 
 GENERAL = "GENERAL_QUERY"  # marks the SOPs that are about no kind of dispute
@@ -71,14 +85,17 @@ def _pdf_sections(path: str, headings: tuple[str, ...]) -> list[tuple[str, str]]
 def _passages(
     kind: str, doc_id: str, title: str, version: str, path: str, types: list[str]
 ) -> list[Passage]:
-    """One passage for each section. Each dispute type becomes a yes/no field to filter on."""
+    """One passage for each section. Each dispute type becomes a field to filter on."""
     headings = SOP_HEADINGS if kind == "sops" else POLICY_HEADINGS
     passages = []
     for number, (section, body) in enumerate(_pdf_sections(path, headings), start=1):
         metadata: dict[str, Any] = {
-            "collection": kind, "doc_id": doc_id, "version": version, "section": section,
+            "collection": kind,
+            "doc_id": doc_id,
+            "version": version,
+            "section": section,
         }
-        metadata.update({name: True for name in types})
+        metadata.update(dict.fromkeys(types, "yes"))
         text = f"{title}: {section}\n{body}"  # the title names the document in every passage
         passages.append((f"{kind}:{doc_id}:{number}", text, metadata))
     return passages
@@ -95,8 +112,12 @@ def _sops() -> list[Passage]:
         about = row["metadata"]
         if about["document_status"] != "retired":
             passages += _passages(
-                "sops", row["sop_id"], row["title"], about["document_version"],
-                "sops/" + row["file"], types[row["sop_id"]],
+                "sops",
+                row["sop_id"],
+                row["title"],
+                about["document_version"],
+                "sops/" + row["file"],
+                types[row["sop_id"]],
             )
     return passages
 
@@ -105,8 +126,12 @@ def _policies() -> list[Passage]:
     passages = []
     for row in json.loads(_read("policies/policy_index.json"))["policies"]:
         passages += _passages(
-            "policies", row["policy_id"], row["title"], row["version"],
-            "policies/" + row["file"], [row["dispute_type"]],
+            "policies",
+            row["policy_id"],
+            row["title"],
+            row["version"],
+            "policies/" + row["file"],
+            [row["dispute_type"]],
         )
     return passages
 
@@ -117,7 +142,11 @@ def _history() -> list[Passage]:
     for line in _read("history/history.jsonl").decode().splitlines():
         row = json.loads(line)
         text = f"{row['complaint']}\n{row['finding']}\n{row['decision']}"
-        metadata = {"collection": "history", "doc_id": row["history_id"], row["dispute_type"]: True}
+        metadata = {
+            "collection": "history",
+            "doc_id": row["history_id"],
+            row["dispute_type"]: "yes",
+        }
         passages.append((f"history:{row['history_id']}", text, metadata))
     return passages
 
@@ -132,75 +161,99 @@ def reindex() -> None:
     index_file.publish(ids, texts, metadatas)
 
 
-def load_collections() -> dict[str, Any]:
-    """The published index as three in-memory Chroma collections, ready for search."""
+def load_collections() -> dict[str, Chroma]:
+    """The published index as three in-memory LangChain stores, ready for search."""
     found = index_file.latest()
     if found is None:
         return {}
     version, index = found
     client = chromadb.EphemeralClient()
-    collections = {}
+    stores = {}
     for name in COLLECTIONS:
         # The version is in the name, so a newer index gets a fresh collection.
         collection = client.get_or_create_collection(
             f"{name}-{version}", metadata={"hnsw:space": "cosine"}
         )
         rows = [i for i, about in enumerate(index["metadatas"]) if about["collection"] == name]
-        if rows and collection.count() == 0:
+        if rows and collection.count() == 0:  # the vectors are ready, so nothing is embedded here
             collection.add(
                 ids=[index["ids"][i] for i in rows],
                 documents=[index["texts"][i] for i in rows],
                 metadatas=[index["metadatas"][i] for i in rows],
                 embeddings=[index["vectors"][i] for i in rows],
             )
-        collections[name] = collection
-    return collections
+        stores[name] = Chroma(client=client, collection_name=collection.name)
+    return stores
 
 
 # ---- Search ----
 
 
-def _best(collection: Any, vector: list[float], only: str | None, limit: int) -> list[Reference]:
-    """The closest documents, one passage each, among those marked `only`."""
-    found = collection.query(
-        query_embeddings=[vector], n_results=20, where={only: True} if only else None
+def _best(
+    store: Chroma, vector: list[float], only: str, limit: int
+) -> list[tuple[Document, float]]:
+    """The closest documents marked `only`: one passage each, with its similarity."""
+    found = store.similarity_search_by_vector_with_relevance_scores(
+        vector, k=20, filter={only: "yes"}
     )
-    best: dict[str, Reference] = {}
-    for text, about, distance in zip(
-        found["documents"][0], found["metadatas"][0], found["distances"][0], strict=True
-    ):
-        doc_id = about["doc_id"]  # results come closest first, so keep the first of each
-        hit = Reference(doc_id=doc_id, excerpt=text, score=round(1 - distance, 3))
-        best.setdefault(doc_id, hit)
+    best: dict[str, tuple[Document, float]] = {}
+    for passage, distance in found:  # closest first, so keep the first of each document
+        best.setdefault(passage.metadata["doc_id"], (passage, round(1 - distance, 3)))
     return list(best.values())[:limit]
+
+
+def _references(found: list[tuple[Document, float]]) -> list[Reference]:
+    return [
+        Reference(doc_id=passage.metadata["doc_id"], excerpt=passage.page_content, score=score)
+        for passage, score in found
+    ]
+
+
+def _marked_delivered(analysis: Analysis) -> bool:
+    """Does an order named in the email show as delivered in our records?"""
+    text = " ".join([analysis.summary, *(entity.value for entity in analysis.entities)])
+    orders = [
+        records.find_order(get_settings().sqlite_path, number)
+        for number in re.findall(r"ORD-\d+", text)
+    ]
+    return any(
+        order and (order["delivery"] or {}).get("last_event") == "delivered" for order in orders
+    )
 
 
 def search(analysis: Analysis) -> SopSearchResult:
     """Up to 3 SOPs, the matching policy and 2 past cases, only for this kind of email."""
     nothing = SopSearchResult(status=MatchStatus.NO_MATCH, hits=[])
-    collections = load_collections()
-    if analysis.category is Category.NON_ACTIONABLE or not collections:
+    stores = load_collections()
+    if analysis.category is Category.NON_ACTIONABLE or not stores:
+        return nothing
+    # The one delivery SOP is for a parcel marked delivered. A late or lost parcel has none.
+    if analysis.dispute_type is DisputeType.DELIVERY_ISSUE and not _marked_delivered(analysis):
         return nothing
 
-    disputed = analysis.category is Category.DISPUTE and analysis.dispute_type is not None
-    only = analysis.dispute_type.value if disputed and analysis.dispute_type else GENERAL
-    vector = models.embeddings().embed_query(analysis.summary)
+    disputed = analysis.dispute_type is not None
+    only = analysis.dispute_type.value if analysis.dispute_type else GENERAL
+    vector = models.embeddings().embed_query(analysis.summary)  # embedded once, used three times
 
-    sops = _best(collections["sops"], vector, only, limit=3)
-    if not sops or sops[0].score < NO_MATCH_BELOW:
+    sops = _best(stores["sops"], vector, only, limit=3)
+    if not sops or sops[0][1] < NO_MATCH_BELOW:
         return nothing
 
-    hits = []
-    for sop in sops:
-        about = collections["sops"].get(where={"doc_id": sop.doc_id}, limit=1)["metadatas"][0]
-        heading = sop.excerpt.splitlines()[0]  # "title: section"
-        hits.append(SopHit(
-            sop_id=sop.doc_id, version=about["version"], section=heading.split(": ", 1)[1],
-            excerpt=sop.excerpt, score=sop.score,
-        ))
+    hits = [
+        SopHit(
+            sop_id=passage.metadata["doc_id"],
+            version=passage.metadata["version"],
+            section=passage.metadata["section"],
+            excerpt=passage.page_content,
+            score=score,
+        )
+        for passage, score in sops
+    ]
+    policies = _best(stores["policies"], vector, only, limit=1) if disputed else []
+    history = _best(stores["history"], vector, only, limit=2) if disputed else []
     return SopSearchResult(
-        status=MatchStatus.WEAK if sops[0].score < WEAK_BELOW else MatchStatus.MATCHED,
+        status=MatchStatus.WEAK if sops[0][1] < WEAK_BELOW else MatchStatus.MATCHED,
         hits=hits,
-        policies=_best(collections["policies"], vector, only, limit=1) if disputed else [],
-        history=_best(collections["history"], vector, only, limit=2) if disputed else [],
+        policies=_references(policies),
+        history=_references(history),
     )

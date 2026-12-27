@@ -6,6 +6,7 @@ import pytest
 
 from app.core import models
 from app.core.settings import get_settings
+from app.modules.records import repository as records
 from app.modules.retrieval import index_file, service
 from app.modules.triage.schemas import Analysis
 
@@ -37,7 +38,8 @@ def data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
 
 
 def counts() -> dict[str, int]:
-    return {name: c.count() for name, c in service.load_collections().items()}
+    stores = service.load_collections()
+    return {name: len(store.get()["ids"]) for name, store in stores.items()}
 
 
 def test_all_three_collections_load_and_running_twice_adds_nothing(data: Path) -> None:
@@ -71,8 +73,14 @@ def test_a_missing_file_publishes_nothing(data: Path) -> None:
 
 def analysis(category: str, dispute_type: str | None) -> Analysis:
     return Analysis(
-        category=category, dispute_type=dispute_type, priority="MEDIUM", entities=[],
-        missing_facts=[], summary="charged twice", confidence=1, uncertain=False,
+        category=category,
+        dispute_type=dispute_type,
+        priority="MEDIUM",
+        entities=[],
+        missing_facts=[],
+        summary="charged twice",
+        confidence=1,
+        uncertain=False,
     )
 
 
@@ -98,3 +106,18 @@ def test_search_says_no_match_when_nothing_is_close(
     monkeypatch.setattr(service, "NO_MATCH_BELOW", 2.0)
     assert service.search(analysis("DISPUTE", "OTHER")).status == "no_match"
     assert service.search(analysis("NON_ACTIONABLE", None)).hits == []
+
+
+def test_a_delivery_sop_needs_an_order_marked_delivered(
+    data: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(service, "NO_MATCH_BELOW", -1.0)
+    monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "orders.db"))
+    get_settings.cache_clear()
+    records.build(str(tmp_path / "orders.db"), str(DATA / "records/orders.jsonl"))
+    service.reindex()
+    late = analysis("DISPUTE", "DELIVERY_ISSUE")
+    assert service.search(late).status == "no_match"
+
+    missing = late.model_copy(update={"summary": "ORD-900061 says delivered, nothing came"})
+    assert [hit.sop_id for hit in service.search(missing).hits] == ["SOP-DEL-05"]

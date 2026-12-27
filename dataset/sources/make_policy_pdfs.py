@@ -58,9 +58,17 @@ with tempfile.TemporaryDirectory() as work:
         page = Path(work) / f"{source.stem}.html"
         page.write_text(to_html(source.read_text()))
         subprocess.run(
-            [CHROME, "--headless", "--disable-gpu", "--no-pdf-header-footer",
-             f"--user-data-dir={work}/profile",
-             f"--print-to-pdf={TARGET / (source.stem + '.pdf')}", page.as_uri()],
-            check=True, capture_output=True, timeout=60,
+            [
+                CHROME,
+                "--headless",
+                "--disable-gpu",
+                "--no-pdf-header-footer",
+                f"--user-data-dir={work}/profile",
+                f"--print-to-pdf={TARGET / (source.stem + '.pdf')}",
+                page.as_uri(),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=60,
         )
         print("wrote", source.stem + ".pdf")
