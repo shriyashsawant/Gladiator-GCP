@@ -4,6 +4,7 @@ The database is rebuilt from the synthetic fixtures every time the app starts.
 """
 
 import json
+import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -54,6 +55,12 @@ def find_order(path: str, order_id: str) -> dict[str, Any] | None:
     found = dict(order)
     found["delivery"] = json.loads(found["delivery"])
     return {**found, "payments": [dict(row) for row in paid]}
+
+
+def find_orders_in(path: str, text: str) -> list[dict[str, Any]]:
+    """The known orders whose numbers appear in the text."""
+    found = (find_order(path, number) for number in re.findall(r"ORD-\d+", text))
+    return [order for order in found if order]
 
 
 if __name__ == "__main__":

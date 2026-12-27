@@ -6,7 +6,6 @@ The documents are PDFs. The bucket has the same folders as `dataset/rag/`, plus 
 
 import io
 import json
-import re
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -211,14 +210,8 @@ def _references(found: list[tuple[Document, float]]) -> list[Reference]:
 
 def _marked_delivered(analysis: Analysis) -> bool:
     """Does an order named in the email show as delivered in our records?"""
-    text = " ".join([analysis.summary, *(entity.value for entity in analysis.entities)])
-    orders = [
-        records.find_order(get_settings().sqlite_path, number)
-        for number in re.findall(r"ORD-\d+", text)
-    ]
-    return any(
-        order and (order["delivery"] or {}).get("last_event") == "delivered" for order in orders
-    )
+    orders = records.find_orders_in(get_settings().sqlite_path, analysis.all_text())
+    return any((order["delivery"] or {}).get("last_event") == "delivered" for order in orders)
 
 
 def search(analysis: Analysis) -> SopSearchResult:
