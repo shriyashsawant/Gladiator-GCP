@@ -28,7 +28,7 @@ All names and numbers in the demo are made up.
 | 1 | An email and a PDF statement arrive. Card, account, phone, email and OTP are masked before saving | The case in the inbox |
 | 2 | Processing reads the PDF too and masks it. It stops at classification, which is being built | Open the case: statement text, masked |
 | 3 | An automatic reply needs no answer, and can be brought back | "No reply needed" tab, then Restore |
-| 4 | An email that tries to instruct the AI goes to a person. The workflow pauses | "Waiting on the customer" tab. Show it **before** pressing Enter |
+| 4 | An email that tries to instruct the AI goes to a person. The workflow pauses | "Needs information" tab. Show it **before** pressing Enter |
 | 5 | A person decides, the workflow resumes, and every decision is kept | The terminal output |
 | 6 | Search finds the company rule and fixed rules pick the action. A late parcel gets no match | The terminal output |
 

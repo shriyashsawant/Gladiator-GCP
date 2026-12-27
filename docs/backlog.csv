@@ -74,7 +74,7 @@ The screens: sign in, see the inbox, open a case.
 ## Steps
 1. Login page.
 2. Inbox with the nearest deadline (`act_by`) first and the reason on each row.
-3. Tabs: Act now, Waiting on the customer, No reply needed (with a Restore button).
+3. Tabs: Act now, Needs information, No reply needed (with a Restore button).
 4. Case page with the cleaned email and attached images.
 
 ## Done when
