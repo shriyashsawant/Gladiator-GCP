@@ -18,5 +18,5 @@ export type CaseRecord = {
   created_at: string;
 };
 
-export type InboxTab = "Act now" | "Waiting on the customer" | "No reply needed";
-export const inboxTabs: InboxTab[] = ["Act now", "Waiting on the customer", "No reply needed"];
+export type InboxTab = "Act now" | "Needs information" | "No reply needed";
+export const inboxTabs: InboxTab[] = ["Act now", "Needs information", "No reply needed"];

@@ -5,6 +5,7 @@ import type { Session } from "../auth/session";
 import type { CaseRecord } from "./types";
 import { deadlineLabel } from "./inbox-rules";
 import { Attachment } from "./attachment";
+import { StatusBadge } from "./status-badge";
 
 type Props = {
   item: CaseRecord; session: Session; failed: boolean; pending: boolean;
@@ -14,46 +15,69 @@ type Props = {
 export function CaseDetail({ item, session, failed, pending, onBack, onRestore, onProcess }: Props) {
   const [reason, setReason] = useState("");
   const attachments = [...new Set([...item.files, ...item.image_refs])];
+  const facts = [
+    ["Case", item.case_id],
+    ["Received", deadlineLabel(item.created_at)],
+    ["Act by", deadlineLabel(item.act_by)],
+    ["Why", item.reasons.join(" · ") || "Not sorted yet"],
+  ];
   return (
-    <section className="mt-6 space-y-5">
-      <button className="button-secondary" onClick={onBack} disabled={pending}>← Back to inbox</button>
-      <div className="panel">
-        <p className="text-sm text-slate-500">{item.case_id} · {item.status.replaceAll("_", " ")}</p>
-        <h2 className="mt-2 text-2xl font-semibold">{item.subject}</h2>
-        <p className="mt-3 break-all">From: {item.sender}</p>
-        <p className="mt-2">Act by: {deadlineLabel(item.act_by)}</p>
-        <p className="mt-1 text-slate-600">Why: {item.reasons.join(" · ") || "Reason not available yet"}</p>
+    <section className="space-y-4">
+      <button className="button-secondary" onClick={onBack} disabled={pending}>← Inbox</button>
+      <div className="panel flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold">{item.subject}</h2>
+          <p className="mt-1 break-all text-sm text-slate-600">{item.sender}</p>
+        </div>
+        <StatusBadge status={item.status} />
       </div>
-      {(failed || item.status === "RECEIVED") && <div className="panel">
-        <p>{failed ? "Processing failed. Retry to continue from the last saved checkpoint." : "This case has not finished processing."}</p>
-        <button className="button-primary mt-3" disabled={pending} onClick={onProcess}>
-          {pending ? "Processing…" : failed ? "Retry" : "Process case"}
-        </button>
-      </div>}
-      <div className="panel">
-        <h3 className="text-lg font-semibold">Cleaned email</h3>
-        <p className="mt-3 whitespace-pre-wrap break-words">{item.body || "Cleaned text is not available yet."}</p>
+
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <div className="panel">
+            <h3 className="heading">Cleaned email · private numbers hidden</h3>
+            <p className="mt-4 whitespace-pre-wrap break-words leading-7">{item.body || "Cleaned text is not available yet."}</p>
+          </div>
+        </div>
+
+        <aside className="space-y-4">
+          {(failed || item.status === "RECEIVED") && <div className="panel">
+            <h3 className="heading">Next step</h3>
+            <p className="mt-3 text-sm">{failed ? "Processing stopped. Retry continues from the last saved step." : "Read the attachments and sort this case."}</p>
+            <button className="button-primary mt-3 w-full" disabled={pending} onClick={onProcess}>
+              {pending ? "Processing…" : failed ? "Retry" : "Process case"}
+            </button>
+          </div>}
+          {item.status === "SUPPRESSED" && <div className="panel">
+            <h3 className="heading">Marked as no reply needed</h3>
+            {session.role === "customer_support_agent" ? (
+              <form onSubmit={(event) => { event.preventDefault(); if (reason.trim()) onRestore(reason.trim()); }} className="mt-3">
+                <label htmlFor="restore-reason" className="text-sm">Why should this case be restored?</label>
+                <textarea id="restore-reason" value={reason} onChange={(event) => setReason(event.target.value)}
+                  required maxLength={1000} className="field" />
+                <button className="button-primary mt-3 w-full" disabled={pending || !reason.trim()}>{pending ? "Restoring…" : "Restore"}</button>
+              </form>
+            ) : <p className="mt-3 text-sm">A support agent can restore this case.</p>}
+          </div>}
+
+          <dl className="panel space-y-3 text-sm">
+            {facts.map(([label, value]) => <div key={label}>
+              <dt className="heading">{label}</dt>
+              <dd className="mt-1 break-all">{value}</dd>
+            </div>)}
+          </dl>
+
+          <div className="panel">
+            <h3 className="heading">Original files · not masked</h3>
+            {!attachments.length && <p className="mt-3 text-sm">No attachments available.</p>}
+            <ul className="mt-3 space-y-2">{attachments.map((path) => (
+              <Attachment key={path} caseId={item.case_id} path={path} image={item.image_refs.includes(path)}
+                token={session.token} />
+            ))}</ul>
+            {!!item.skipped_files.length && <p className="mt-3 text-sm text-slate-600">Not retained: {item.skipped_files.join(", ")}</p>}
+          </div>
+        </aside>
       </div>
-      <div className="panel">
-        <h3 className="text-lg font-semibold">Attachments and source files</h3>
-        {!attachments.length && <p className="mt-3">No attachments available.</p>}
-        <ul className="mt-3 space-y-3">{attachments.map((path) => (
-          <Attachment key={path} caseId={item.case_id} path={path} image={item.image_refs.includes(path)}
-            token={session.token} />
-        ))}</ul>
-        {!!item.skipped_files.length && <p className="mt-3 text-sm text-slate-600">Not retained: {item.skipped_files.join(", ")}</p>}
-      </div>
-      {item.status === "SUPPRESSED" && <div className="panel">
-        <h3 className="text-lg font-semibold">Marked as no reply needed</h3>
-        {session.role === "customer_support_agent" ? (
-          <form onSubmit={(event) => { event.preventDefault(); if (reason.trim()) onRestore(reason.trim()); }} className="mt-3 space-y-3">
-            <label htmlFor="restore-reason" className="block">Why should this case be restored?</label>
-            <textarea id="restore-reason" value={reason} onChange={(event) => setReason(event.target.value)}
-              required maxLength={1000} className="w-full rounded-lg border border-slate-300 p-3" />
-            <button className="button-primary" disabled={pending || !reason.trim()}>{pending ? "Restoring…" : "Restore"}</button>
-          </form>
-        ) : <p className="mt-3">A support agent can restore this case.</p>}
-      </div>}
     </section>
   );
 }

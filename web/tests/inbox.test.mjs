@@ -25,7 +25,7 @@ test("tabs separate actionable, waiting and suppressed cases and exclude decided
   assert.equal(inTab({ status: "READY_FOR_REVIEW" }, "Act now"), true);
   assert.equal(inTab({ status: "RECEIVED" }, "Act now"), true);
   assert.equal(inTab({ status: "ESCALATE" }, "Act now"), true);
-  assert.equal(inTab({ status: "NEEDS_INFORMATION" }, "Waiting on the customer"), true);
+  assert.equal(inTab({ status: "NEEDS_INFORMATION" }, "Needs information"), true);
   assert.equal(inTab({ status: "SUPPRESSED" }, "No reply needed"), true);
   for (const status of ["NEEDS_INFORMATION", "SUPPRESSED", "APPROVED", "REJECTED"]) {
     assert.equal(inTab({ status }, "Act now"), false);

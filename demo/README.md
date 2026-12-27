@@ -15,6 +15,12 @@ of both commands. That leaves demo cases in the real database.
 
 All names and numbers in the demo are made up.
 
+## Emails for the screen
+
+- **Fill the inbox:** `GCP=1 ./demo/demo.sh load` sends the nine emails in `demo/emails/loaded/`.
+- **Upload by hand:** sign in, press **Upload email (.eml)** and pick a file from `demo/emails/upload/`.
+  The same file again opens the same case.
+
 ## What each step shows
 
 | Step | Say | Show on screen |
@@ -22,14 +28,14 @@ All names and numbers in the demo are made up.
 | 1 | An email and a PDF statement arrive. Card, account, phone, email and OTP are masked before saving | The case in the inbox |
 | 2 | Processing reads the PDF too and masks it. It stops at classification, which is being built | Open the case: statement text, masked |
 | 3 | An automatic reply needs no answer, and can be brought back | "No reply needed" tab, then Restore |
-| 4 | An email that tries to instruct the AI goes to a person. The workflow pauses | "Waiting on the customer" tab. Show it **before** pressing Enter |
+| 4 | An email that tries to instruct the AI goes to a person. The workflow pauses | "Needs information" tab. Show it **before** pressing Enter |
 | 5 | A person decides, the workflow resumes, and every decision is kept | The terminal output |
 | 6 | Search finds the company rule and fixed rules pick the action. A late parcel gets no match | The terminal output |
 
 ## On the screen
 
 - An approved or rejected case is closed, so it leaves all three tabs.
-- **Process case** on the first case shows an error: classification is not built. Say so, or skip it.
+- **Process case** reads and masks the attachments, then a yellow note says classification is not built. Say so.
 - **Get file** on `original.eml` shows the private numbers. That is the protected original for staff.
 
 ## How one email flows

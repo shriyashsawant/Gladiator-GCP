@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api-client";
+import { api, ApiError } from "@/lib/api-client";
 import type { Session } from "../auth/session";
 import type { CaseRecord, InboxTab } from "./types";
 import { Inbox } from "./inbox";
 import { CaseDetail } from "./case-detail";
 
-type Action = { kind: "process" } | { kind: "restore"; reason: string };
+type Action = { kind: "upload"; file: File } | { kind: "process" } | { kind: "restore"; reason: string };
 
 export function Desk({ session }: { session: Session }) {
   const client = useQueryClient();
@@ -29,21 +29,29 @@ export function Desk({ session }: { session: Session }) {
     retry: false,
   });
 
-  // ---- Changing: process or restore the open case ----
+  // ---- Changing: upload an email, or process or restore the open case ----
 
   const action = useMutation({
-    mutationFn: (request: Action) =>
-      api(`/cases/${selected}/${request.kind}`, session.token, {
+    mutationFn: (request: Action) => {
+      if (request.kind === "upload") {
+        const form = new FormData();
+        form.append("file", request.file);
+        return api<CaseRecord>("/cases/eml", session.token, { method: "POST", body: form });
+      }
+      return api<CaseRecord>(`/cases/${selected}/${request.kind}`, session.token, {
         method: "POST",
         body: request.kind === "restore" ? JSON.stringify({ reason: request.reason }) : undefined,
-      }),
-    onSuccess: (_, request) => {
+      });
+    },
+    onSuccess: (result, request) => {
+      if (request.kind === "upload") setSelected(result.case_id);
       if (request.kind === "restore") {
         setSelected(null);
         setTab("Act now");
       }
-      return client.invalidateQueries({ queryKey: ["cases"] });
     },
+    // Read again even after an error: a failed run still saves the text it has read.
+    onSettled: () => client.invalidateQueries({ queryKey: ["cases"] }),
   });
 
   function open(id: string | null) {
@@ -54,16 +62,38 @@ export function Desk({ session }: { session: Session }) {
   // ---- What is on screen ----
 
   const view = selected ? detail : list;
+  // 501: the step after reading (classification) is not written yet.
+  const notBuilt = action.error instanceof ApiError && action.error.status === 501;
 
   return (
-    <>
-      {action.isSuccess && <p role="status" className="mt-4 text-green-800">
-        {action.variables.kind === "restore" ? "Case restored." : "Case processed."}
-      </p>}
-      {action.error && <p role="alert" className="mt-4 text-red-700">{action.error.message}</p>}
+    <div className="space-y-4">
+      {!selected && <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-semibold">Inbox</h2>
+          <p className="text-sm text-slate-600">Customer emails, nearest deadline first.</p>
+        </div>
+        <label className="button-primary cursor-pointer">
+          {action.isPending ? "Uploading…" : "Upload email (.eml)"}
+          <input type="file" accept=".eml" className="sr-only" disabled={action.isPending}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = ""; // so the same file can be chosen again
+              if (file) action.mutate({ kind: "upload", file });
+            }} />
+        </label>
+      </div>}
 
-      {view.isPending && <p role="status" className="mt-6">Loading…</p>}
-      {view.error && <div role="alert" className="panel mt-6">
+      {action.isSuccess && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        {{ upload: "Email uploaded.", process: "Case processed.", restore: "Case restored." }[action.variables.kind]}
+      </p>}
+      {action.error && (notBuilt
+        ? <p role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {action.error.message} The text read so far is saved, with private numbers hidden.
+          </p>
+        : <p role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800">{action.error.message}</p>)}
+
+      {view.isPending && <p role="status" className="text-sm text-slate-500">Loading…</p>}
+      {view.error && <div role="alert" className="panel">
         <p>{view.error.message}</p>
         <button className="button-secondary mt-3" onClick={() => void view.refetch()}>Reload</button>
         {selected && <button className="button-secondary ml-2" onClick={() => open(null)}>Back to inbox</button>}
@@ -74,12 +104,12 @@ export function Desk({ session }: { session: Session }) {
         key={selected}
         item={detail.data}
         session={session}
-        failed={action.isError && action.variables.kind === "process"}
+        failed={action.isError && action.variables.kind === "process" && !notBuilt}
         pending={action.isPending}
         onBack={() => open(null)}
         onProcess={() => action.mutate({ kind: "process" })}
         onRestore={(reason) => action.mutate({ kind: "restore", reason })}
       />}
-    </>
+    </div>
   );
 }
