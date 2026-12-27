@@ -35,7 +35,7 @@ All names and numbers in the demo are made up.
 ## On the screen
 
 - An approved or rejected case is closed, so it leaves all three tabs.
-- **Process case** on the first case shows an error: classification is not built. Say so, or skip it.
+- **Process case** reads and masks the attachments, then a yellow note says classification is not built. Say so.
 - **Get file** on `original.eml` shows the private numbers. That is the protected original for staff.
 
 ## How one email flows
