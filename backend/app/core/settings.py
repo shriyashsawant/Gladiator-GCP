@@ -11,7 +11,8 @@ class Settings(BaseSettings):
     officer_password: str = ""
     admin_password: str = ""
     sqlite_path: str = "/tmp/edm.db"
-    records_path: str = "../dataset/synthetic_world_fixtures.jsonl"
+    records_path: str = "../dataset/records/orders.jsonl"
+    data_dir: str = "../dataset"  # holds rag/ and rules/; used when there is no bucket
     static_dir: str = "static"
     gcp_project_id: str = ""  # empty: local run with the free embedding model
     gemini_model: str = "gemini-3.5-flash-lite"

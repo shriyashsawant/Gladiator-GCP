@@ -7,7 +7,7 @@
       "effective_date": "2026-01-01",
       "dispute_type": "DUPLICATE_CHARGE",
       "title": "Duplicate charges",
-      "file": "POL-01.md"
+      "file": "POL-01.pdf"
     },
     {
       "policy_id": "POL-02",
@@ -15,7 +15,7 @@
       "effective_date": "2026-01-01",
       "dispute_type": "UNAUTHORIZED_PAYMENT",
       "title": "Payments you did not make",
-      "file": "POL-02.md"
+      "file": "POL-02.pdf"
     },
     {
       "policy_id": "POL-03",
@@ -23,7 +23,7 @@
       "effective_date": "2026-01-01",
       "dispute_type": "BILLING_MISMATCH",
       "title": "Wrong amount, fee or discount",
-      "file": "POL-03.md"
+      "file": "POL-03.pdf"
     },
     {
       "policy_id": "POL-04",
@@ -31,7 +31,7 @@
       "effective_date": "2026-01-01",
       "dispute_type": "REFUND_OVERDUE",
       "title": "Refund timelines",
-      "file": "POL-04.md"
+      "file": "POL-04.pdf"
     },
     {
       "policy_id": "POL-05",
@@ -39,7 +39,7 @@
       "effective_date": "2026-01-01",
       "dispute_type": "DELIVERY_ISSUE",
       "title": "Late or missing parcels",
-      "file": "POL-05.md"
+      "file": "POL-05.pdf"
     },
     {
       "policy_id": "POL-06",
@@ -47,7 +47,7 @@
       "effective_date": "2026-01-01",
       "dispute_type": "ITEM_ISSUE",
       "title": "Wrong, damaged or incomplete items",
-      "file": "POL-06.md"
+      "file": "POL-06.pdf"
     },
     {
       "policy_id": "POL-07",
@@ -55,7 +55,7 @@
       "effective_date": "2026-01-01",
       "dispute_type": "RETURN_OR_CANCELLATION",
       "title": "Returns and cancellations",
-      "file": "POL-07.md"
+      "file": "POL-07.pdf"
     },
     {
       "policy_id": "POL-08",
@@ -63,7 +63,7 @@
       "effective_date": "2026-01-01",
       "dispute_type": "OTHER",
       "title": "Service complaints and open disputes",
-      "file": "POL-08.md"
+      "file": "POL-08.pdf"
     }
   ]
 }

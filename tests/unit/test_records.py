@@ -3,7 +3,7 @@ from pathlib import Path
 
 from app.modules.records import repository
 
-FIXTURES = Path(__file__).parents[2] / "dataset/synthetic_world_fixtures.jsonl"
+FIXTURES = Path(__file__).parents[2] / "dataset/records/orders.jsonl"
 
 
 def test_every_order_is_loaded_and_can_be_looked_up(tmp_path: Path) -> None:

@@ -160,7 +160,7 @@ types are refused. The bucket is private; a browser downloads through
 `GET /api/cases/{id}/files/{name}`, which checks the role and, for a dispute, the assigned officer.
 
 ## 5. SQLite
-A single file, `/tmp/edm.db`, built from `dataset/synthetic_world_fixtures.jsonl` when the app starts
+A single file, `/tmp/edm.db`, built from `dataset/records/orders.jsonl` when the app starts
 (`make db` builds it by hand). Never committed, never backed up. Code: `records/repository.py`.
 
 | Table | Columns |
@@ -181,13 +181,13 @@ To browse it: `sqlite3 /tmp/edm.db "select * from payments limit 5"`.
 **On GCP:** nothing to create. Cloud SQL is not used. Each Cloud Run instance builds its own copy.
 
 ## 6. ChromaDB
-Runs inside the app; no server. It finds text by meaning. The SOP index is built by `retrieval.service.reindex()`; search is story 08.
+Runs inside the app; no server. It finds text by meaning. The SOP index is built by `retrieval.service.reindex()` and read by `search()`.
 
 | Collection | Built from | id | metadata |
 |---|---|---|---|
-| `sops` | `dataset/sops` | `SOP-PAY-04#1` | sop_id, version, section |
-| `policies` | `dataset/policies` | `POL-01` | dispute_type, version |
-| `history` | `dataset/history.jsonl` | `HIST-001` | dispute_type, decision |
+| `sops` | `dataset/rag/sops` (PDF) | `sops:SOP-PAY-04:1` | doc_id, version, section, dispute types |
+| `policies` | `dataset/rag/policies` (PDF) | `policies:POL-01:1` | doc_id, version, section, dispute type |
+| `history` | `dataset/rag/history/history.jsonl` | `history:HIST-001` | doc_id, dispute type |
 
 ```python
 from langchain_chroma import Chroma
@@ -204,8 +204,8 @@ Dockerfile already downloads the local model.
 
 For Gemini: `structured(Analysis).invoke(prompt)` from `app.core.models`.
 
-**On GCP:** the image copies the data to `/app/sops`, `/app/policies` and `/app/history.jsonl`, while
-locally it is under `../dataset/`. Make the paths settings, as `records_path` is.
+**Paths:** `DATA_DIR` is the dataset folder (`../dataset` locally, `/app/data` in the image). With a
+bucket, files are read from `sops/`, `policies/`, `history/history.jsonl` and `rules/sop_rules.json`.
 
 ## 7. GCP setup (console)
 | Step | What |
@@ -296,7 +296,7 @@ Read your input as `" ".join(e.text for e in extraction.elements)`. Mask it in `
 | | |
 |---|---|
 | **Incoming** | `Analysis` |
-| **Read** | ChromaDB. At start: `dataset/sops`, `dataset/policies`, `dataset/history.jsonl` |
+| **Read** | ChromaDB. The published index of `dataset/rag/` |
 | **Write** | ChromaDB only, when building the index |
 | **Outgoing** | `search(analysis) -> SopSearchResult(status, hits, policies, history)` |
 | **Store** | Saved for you in the case field `sops` |
@@ -307,7 +307,7 @@ Read your input as `" ".join(e.text for e in extraction.elements)`. Mask it in `
 | | |
 |---|---|
 | **Incoming** | `Analysis`, `SopSearchResult` |
-| **Read** | `dataset/sops/sop_rules.json` (`allowed_actions`, `reply_allowed`, `required_evidence`) and SQLite |
+| **Read** | `dataset/rules/sop_rules.json` (`allowed_actions`, `reply_allowed`, `required_evidence`) and SQLite |
 | **Write** | Nothing yourself |
 | **Outgoing** | `recommend(analysis, sops) -> Recommendation(status, action_code, reason, source_ids)` |
 | **Store** | Saved for you: `recommendation` and `status` |
@@ -323,7 +323,7 @@ order["payments"][0]["amount_minor_units"]                     # 489900 paise
 | | |
 |---|---|
 | **Incoming** | For the reply: `action_code`, `Analysis`, `SopSearchResult`. For screens: the API |
-| **Read** | `dataset/sops/reply_templates.json`. Screens: `GET /api/cases`, `GET /api/cases/{id}` (`CaseDetail`), `.../history` |
+| **Read** | `dataset/rules/reply_templates.json`. Screens: `GET /api/cases`, `GET /api/cases/{id}` (`CaseDetail`), `.../history` |
 | **Write** | Screens send `POST /api/login`, `POST /api/cases`, `POST /api/cases/{id}/process`, `POST /api/cases/{id}/reviews` |
 | **Outgoing** | `write_draft(action_code, analysis, sops) -> Draft(action_code, draft_text, source_ids, missing_facts)` |
 | **Store** | Saved for you in `draft` |

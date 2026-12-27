@@ -75,7 +75,7 @@ An email typed in a form or uploaded as `.eml`, with its files, becomes one case
 - **Do:** Check type and size. Store the original in Cloud Storage. Images are stored, never read. The case lists every stored path in `files`; extraction reads those.
 
 ### Story 15, day 5: Run the scenarios (#16)
-- **Work in:** `tests/, dataset/acceptance_scenarios.jsonl`
+- **Work in:** `tests/, dataset/golden/acceptance_scenarios.jsonl`
 - **Do:** Run all 14, record what really happened, list what failed.
 
 ## Pankaj (@Pankaj2612): Reading and understanding the email
@@ -104,7 +104,7 @@ Load the SOPs, customer policies and past cases into ChromaDB and return the one
 
 ### Story 07, day 1: Load SOPs, policies, past cases (#8)
 - **Work in:** `backend/app/modules/retrieval (router.py reindex; add service code)`
-- **Do:** Three ChromaDB collections from dataset/sops, dataset/policies and dataset/history.jsonl, using `core.models.embeddings()`; write `reindex()` (read `sops/`, then `index_file.publish()`); it runs in the separate SOP service.
+- **Do:** Three ChromaDB collections from the PDFs and past cases in dataset/rag/, using `core.models.embeddings()`; write `reindex()` (read `sops/`, then `index_file.publish()`); it runs in the separate SOP service.
 
 ### Story 08, day 3: Search (#9)
 - **Work in:** `backend/app/modules/retrieval/service.py (search)`
@@ -136,7 +136,7 @@ Rules that choose the action, the LangGraph flow, CI, deployment, and the daily 
 
 ### Story 10, day 3: Recommend the next action (#11)
 - **Work in:** `backend/app/modules/decisions/service.py (recommend)`
-- **Do:** Plain rules using dataset/sops/sop_rules.json. No model call. Never invent an action.
+- **Do:** Plain rules using dataset/rules/sop_rules.json. No model call. Never invent an action.
 
 ### Story 12, day 3: Routing (#13)
 - **Work in:** `backend/app/modules/workflow (graph.py, nodes.py, router.py)`

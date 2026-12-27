@@ -198,7 +198,7 @@ Load the rules into ChromaDB so they can be searched by meaning.
 `backend/app/modules/retrieval (router.py reindex; add service code)`
 
 ## Steps
-1. Make three collections: `dataset/sops` (what staff do), `dataset/policies` (what customers were promised), `dataset/history.jsonl` (past cases).
+1. Make three collections from `dataset/rag/`: `sops` (what staff do), `policies` (what customers were promised), `history` (past cases).
 2. Embed with `core.models.embeddings()` (Vertex, local fallback) and keep version and section IDs.
 3. Leave out retired guidance. The SOP service builds the index; the API loads it.
 
@@ -236,7 +236,7 @@ For one case, find the rules that apply.
 - [ ] A double charge returns SOP-PAY-04 and the duplicate charge policy.
 - [ ] An unrelated question returns `no_match`.
 - [ ] Load the index with `retrieval/index_file.latest()` (docs/DATA_FLOW.md section 8).
-- [ ] A match below 0.25 similarity (1 minus cosine distance) is weak. Tune the number on our data. In a first real test an unrelated question scored 0.48 and a double charge 0.64-0.71, so 0.25 is too low.
+- [ ] Similarity is 1 minus cosine distance: below 0.52 is `no_match`, below 0.54 is `weak` (tuned on the sample emails).
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -284,7 +284,7 @@ Decide what to DO with the case. This is `recommend`: fixed rules, no AI.
 `backend/app/modules/decisions/service.py (recommend)`
 
 ## Steps
-1. Use the facts of the case and `dataset/sops/sop_rules.json`.
+1. Use the facts of the case and `dataset/rules/sop_rules.json`.
 2. Return an action, a status, a reason and the SOP used.
 3. Never invent an action. If unsure, say so.
 
@@ -435,10 +435,10 @@ EDM-15 • Evaluate representative scenarios,"As an administrator, I want a scen
 Check the whole thing works, and report honestly.
 
 ## Work in
-`tests/, dataset/acceptance_scenarios.jsonl`
+`tests/, dataset/golden/acceptance_scenarios.jsonl`
 
 ## Steps
-1. Run the 14 scenarios in `dataset/acceptance_scenarios.jsonl`.
+1. Run the 14 scenarios in `dataset/golden/acceptance_scenarios.jsonl`.
 2. Also test wrong roles, bad input, instructions hidden in emails, and the Cloud Run logs.
 3. Write down what passed, what failed and what was not tried.
 
