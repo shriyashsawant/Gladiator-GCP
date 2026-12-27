@@ -46,6 +46,10 @@ class Analysis(BaseModel):
     act_by: datetime | None = None  # set by the rules, not the model
     reasons: list[str] = []
 
+    def all_text(self) -> str:
+        """The summary and the extracted values, for finding order numbers."""
+        return " ".join([self.summary, *(entity.value for entity in self.entities)])
+
     @model_validator(mode="after")
     def only_disputes_have_a_type(self) -> "Analysis":
         if self.category is not Category.DISPUTE:
