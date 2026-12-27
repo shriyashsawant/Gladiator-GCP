@@ -115,7 +115,7 @@ SME line: *"We search by meaning, only within the right dispute type, and say 'n
 | `service.py` | Plain if/else rules. The first that fits wins. No AI |
 | `schemas.py` | The result: status, action, reason, sources |
 
-Order of the rules: unsure that it needs no reply → possible fraud (escalate) → facts missing →
+Order of the rules: unsure that it needs no reply → possible fraud (escalate) → the email gives the AI orders → facts missing →
 facts unclear → no clear SOP → the SOP's action.
 
 ## `modules/records/` and `modules/drafts/`
