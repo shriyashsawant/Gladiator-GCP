@@ -42,13 +42,17 @@ def require_owner(case: dict[str, Any], user: User) -> None:
 def _require_reviewer(case: dict[str, Any], decision: Decision, user: User) -> None:
     """Officers decide disputes. Agents handle the rest, and can hand a dispute over."""
     disputed = case.get("category") == Category.DISPUTE
+    escalating = decision is Decision.ESCALATE
+    allowed = False  # any other role
+
     if user.role is Role.OFFICER:
-        allowed = disputed and decision is not Decision.ESCALATE
         require_viewer(case, user)
+        allowed = disputed and not escalating  # it is already with the officer
+    elif user.role is Role.AGENT and disputed:
+        allowed = escalating  # an agent can only hand a dispute over
     elif user.role is Role.AGENT:
-        allowed = disputed == (decision is Decision.ESCALATE)
-    else:
-        allowed = False
+        allowed = not escalating  # only a dispute is handed over
+
     if not allowed:
         raise AppError(ErrorCode.FORBIDDEN, "Your role cannot make this decision.", 403)
 
