@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.identity import Role, User, issue_token
+from app.core.masking import mask
 from app.core.settings import get_settings
 from app.main import app
 from app.modules.cases import files
@@ -49,15 +50,15 @@ def test_bounces_and_auto_replies_need_no_answer(sender: str, subject: str) -> N
     ["4111 1111 1111 1111", "account number is 123456789012", "A/c 1234567890"],
 )
 def test_card_and_account_numbers_are_masked(text: str) -> None:
-    assert "****" in service.mask(text)
+    assert "****" in mask(text)
 
 
 @pytest.mark.parametrize(
     "text",
-    ["+91 98765 43210 9", "Orders 900001 900002 900003", "2026-12-01 and 2026-12-03"],
+    ["Tracking 98765 43210 9", "Orders 900001 900002 900003", "2026-12-01 and 2026-12-03"],
 )
 def test_other_numbers_are_kept(text: str) -> None:
-    assert service.mask(text) == text
+    assert mask(text) == text
 
 
 @pytest.mark.parametrize(("field", "value"), [("subject", "  "), ("sender", "secret-not-mail")])

@@ -7,10 +7,10 @@ import pytest
 from docx import Document
 from pypdf import PdfWriter
 
+from app.core.masking import mask
 from app.core.settings import get_settings
 from app.modules.cases import files
 from app.modules.cases.store import get_store
-from app.modules.extraction.masking import mask
 from app.modules.extraction.schemas import Extraction
 from app.modules.extraction.service import extract
 

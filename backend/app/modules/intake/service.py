@@ -4,23 +4,15 @@ import re
 from datetime import UTC, datetime
 from hashlib import sha256
 
+from app.core.masking import mask
 from app.modules.cases import files
 from app.modules.cases.schemas import Case, CaseStatus, NewCase
 from app.modules.cases.store import get_store
-
-# Card numbers: 4-4-4-rest, or 4-6-5 (Amex), with optional spaces or hyphens.
-CARD = re.compile(r"\b(?:\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{1,7}|\d{4}[ -]?\d{6}[ -]?\d{5})\b")
-# "account 1234", "account number is 1234", "A/c no. 1234"
-ACCOUNT = re.compile(r"\b((?:account|acct|a/c)(?: number| no\.?)?(?: is)?[ :#-]*)\d{4,}", re.I)
 
 # A mail with any of these is always read, even if it looks like a notice.
 RISK = re.compile(
     r"lawyer|court|ombudsman|fraud|unauthori[sz]ed|data breach|social media|the press", re.I
 )
-
-
-def mask(text: str) -> str:
-    return CARD.sub("****", ACCOUNT.sub(r"\1****", text))
 
 
 def no_reply_needed(new: NewCase) -> str | None:

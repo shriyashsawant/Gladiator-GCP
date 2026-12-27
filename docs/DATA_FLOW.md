@@ -11,7 +11,7 @@ Contents: 1 The stores, 2 Firestore, 3 Checkpoint, 4 Cloud Storage, 5 SQLite, 6 
 |---|---|---|---|
 | **Firestore** | Case, checkpoint, history | The app | Yes |
 | **Cloud Storage** | Original email and attachments | Intake (Om) | Yes |
-| **SQLite** | Orders, payments, demo users | Built by the app at start | Rebuilt at every start |
+| **SQLite** | Orders, payments | Built by the app at start | Rebuilt at every start |
 | **ChromaDB** | SOPs, policies, past cases as vectors | Built by the app at start | Rebuilt at every start |
 
 The rule: what the app cannot rebuild from files in the repository goes to Firestore or Cloud Storage.
@@ -167,7 +167,6 @@ A single file, `/tmp/edm.db`, built from `dataset/records/orders.jsonl` when the
 |---|---|
 | `orders` (488) | order_id, customer_id, status, currency, delivery (JSON) |
 | `payments` (75) | payment_ref, order_id, customer_id, status, amount_minor_units, currency |
-| `users` | username, role (added at first login) |
 
 ```python
 from app.core.settings import get_settings

@@ -6,6 +6,7 @@ from threading import Lock
 from typing import Any
 
 from app.core.settings import get_settings
+from app.modules.cases.schemas import DECIDED
 
 
 class Busy(Exception):
@@ -16,7 +17,7 @@ def _can_decide(document: dict[str, Any] | None, version: int) -> bool:
     """Nobody else has decided or changed the case since `version`."""
     if document is None or document["version"] != version:
         return False
-    return document["status"] not in ("APPROVED", "REJECTED")
+    return document["status"] not in DECIDED
 
 
 def _claimed(document: dict[str, Any], seconds: int) -> dict[str, Any]:

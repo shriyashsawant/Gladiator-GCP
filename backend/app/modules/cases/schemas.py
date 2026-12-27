@@ -16,6 +16,9 @@ class CaseStatus(StrEnum):
     REJECTED = "REJECTED"
 
 
+DECIDED = (CaseStatus.APPROVED, CaseStatus.REJECTED)  # finished: nothing may change them
+
+
 class NewCase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)  # so blanks fail min_length
 
