@@ -1,7 +1,7 @@
 # Code guide: every file in plain words
 
 Read it in this order: **the idea, one email's journey, then the folders.**
-For diagrams you can click, open [`architecture.html`](architecture.html) in a browser.
+For diagrams that show the flow when you hover, open [`architecture.html`](architecture.html) in a browser.
 
 ## The idea
 
@@ -36,7 +36,7 @@ saves it    reads files     EDM-05      finds the      if/else        EDM-11    
 | `masking.py` | `mask(text)`: replaces account, card, OTP, Aadhaar, PAN, phone and email with `****` |
 | `models.py` | Connects to Vertex AI for embeddings and Gemini. Has a free local fallback |
 
-SME line: *"Every request is checked for who you are, and private numbers are hidden by one rule."*
+**In short:** Every request is checked for who you are, and private numbers are hidden by one rule.
 
 ## `errors/`: how failures look
 
@@ -63,7 +63,7 @@ SME line: *"Every request is checked for who you are, and private numbers are hi
 | `uploads.py` | Checks size and type, splits an `.eml` into text and attachments |
 | `service.py` | Creates the case: saves the files, masks the text, sets aside auto-replies |
 
-SME line: *"The same email twice gives the same case, because the case ID is made from its content."*
+**In short:** The same email twice gives the same case, because the case ID is made from its content.
 
 ## `modules/cases/`: the case itself
 
@@ -78,7 +78,7 @@ Read them in this order.
 | `store.py` | Where the record is kept: Firestore, or memory for local runs |
 | `files.py` | Where the files are kept: `cases/{id}/email/` and `cases/{id}/attachments/` |
 
-SME line: *"Two people cannot decide the same case: the save checks the version number."*
+**In short:** Two people cannot decide the same case: the save checks the version number.
 
 ## `modules/extraction/`: reading the files
 
@@ -106,7 +106,7 @@ A person must look when a file is scanned, damaged, too long, or tries to give t
 | `router.py` | Admin only: rebuild the index |
 | `events.py` | Rebuilds the index when Google reports an SOP file changed. Not deployed |
 
-SME line: *"We search by meaning, only within the right dispute type, and say 'no match' rather than guess."*
+**In short:** We search by meaning, only within the right dispute type, and say 'no match' rather than guess.
 
 ## `modules/decisions/`: what to do next
 
@@ -115,7 +115,7 @@ SME line: *"We search by meaning, only within the right dispute type, and say 'n
 | `service.py` | Plain if/else rules. The first that fits wins. No AI |
 | `schemas.py` | The result: status, action, reason, sources |
 
-Order of the rules: unsure that it needs no reply → possible fraud (escalate) → facts missing →
+Order of the rules: unsure that it needs no reply → possible fraud (escalate) → the email gives the AI orders → facts missing →
 facts unclear → no clear SOP → the SOP's action.
 
 ## `modules/records/` and `modules/drafts/`
@@ -138,7 +138,7 @@ facts unclear → no clear SOP → the SOP's action.
 | `record.py` | Turns those results into the fields shown on screen |
 | `router.py` | `POST /process` and `POST /reviews` |
 
-SME line: *"The graph stops and waits for a person. Their decision resumes it."*
+**In short:** The graph stops and waits for a person. Their decision resumes it.
 
 ## `web/src/`: the screens (Next.js)
 

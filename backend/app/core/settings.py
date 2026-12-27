@@ -1,3 +1,5 @@
+"""Every setting, read from environment variables."""
+
 from functools import lru_cache
 from typing import Literal
 

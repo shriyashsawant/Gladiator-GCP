@@ -1,3 +1,4 @@
+// The sign-in screen.
 "use client";
 
 import { useState, type FormEvent } from "react";

@@ -1,3 +1,4 @@
+// Which tab a case belongs in, and the order of the list.
 import type { CaseRecord, InboxTab } from "./types";
 
 export function inTab(item: CaseRecord, tab: InboxTab): boolean {

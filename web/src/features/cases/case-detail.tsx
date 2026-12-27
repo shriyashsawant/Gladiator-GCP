@@ -1,3 +1,4 @@
+// One case: the masked email, the next step, the facts and the files.
 "use client";
 
 import { useState } from "react";

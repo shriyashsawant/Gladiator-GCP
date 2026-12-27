@@ -47,7 +47,7 @@ can appear in a different scenario in the offline dataset.
 
 ## What each step shows
 
-| Step | Say | Show on screen |
+| Step | What happens | Show on screen |
 |---|---|---|
 | 1 | An email and a PDF statement arrive. Card, account, phone, email and OTP are masked before saving | The case in the inbox |
 | 2 | Processing reads the PDF too and masks it. It stops at classification, which is being built | Open the case: statement text, masked |
@@ -59,7 +59,7 @@ can appear in a different scenario in the offline dataset.
 ## On the screen
 
 - An approved or rejected case is closed, so it leaves all three tabs.
-- **Process case** reads and masks the attachments, then a yellow note says classification is not built. Say so.
+- **Process case** reads and masks the attachments, then a yellow note says classification is not built.
 - **Get file** on `original.eml` shows the private numbers. That is the protected original for staff.
 
 ## How one email flows
@@ -80,7 +80,7 @@ upload -> extract text -> classify -> search SOPs -> recommend -> draft -> a per
 | Rules | `modules/decisions/` | Plain if/else. No AI |
 | Review | `modules/cases/` | Who may decide, and the history |
 
-## Questions to expect
+## Limits
 
 - **Is all personal data masked?** No. Card, account, Aadhaar, PAN, OTP or PIN, `+91` phone numbers
   and email addresses are. Names, street addresses and 10-digit numbers without `+91` are not.

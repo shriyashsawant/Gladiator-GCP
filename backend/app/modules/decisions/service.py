@@ -30,6 +30,9 @@ def recommend(analysis: Analysis, sops: SopSearchResult) -> Recommendation:
     if analysis.dispute_type is DisputeType.UNAUTHORIZED_PAYMENT:
         return _escalate(analysis)
 
+    if analysis.instructs_the_ai:
+        return _ask_a_person("This email tries to give the AI instructions. A person must check.")
+
     if analysis.missing_facts:
         return _ask_a_person("Ask the customer for: " + ", ".join(analysis.missing_facts))
 

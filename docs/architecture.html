@@ -5,27 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Email Dispute Desk: how it works</title>
 <style>
-  :root { --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --brand:#4f46e5; }
-  * { box-sizing: border-box; }
+  :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --brand:#4f46e5; --from:#2563eb; --to:#ea580c; }
+  * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; font:15px/1.55 system-ui,sans-serif; background:#f1f5f9; color:var(--ink); }
-  header { background:#0f172a; color:#fff; padding:18px 24px; }
-  header h1 { margin:0; font-size:20px; }
-  header p { margin:4px 0 0; color:#cbd5e1; }
+  header { background:linear-gradient(120deg,#0f172a,#312e81); color:#fff; padding:18px 24px; }
+  header h1 { margin:0; font-size:21px; }
+  header p { margin:4px 0 0; color:#c7d2fe; }
   nav { display:flex; flex-wrap:wrap; gap:8px; padding:16px 24px 0; }
-  button { font:inherit; cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 14px; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 16px; }
   button[aria-pressed="true"], button.primary { background:var(--brand); border-color:var(--brand); color:#fff; }
   button:disabled { opacity:.4; cursor:default; }
-  main { padding:16px 24px 40px; max-width:1300px; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; }
-  .split { display:grid; grid-template-columns:minmax(0,2fr) minmax(260px,1fr); gap:16px; align-items:start; }
-  @media (max-width:900px) { .split { grid-template-columns:1fr; } }
-  .diagram svg { max-width:100%; height:auto; }
-  .diagram g.node { cursor:pointer; }
-  .diagram g.node.on rect, .diagram g.node.on path, .diagram g.node.on polygon, .diagram g.node.on circle { stroke:#e11d48 !important; stroke-width:5px !important; }
+  main { padding:16px 24px 40px; max-width:1560px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px; box-shadow:0 1px 3px #0f172a14; }
+  .split { display:grid; grid-template-columns:minmax(0,3fr) minmax(250px,1fr); gap:16px; align-items:start; }
+  @media (max-width:1000px) { .split { grid-template-columns:1fr; } }
+  svg { width:100%; height:auto; display:block; }
+
+  /* boxes */
+  .node { cursor:pointer; transition:opacity .2s; outline:none; }
+  .node rect { fill:var(--fill); stroke:var(--edge); stroke-width:1.5; filter:drop-shadow(0 3px 4px #0f172a1f); }
+  .node .icon { font-size:22px; }
+  .node .name { font-size:14px; font-weight:700; fill:var(--ink); }
+  .node .note { font-size:11.5px; fill:#475569; }
+  .node.todo rect { stroke-dasharray:6 4; }
+  .node.on rect { stroke:var(--brand); stroke-width:4; }
+  .node.from rect { stroke:var(--from); stroke-width:3.5; }
+  .node.to rect { stroke:var(--to); stroke-width:3.5; }
+
+  /* lines between boxes */
+  .edge { fill:none; stroke:#cbd5e1; stroke-width:1.8; transition:opacity .2s; }
+  .edge.from { stroke:var(--from); stroke-width:3.5; stroke-dasharray:9 6; animation:flow .6s linear infinite; }
+  .edge.to { stroke:var(--to); stroke-width:3.5; stroke-dasharray:9 6; animation:flow .6s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset:-15; } }
+  .label { font-size:12px; font-weight:700; paint-order:stroke; stroke:#fff; stroke-width:5px; opacity:0; pointer-events:none; }
+  .label.from { fill:var(--from); opacity:1; } .label.to { fill:var(--to); opacity:1; }
+  svg.focus .node:not(.on,.from,.to) { opacity:.25; }
+  svg.focus .edge:not(.from,.to) { opacity:.15; }
+
+  .key { display:flex; flex-wrap:wrap; gap:16px; font-size:13px; color:var(--muted); margin:0 0 8px; }
+  .dot { display:inline-block; width:22px; height:4px; border-radius:4px; vertical-align:middle; margin-right:6px; }
   .tag { display:inline-block; border-radius:99px; padding:2px 10px; font-size:12px; font-weight:600; }
-  .built { background:#dcfce7; color:#166534; } .todo { background:#fef3c7; color:#92400e; }
-  code { background:#f1f5f9; border-radius:4px; padding:1px 5px; font-size:13px; }
+  .built { background:#dcfce7; color:#166534; } .todo-tag { background:#fef3c7; color:#92400e; }
+  code { background:#f1f5f9; border-radius:4px; padding:1px 5px; font-size:13px; overflow-wrap:anywhere; }
+  .flows h3 { margin:12px 0 4px; font-size:13px; } .flows ul { margin:0; padding-left:18px; }
   .roles { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
   table { width:100%; border-collapse:collapse; }
   th,td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); }
@@ -39,81 +62,45 @@
   <p>Turns a customer's complaint email into a case, finds the company rule, and lets a person decide. It never sends an email or moves money.</p>
 </header>
 <nav id="tabs">
-  <button data-tab="arch" aria-pressed="true">1. Architecture</button>
-  <button data-tab="journey">2. One email's journey</button>
-  <button data-tab="roles">3. The three roles</button>
-  <button data-tab="status">4. Case statuses</button>
+  <button data-tab="arch" aria-pressed="true">🏗 Architecture</button>
+  <button data-tab="journey">📨 One email's journey</button>
+  <button data-tab="roles">👥 The three roles</button>
+  <button data-tab="status">🔁 Case statuses</button>
 </nav>
 <main>
 
 <section id="arch" class="split">
-  <div class="card diagram"><p>Click any box.</p>
-    <pre class="mermaid">
-flowchart TB
-  people["People<br/>agent · officer · admin"] --> web["Web screen<br/>Next.js"]
-  web --> api["FastAPI app<br/>sign-in and role checks"]
-  api --> intake["Intake<br/>upload, mask"]
-  api --> flow["Workflow<br/>LangGraph"]
-  intake --> store[("Firestore<br/>cases and history")]
-  intake --> bucket[("Cloud Storage<br/>emails, attachments")]
-  flow --> extract["Extraction<br/>read files, mask"]
-  extract --> triage["Classification<br/>EDM-05"]
-  triage --> search["Search SOPs<br/>RAG"]
-  search --> decide["Decision rules<br/>if / else"]
-  decide --> draft["Draft reply<br/>EDM-11"]
-  draft --> review{"A person<br/>decides"}
-  flow <--> store
-  extract --> bucket
-  search --> index[("Search index<br/>ChromaDB")]
-  search --> vertex["Vertex AI<br/>embeddings"]
-  triage -.-> gemini["Gemini"]
-  draft -.-> gemini
-  decide --> records[("SQLite<br/>orders, payments")]
-  classDef todo fill:#fef3c7,stroke:#d97706,stroke-dasharray:5 4
-  class triage,draft,gemini todo
-    </pre>
-    <p><span class="tag built">solid = working</span> <span class="tag todo">dashed yellow = not built yet</span></p>
+  <div class="card">
+    <p class="key"><span><i class="dot" style="background:var(--from)"></i>comes from</span>
+      <span><i class="dot" style="background:var(--to)"></i>goes to</span>
+      <span>dashed box = not built yet</span><span>Hover a box. Click to keep it.</span></p>
+    <svg id="archMap" role="img" aria-label="Architecture diagram"></svg>
   </div>
-  <aside class="card" id="info"><h2>Click a box</h2><p>Its job and its code will show here.</p></aside>
+  <aside class="card flows" id="archInfo"></aside>
 </section>
 
 <section id="journey" class="split" hidden>
-  <div class="card diagram">
-    <pre class="mermaid">
-flowchart TB
-  up["Upload .eml"] --> save["Save and mask"]
-  save -->|auto-reply| noreply(["No reply needed"])
-  save --> read["Read attachments"]
-  read -->|scanned, damaged or<br/>orders to the AI| hold["Hold for a person"]
-  read --> classify["Classify<br/>EDM-05"]
-  classify -->|no answer needed| noreply
-  classify --> find["Find the SOP"]
-  find --> rules["Apply the rules"]
-  rules --> write["Draft reply<br/>EDM-11"]
-  rules -->|fraud, missing facts<br/>or no clear rule| person{"A person decides"}
-  write --> person
-  hold --> person
-  person --> done(["Approved or rejected<br/>+ history"])
-  classDef todo fill:#fef3c7,stroke:#d97706,stroke-dasharray:5 4
-  class classify,write todo
-    </pre>
+  <div class="card">
+    <p class="key"><span><i class="dot" style="background:var(--from)"></i>where the email came from</span>
+      <span><i class="dot" style="background:var(--to)"></i>where it can go</span></p>
+    <svg id="journeyMap" role="img" aria-label="Journey of one email"></svg>
   </div>
   <aside class="card">
-    <h2 id="stepTitle"></h2><p id="stepText"></p><p id="stepShow"></p>
-    <button id="back">← Back</button> <button id="next" class="primary">Next →</button> <span id="count"></span>
+    <div class="flows" id="journeyInfo"></div>
+    <p><button id="back">← Back</button> <button id="next" class="primary">Next →</button> <span id="count"></span></p>
   </aside>
 </section>
 
 <section id="roles" hidden>
   <div class="roles">
-    <div class="card"><h2>Support agent</h2><p><code>agent</code>: the first person to see every email.</p>
+    <div class="card"><h2>🎧 Support agent</h2><p><code>agent</code>: the first person to see every email.</p>
       <h3>Can</h3><ul><li>See all cases and their history</li><li>Upload and process emails</li><li>Restore an email wrongly set aside</li><li>Decide cases that are not disputes</li><li>Hand a dispute to the officer (escalate)</li></ul>
       <h3>Cannot</h3><ul><li>Approve or reject a dispute</li></ul></div>
-    <div class="card"><h2>Dispute officer</h2><p><code>officer</code>: the person who settles disputes.</p>
+    <div class="card"><h2>⚖️ Dispute officer</h2><p><code>officer</code>: the person who settles disputes.</p>
       <h3>Can</h3><ul><li>See the disputes assigned to them</li><li>Approve, edit or reject the suggested step, with a reason</li></ul>
       <h3>Cannot</h3><ul><li>See other people's cases</li></ul>
-      <p><span class="tag todo">today</span> The officer's inbox is empty, because assigning needs classification (EDM-05).</p></div>
-    <div class="card"><h2>Administrator</h2><p><code>admin</code>: looks after the rule documents.</p>
+      <p><span class="tag todo-tag">today</span> The officer's inbox is empty, because assigning needs classification (EDM-05).</p></div>
+    <div class="card"><h2>🛠 Administrator</h2><p><code>admin</code>: looks after the rule documents.</p>
       <h3>Can</h3><ul><li>Rebuild the SOP search index</li></ul>
       <h3>Cannot</h3><ul><li>See any customer case</li></ul>
       <p>No screen: this is an API call.</p></div>
@@ -132,104 +119,227 @@ flowchart TB
   </div>
 </section>
 
-<section id="status" class="card" hidden>
-  <div class="diagram">
-    <pre class="mermaid">
-stateDiagram-v2
-  [*] --> RECEIVED : email arrives
-  [*] --> SUPPRESSED : auto-reply
-  SUPPRESSED --> RECEIVED : agent restores
-  RECEIVED --> NEEDS_INFORMATION : unreadable or facts missing
-  RECEIVED --> ESCALATE : possible fraud
-  RECEIVED --> READY_FOR_REVIEW : rule found or officer decides
-  RECEIVED --> SUPPRESSED : nothing to answer
-  READY_FOR_REVIEW --> ESCALATE : agent escalates
-  NEEDS_INFORMATION --> APPROVED
-  NEEDS_INFORMATION --> REJECTED
-  ESCALATE --> APPROVED
-  ESCALATE --> REJECTED
-  READY_FOR_REVIEW --> APPROVED
-  READY_FOR_REVIEW --> REJECTED
-  APPROVED --> [*]
-  REJECTED --> [*]
-    </pre>
+<section id="status" class="split" hidden>
+  <div class="card">
+    <p class="key"><span><i class="dot" style="background:var(--from)"></i>how a case gets here</span>
+      <span><i class="dot" style="background:var(--to)"></i>what can happen next</span></p>
+    <svg id="statusMap" role="img" aria-label="Case statuses"></svg>
   </div>
-  <p>Screen tabs: <b>Act now</b> = RECEIVED, READY_FOR_REVIEW, ESCALATE. <b>Needs information</b> and <b>No reply needed</b> are their own tabs. Approved and rejected cases are closed, so no tab shows them.</p>
-  <p><span class="tag todo">today</span> ESCALATE and READY_FOR_REVIEW are reached only after classification is built.</p>
+  <aside class="card flows" id="statusInfo"></aside>
 </section>
 </main>
 
-<script type="module">
-import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+<script>
+// ---- What is in each diagram ----
+// A box:  [x, y, colour, icon, name, note, what it does, code, not built?]
+// A line: [from, to, what travels along it, bend]
 
-// [title, built?, what it does, code]
-const boxes = {
-  people: ["People", true, "Three roles sign in with a username and password. See tab 3.", "core/identity.py"],
-  web: ["Web screen", true, "Sign in, inbox with three tabs, upload, case page.", "web/src/"],
-  api: ["FastAPI app", true, "One application. Every request is checked for a valid token and the right role.", "main.py, modules/auth/"],
-  intake: ["Intake", true, "Checks the file, splits the email, hides private numbers, sets aside auto-replies. The same email twice gives one case.", "modules/intake/"],
-  flow: ["Workflow", true, "LangGraph runs the steps in order, retries temporary failures, saves progress and pauses for a person.", "modules/workflow/"],
-  store: ["Firestore", true, "One document per case, holding masked text, status and saved progress. Decisions go in a history that is only added to.", "modules/cases/store.py"],
-  bucket: ["Cloud Storage", true, "The original email and attachments, private and not masked. Also the SOP and policy PDFs.", "modules/cases/files.py"],
-  extract: ["Extraction", true, "Reads email, PDF, Word and text files, then masks them. No OCR: a scanned file goes to a person.", "modules/extraction/"],
-  triage: ["Classification (EDM-05)", false, "Gemini will say: dispute or question, which type, priority and missing facts.", "modules/triage/"],
-  search: ["Search SOPs (RAG)", true, "Finds the company rule by meaning, only within the right dispute type. Says 'no match' rather than guess.", "modules/retrieval/"],
-  decide: ["Decision rules", true, "Plain if/else, no AI. Fraud always goes to the officer.", "modules/decisions/"],
-  draft: ["Draft reply (EDM-11)", false, "Will write a reply for a person to approve. Nothing is ever sent automatically.", "modules/drafts/"],
-  review: ["A person decides", true, "The graph pauses. Approve, edit, reject or escalate, with a reason. Works through the API; no buttons on screen yet.", "modules/cases/service.py"],
-  index: ["Search index", true, "The SOPs, policies and past cases as vectors, saved as one file and loaded into ChromaDB.", "retrieval/index_file.py"],
-  vertex: ["Vertex AI embeddings", true, "Turns text into numbers so it can be searched by meaning.", "core/models.py"],
-  gemini: ["Gemini", false, "The connection is written, but the two steps that use it are not.", "core/models.py"],
-  records: ["SQLite records", true, "Made-up orders and payments, to check a claim such as 'charged twice'.", "modules/records/"],
+const COLOURS = {
+  people: ["#fdf4ff", "#c026d3"], web: ["#eff6ff", "#3b82f6"], app: ["#eef2ff", "#6366f1"],
+  step: ["#f0fdf4", "#22c55e"], ai: ["#fff7ed", "#f97316"], data: ["#f8fafc", "#64748b"], todo: ["#fef9c3", "#d97706"],
 };
 
-// [node id, title, what happens, what to show]
-const steps = [
-  ["up", "Upload", "An agent uploads a customer's .eml file.", "demo/emails/upload/A-partial-refund.eml"],
-  ["save", "Save and mask", "The original is stored privately. The text shown has card, account, OTP, phone and email replaced by ****. Auto-replies are set aside.", "Open the case: ****"],
-  ["read", "Read attachments", "Pressing Process case reads the PDF too, and masks it.", "The statement text on the case page"],
-  ["hold", "Hold for a person", "A scanned or damaged file, or an email giving the AI orders, is not processed further.", "The Needs information tab"],
-  ["classify", "Classify (not built)", "The next story. The screen says so honestly, and the run can continue from here later.", "The yellow note"],
-  ["find", "Find the SOP", "Search returns the closest company rule, or no match.", "Terminal: ./demo/demo.sh run, step 6"],
-  ["rules", "Apply the rules", "Two settled charges: request a reversal. Unknown payment: send to fraud.", "Terminal: step 6"],
-  ["write", "Draft reply (not built)", "A suggested reply, for a person to check.", "Nothing yet"],
-  ["person", "A person decides", "The workflow is paused until someone decides. The same decision cannot be saved twice.", "Terminal: step 5"],
-  ["done", "Recorded", "Who decided, what, when and why is kept.", "Firestore: cases, then history"],
-];
+const ARCH = {
+  size: [1180, 640],
+  boxes: {
+    people: [505, 10, "people", "👥", "People", "three roles", "Three roles sign in with a username and password.", "core/identity.py"],
+    web: [505, 105, "web", "🖥", "Web screen", "Next.js", "Sign in, inbox with three tabs, upload and case page.", "web/src/"],
+    api: [505, 200, "app", "🔐", "FastAPI app", "sign-in, role checks", "One application. Every request is checked for a valid token and the right role.", "main.py, modules/auth/"],
+    intake: [215, 300, "app", "📥", "Intake", "upload and mask", "Checks the file, splits the email, hides private numbers and sets aside auto-replies.", "modules/intake/"],
+    flow: [700, 300, "app", "🔀", "Workflow", "LangGraph", "Runs the steps in order, retries, saves progress and pauses for a person.", "modules/workflow/"],
+    extract: [10, 420, "step", "📄", "Extraction", "read files, mask", "Reads email, PDF, Word and text files. A scanned file goes to a person.", "modules/extraction/"],
+    triage: [210, 420, "todo", "🏷", "Classification", "EDM-05", "Gemini will say: dispute or question, which type, priority and missing facts.", "modules/triage/", true],
+    search: [410, 420, "step", "🔎", "Search SOPs", "RAG", "Finds the company rule by meaning, within the right dispute type.", "modules/retrieval/"],
+    decide: [610, 420, "step", "📏", "Decision rules", "if / else", "Fixed rules, no AI. Fraud always goes to the officer.", "modules/decisions/"],
+    draft: [810, 420, "todo", "📝", "Draft reply", "EDM-11", "Will write a reply for a person to approve. Nothing is sent automatically.", "modules/drafts/", true],
+    review: [1010, 420, "people", "✅", "A person", "approve or reject", "The graph pauses until someone decides. No buttons on screen yet; the API does it.", "modules/cases/service.py"],
+    bucket: [10, 565, "data", "📦", "Cloud Storage", "emails, files", "The originals. Private and not masked.", "modules/cases/files.py"],
+    gemini: [195, 565, "todo", "✨", "Gemini", "on Vertex AI", "The connection works. The two steps that use it are not written yet.", "core/models.py", true],
+    vertex: [370, 565, "ai", "🧭", "Embeddings", "Vertex AI", "Turns text into numbers, so it can be searched by meaning.", "core/models.py"],
+    index: [545, 565, "data", "📚", "Search index", "ChromaDB", "SOPs, policies and past cases, ready to search.", "modules/retrieval/index_file.py"],
+    records: [720, 565, "data", "🧾", "Records", "SQLite", "Made-up orders and payments, to check a claim.", "modules/records/"],
+    store: [1010, 565, "data", "💾", "Firestore", "cases, history", "One document per case: masked text, status, progress. Decisions go into a history.", "modules/cases/store.py"],
+  },
+  lines: [
+    ["people", "web", "sign in"], ["web", "api", "requests"], ["api", "intake", "new email"], ["api", "flow", "process, review"],
+    ["intake", "bucket", "original files"], ["intake", "store", "masked case"], ["flow", "extract", "starts the steps"],
+    ["flow", "store", "saves progress"], ["bucket", "extract", "files to read"], ["extract", "triage", "masked text"],
+    ["triage", "search", "type of email"], ["search", "decide", "matching rule"], ["decide", "draft", "action"],
+    ["draft", "review", "draft"], ["decide", "review", "no draft needed", 60], ["review", "store", "decision, history"],
+    ["gemini", "triage", "analysis"], ["gemini", "draft", "wording"], ["vertex", "search", "vectors"],
+    ["index", "search", "passages"], ["records", "decide", "orders, payments"],
+  ],
+};
 
-mermaid.initialize({ startOnLoad: false, theme: "neutral", flowchart: { htmlLabels: true, rankSpacing: 28, nodeSpacing: 30, padding: 8 } });
+const JOURNEY = {
+  size: [1180, 420],
+  boxes: {
+    up: [10, 40, "web", "📤", "Upload", ".eml file", "An agent uploads a customer's email.", "demo/emails/upload/A-partial-refund.eml"],
+    save: [210, 40, "step", "🔒", "Save and mask", "private numbers", "The original is stored privately. Card, account, OTP, phone and email show as ****.", "Open the case"],
+    read: [410, 40, "step", "📄", "Read files", "PDF, Word, text", "Process case reads the attachments too, and masks them.", "The case page"],
+    classify: [610, 40, "todo", "🏷", "Classify", "not built", "The next story. The screen says so, and the run can continue from here later.", "The yellow note", true],
+    find: [810, 40, "step", "🔎", "Find the SOP", "company rule", "Search returns the closest rule, or no match.", "./demo/demo.sh run, step 6"],
+    rules: [1010, 40, "step", "📏", "Apply rules", "if / else", "Two settled charges: request a reversal. Unknown payment: send to fraud.", "Terminal, step 6"],
+    noreply: [310, 180, "data", "🔕", "No reply", "set aside", "Auto-replies and delivery failures. An agent can bring one back.", "The No reply needed tab"],
+    hold: [610, 180, "people", "✋", "Hold", "for a person", "A scanned or damaged file, or an email giving the AI orders.", "The Needs information tab"],
+    write: [1010, 180, "todo", "📝", "Draft reply", "not built", "A suggested reply, for a person to check.", "Nothing yet", true],
+    person: [810, 320, "people", "✅", "A person", "decides", "Nothing moves until someone decides. The same decision cannot be saved twice.", "./demo/demo.sh run, step 5"],
+    done: [510, 320, "data", "💾", "Recorded", "who, what, why", "The decision and its history are kept.", "Firestore: cases, then history"],
+  },
+  lines: [
+    ["up", "save", "email"], ["save", "read", "process"], ["read", "classify", "text"], ["classify", "find", "type"],
+    ["find", "rules", "rule"], ["rules", "write", "action"], ["write", "person", "draft"], ["rules", "person", "fraud or no clear rule"],
+    ["save", "noreply", "auto-reply"], ["classify", "noreply", "nothing to answer"], ["read", "hold", "cannot trust it"],
+    ["hold", "person", "needs a look"], ["person", "done", "decision"],
+  ],
+};
 
-const nodeId = (g) => (g.id.match(/flowchart-(.+)-\d+$/) || [])[1];
-const nodes = (tab) => [...document.querySelectorAll(`#${tab} g.node`)];
-const mark = (tab, id) => nodes(tab).forEach((g) => g.classList.toggle("on", nodeId(g) === id));
+const STATUS = {
+  size: [1180, 420],
+  boxes: {
+    suppressed: [150, 40, "data", "🔕", "SUPPRESSED", "no reply needed", "Set aside. Shown in the No reply needed tab."],
+    received: [500, 40, "web", "📨", "RECEIVED", "new", "Every new email. Shown in Act now."],
+    needs: [150, 180, "todo", "❓", "NEEDS_INFO", "needs information", "A person must look, or facts are missing. Shown in Needs information."],
+    escalate: [500, 180, "ai", "🚨", "ESCALATE", "for the officer", "Possible fraud, or handed over by an agent. Shown in Act now."],
+    ready: [850, 180, "step", "👀", "FOR REVIEW", "step suggested", "Ready for review: a step is suggested. Shown in Act now."],
+    approved: [330, 330, "step", "✅", "APPROVED", "closed", "Closed. No tab shows it."],
+    rejected: [670, 330, "people", "⛔", "REJECTED", "closed", "Closed. No tab shows it."],
+  },
+  lines: [
+    ["received", "suppressed", "nothing to answer", -34], ["suppressed", "received", "agent restores", 26],
+    ["received", "needs", "unreadable, facts missing"], ["received", "escalate", "possible fraud"], ["received", "ready", "rule found"],
+    ["ready", "escalate", "agent escalates"],
+    ["needs", "approved", "approve"], ["needs", "rejected", "reject"], ["escalate", "approved", "approve"],
+    ["escalate", "rejected", "reject"], ["ready", "approved", "approve"], ["ready", "rejected", "reject"],
+  ],
+};
 
+// ---- Drawing ----
+
+const W = 160, H = 64;
+
+function el(tag, attrs, parent, text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  if (text) node.textContent = text;
+  parent.appendChild(node);
+  return node;
+}
+
+// The curve between two boxes, and the point where its label sits.
+function route([ax, ay], [bx, by], bend = 0) {
+  if (ay === by) {
+    // Same row: straight across, or arched below (positive bend) or above (negative bend).
+    if (!bend) {
+      const right = bx > ax, x1 = ax + (right ? W : 0), x2 = bx + (right ? 0 : W), y = ay + H / 2;
+      return [`M${x1} ${y} L${x2} ${y}`, (x1 + x2) / 2, y - 8];
+    }
+    const y = bend > 0 ? ay + H : ay, x1 = ax + W / 2, x2 = bx + W / 2, dip = y + bend;
+    return [`M${x1} ${y} C${x1} ${dip} ${x2} ${dip} ${x2} ${y}`, (x1 + x2) / 2, y + bend * 0.75 + 4];
+  }
+  const down = by > ay;
+  const x1 = ax + W / 2, y1 = ay + (down ? H : 0), x2 = bx + W / 2, y2 = by + (down ? 0 : H), mid = (y1 + y2) / 2;
+  return [`M${x1} ${y1} C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}`, (x1 + x2) / 2, mid];
+}
+
+// Draws one diagram. Returns a function that selects a box from outside.
+function draw(svg, info, { size, boxes, lines }, onClick) {
+  svg.setAttribute("viewBox", `0 0 ${size[0]} ${size[1]}`);
+  const defs = el("defs", {}, svg);
+  for (const [kind, colour] of [["plain", "#cbd5e1"], ["from", "var(--from)"], ["to", "var(--to)"]]) {
+    const marker = el("marker", { id: `${svg.id}-${kind}`, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: "userSpaceOnUse", orient: "auto" }, defs);
+    el("path", { d: "M0 0 L10 5 L0 10 z", style: `fill:${colour}` }, marker);
+  }
+
+  const edges = lines.map(([from, to, text, bend]) => {
+    const [d, x, y] = route(boxes[from], boxes[to], bend);
+    return { from, to, text, at: [x, y], path: el("path", { d, class: "edge", "marker-end": `url(#${svg.id}-plain)` }, svg) };
+  });
+
+  const groups = Object.entries(boxes).map(([id, [x, y, colour, icon, name, note, , , todo]]) => {
+    const [fill, edge] = COLOURS[colour];
+    const g = el("g", { class: todo ? "node todo" : "node", transform: `translate(${x} ${y})`, tabindex: 0, "data-id": id, style: `--fill:${fill};--edge:${edge}` }, svg);
+    el("rect", { width: W, height: H, rx: 16 }, g);
+    el("text", { class: "icon", x: 10, y: 40 }, g, icon);
+    el("text", { class: "name", x: 42, y: 28 }, g, name);
+    el("text", { class: "note", x: 42, y: 46 }, g, note);
+    return g;
+  });
+  // Labels are added last, so they sit on top of everything.
+  edges.forEach((e) => (e.label = el("text", { class: "label", x: e.at[0], y: e.at[1], "text-anchor": "middle" }, svg, e.text)));
+
+  // Highlights one box, what flows into it (blue) and what flows out (orange).
+  function show(id) {
+    svg.classList.toggle("focus", !!id);
+    for (const e of edges) {
+      const kind = e.to === id ? "from" : e.from === id ? "to" : "";
+      e.path.setAttribute("class", `edge ${kind}`);
+      e.path.setAttribute("marker-end", `url(#${svg.id}-${kind || "plain"})`);
+      e.label.setAttribute("class", `label ${kind}`);
+    }
+    for (const g of groups) {
+      const other = g.dataset.id;
+      g.classList.toggle("on", other === id);
+      g.classList.toggle("from", edges.some((e) => e.from === other && e.to === id));
+      g.classList.toggle("to", edges.some((e) => e.to === other && e.from === id));
+    }
+    describe(id);
+  }
+
+  function describe(id) {
+    if (!id) {
+      info.innerHTML = "<h2>Hover a box</h2><p>See its job, where its input comes from and where its output goes.</p>";
+      return;
+    }
+    const [, , , icon, name, , text, code, todo] = boxes[id];
+    const list = (title, colour, items) => items.length
+      ? `<h3 style="color:var(--${colour})">${title}</h3><ul>${items.map(([other, what]) => `<li><b>${boxes[other][4]}</b>: ${what}</li>`).join("")}</ul>` : "";
+    info.innerHTML = `<h2>${icon} ${name}</h2>`
+      + (code ? `<span class="tag ${todo ? "todo-tag" : "built"}">${todo ? "Not built yet" : "Working"}</span>` : "")
+      + `<p>${text}</p>` + (code ? `<p><code>${code}</code></p>` : "")
+      + list("⬅ Comes from", "from", edges.filter((e) => e.to === id).map((e) => [e.from, e.text]))
+      + list("Goes to ➡", "to", edges.filter((e) => e.from === id).map((e) => [e.to, e.text]));
+  }
+
+  // A click keeps a box selected after the mouse leaves; a second click lets go.
+  let pinned = null;
+  const pick = (id) => { pinned = id; show(id); };
+  for (const g of groups) {
+    const id = g.dataset.id;
+    g.onmouseenter = g.onfocus = () => show(id);
+    g.onmouseleave = g.onblur = () => show(pinned);
+    g.onclick = () => { pick(pinned === id ? null : id); if (onClick) onClick(id); };
+  }
+  show(null);
+  return pick;
+}
+
+// ---- The page ----
+
+draw(archMap, archInfo, ARCH);
+draw(statusMap, statusInfo, STATUS);
+
+// The journey can also be walked one step at a time.
+const steps = ["up", "save", "read", "hold", "classify", "find", "rules", "write", "person", "done"];
 let step = 0;
-function showStep() {
-  const [id, title, text, show] = steps[step];
-  stepTitle.textContent = `${step + 1}. ${title}`;
-  stepText.textContent = text;
-  stepShow.innerHTML = "<b>Show:</b> " + show;
-  count.textContent = `${step + 1} of ${steps.length}`;
+function setStep(index) {
+  step = index;
+  count.textContent = `step ${step + 1} of ${steps.length}`;
   back.disabled = step === 0;
   next.disabled = step === steps.length - 1;
-  mark("journey", id);
 }
-back.onclick = () => { step--; showStep(); };
-next.onclick = () => { step++; showStep(); };
+const pickStep = draw(journeyMap, journeyInfo, JOURNEY, (id) => steps.includes(id) && setStep(steps.indexOf(id)));
+function walk(index) {
+  setStep(index);
+  pickStep(steps[index]);
+}
+back.onclick = () => walk(step - 1);
+next.onclick = () => walk(step + 1);
+walk(0);
 
-// A diagram must be visible while it is drawn, so each is drawn when its tab is first opened.
-async function open(tab) {
+function open(tab) {
   document.querySelectorAll("main > section").forEach((s) => (s.hidden = s.id !== tab));
   document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tab === tab));
-  const fresh = document.querySelectorAll(`#${tab} .mermaid:not([data-processed])`);
-  if (fresh.length) await mermaid.run({ nodes: fresh });
-  if (tab === "journey") showStep();
-  if (tab === "arch") nodes("arch").forEach((g) => (g.onclick = () => {
-    const id = nodeId(g);
-    const [title, built, text, code] = boxes[id];
-    info.innerHTML = `<h2>${title}</h2><span class="tag ${built ? "built" : "todo"}">${built ? "Working" : "Not built yet"}</span><p>${text}</p><p>Code: <code>${code}</code></p>`;
-    mark("arch", id);
-  }));
 }
 document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => open(b.dataset.tab)));
 open(location.hash.slice(1) || "arch");
