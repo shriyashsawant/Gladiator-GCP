@@ -7,6 +7,7 @@ export type CaseRecord = {
   sender: string;
   subject: string;
   body: string;
+  extracted_attachments?: { name: string; text: string }[];
   status: CaseStatus;
   version: number;
   image_refs: string[];
