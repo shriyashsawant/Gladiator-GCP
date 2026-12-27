@@ -1,3 +1,5 @@
+"""Who is calling: the three roles, the sign-in token and the role check on each request."""
+
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum

@@ -1,3 +1,5 @@
+"""The sign-in address."""
+
 from fastapi import APIRouter, Depends
 
 from app.core.settings import Settings, get_settings

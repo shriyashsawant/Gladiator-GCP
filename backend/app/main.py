@@ -1,3 +1,5 @@
+"""Starts the application: connects the routers, loads the records and serves the web page."""
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path

@@ -1,3 +1,4 @@
+// The page frame shared by every screen.
 import type { ReactNode } from "react";
 
 import { Providers } from "./providers";

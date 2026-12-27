@@ -1,3 +1,4 @@
+// The three tabs and the list of cases.
 import type { CaseRecord, InboxTab } from "./types";
 import { inboxTabs } from "./types";
 import { deadlineLabel, inTab, sortCases } from "./inbox-rules";

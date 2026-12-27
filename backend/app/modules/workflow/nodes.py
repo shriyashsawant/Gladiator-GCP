@@ -1,3 +1,5 @@
+"""One small function for each step of the graph."""
+
 from langgraph.types import interrupt
 
 from app.core.identity import User

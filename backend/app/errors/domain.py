@@ -1,3 +1,5 @@
+"""The application's own error, and the one for a step not built yet."""
+
 from app.errors.codes import ErrorCode
 
 

@@ -1,3 +1,5 @@
+"""What the model says about an email. The rules act on these fields."""
+
 from datetime import datetime
 from enum import StrEnum
 

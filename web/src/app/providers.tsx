@@ -1,3 +1,4 @@
+// Gives every screen the same data cache.
 "use client";
 
 import { QueryClientProvider } from "@tanstack/react-query";

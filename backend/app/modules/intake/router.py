@@ -1,3 +1,5 @@
+"""Addresses that bring in a typed email, an .eml file or an extra document."""
+
 from fastapi import APIRouter, Depends, File, UploadFile
 
 from app.core.identity import Role, User, require

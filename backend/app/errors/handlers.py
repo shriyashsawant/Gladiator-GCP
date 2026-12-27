@@ -1,3 +1,5 @@
+"""Turns errors into replies that never repeat what the customer sent."""
+
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
