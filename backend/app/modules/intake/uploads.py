@@ -16,12 +16,12 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from app.core.identity import User
+from app.core.masking import mask
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 from app.modules.cases import files
-from app.modules.cases.schemas import Case, NewCase
-from app.modules.cases.service import require_owner
-from app.modules.cases.store import get_store
+from app.modules.cases.schemas import DECIDED, Case, NewCase
+from app.modules.cases.service import find, require_owner
 from app.modules.intake import service
 from app.modules.workflow import service as workflow
 
@@ -67,11 +67,9 @@ def add_document(case_id: str, user: User, name: str, data: bytes) -> None:
         message = "Only PDF, DOCX, text and image files are accepted."
         raise AppError(ErrorCode.INVALID_INPUT, message, 422)
 
-    case = get_store().get(case_id)
-    if case is None:
-        raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
+    case = find(case_id)
     require_owner(case, user)
-    if case["status"] in workflow.DECIDED:
+    if case["status"] in DECIDED:
         raise AppError(ErrorCode.ALREADY_PROCESSED, "A decided case takes no new files.", 409)
 
     stored = stored_name(name, data)
@@ -113,7 +111,7 @@ def _attachments(message: EmailMessage) -> tuple[dict[str, bytes], list[str]]:
         if len(kept) < MAX_ATTACHMENTS and len(data) <= MAX_BYTES and is_allowed(name, data):
             kept[stored_name(name, data)] = data
         else:
-            skipped.append(service.mask(name))
+            skipped.append(mask(name))
     return kept, skipped
 
 

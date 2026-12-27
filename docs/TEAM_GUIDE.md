@@ -15,7 +15,7 @@ says `not_built("EDM-..")` is waiting for you.
 
 ## What gets saved, and where
 **Everything the app saves goes to Firestore.** Uploaded files go to Cloud Storage. SQLite (orders,
-payments, demo users) and ChromaDB (SOPs, policies, past cases) are only read by the case flow.
+payments) and ChromaDB (SOPs, policies, past cases) are only read by the case flow.
 
 | | What it is | Where | Kept? |
 |---|---|---|---|

@@ -152,5 +152,6 @@ def get_case(case_id: str) -> CaseDetail:
 
 
 def open_case(case_id: str, user: User) -> CaseDetail:
-    require_viewer(find(case_id), user)
-    return get_case(case_id)
+    case = find(case_id)
+    require_viewer(case, user)
+    return CaseDetail.model_validate(case)

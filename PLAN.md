@@ -21,7 +21,7 @@ action and records a human decision. Nothing is sent to customers and no money m
 | Model | `gemini-3.5-flash-lite` (location `global`); optional free-tier key as fallback, synthetic data only |
 | Files and images | Cloud Storage |
 | Cases, reviews, history | Firestore |
-| Orders, payments, users | SQLite, reference data rebuilt with each deployment; the app records nothing in it |
+| Orders, payments | SQLite, reference data rebuilt with each deployment; the app records nothing in it |
 | Sign-in | Our own login with JWT |
 | Deployment | Cloud Run, set up in the GCP console |
 
@@ -59,7 +59,7 @@ Example: "I was charged twice".
 |---|---|---|
 | Cloud Storage | `cases/DSP-00001/original.eml` and its attachments | Large, opened only when needed |
 | Firestore | Cleaned text, category, priority, `act_by`, reasons, status, SOP, history | The app writes it, so it must survive restarts |
-| SQLite | Order ORD-900001, payment PAY-000001, demo users | Read-only facts to check against |
+| SQLite | Order ORD-900001, payment PAY-000001 | Read-only facts to check against |
 | ChromaDB | SOP-PAY-04, policy POL-01, similar past cases, as vectors | Found by meaning, not exact words |
 
 - The raw `.eml` is private and unmasked. Use synthetic mail only; the model sees only masked text.
@@ -156,7 +156,7 @@ story is later: Abhishek provides a simple case store. Sign-in is already in the
 | 5 | Scenarios replayed, results and limits written down | Om, everyone |
 
 Faizan's story 3 includes a **Restore** button: it brings back an email wrongly marked as needing
-no reply. There are no user-management screens; the three demo users are created by the app.
+no reply. There are no user-management screens; the three demo users are fixed, with passwords from the settings.
 
 ## Later, if time allows
 Not part of Sprint 1.

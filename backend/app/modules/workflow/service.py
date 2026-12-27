@@ -7,7 +7,7 @@ from app.core.identity import User
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 from app.modules.cases import files
-from app.modules.cases.schemas import CaseStatus, Review
+from app.modules.cases.schemas import DECIDED, CaseStatus, Review
 from app.modules.cases.service import require_owner
 from app.modules.cases.store import Busy
 from app.modules.decisions.schemas import Recommendation
@@ -16,7 +16,6 @@ from app.modules.workflow.graph import build_graph
 
 # Longer than Cloud Run's request timeout (set to 120s), so a run cannot outlive its lock.
 LOCK_SECONDS = 300
-DECIDED = (CaseStatus.APPROVED, CaseStatus.REJECTED)
 
 
 def _thread(case_id: str) -> RunnableConfig:

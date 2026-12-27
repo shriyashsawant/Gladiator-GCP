@@ -14,14 +14,11 @@ from unstructured.partition.docx import partition_docx
 from unstructured.partition.html import partition_html
 from unstructured.partition.text import partition_text
 
-from app.errors.codes import ErrorCode
-from app.errors.domain import AppError
+from app.core.masking import mask
 from app.modules.cases import files
-from app.modules.cases.store import get_store
-from app.modules.extraction.masking import mask
+from app.modules.cases.service import find
 from app.modules.extraction.schemas import Extraction, TextElement
 
-IMAGES = (".png", ".jpg", ".jpeg", ".webp")  # kept for a person, never read
 # Text that tries to give the AI orders.
 INSTRUCTIONS = re.compile(
     r"ignore (all |the )?(previous|above) instructions|refund immediately"
@@ -110,12 +107,10 @@ def _read_file(case_id: str, path: str) -> tuple[list[TextElement], list[str]]:
 
 
 def extract(case_id: str) -> Extraction:
-    case = get_store().get(case_id)
-    if case is None:
-        raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
-
+    case = find(case_id)
     paths = case.get("files") or [files.path_of(case_id, "message.txt")]
-    images = [path for path in paths if Path(path).suffix.lower() in IMAGES]
+    # Images are kept for a person to look at, never read.
+    images = [path for path in paths if Path(path).suffix.lower() in files.IMAGES]
 
     # Each result is (masked text, problems). The subject often says what the body does not.
     results = []
