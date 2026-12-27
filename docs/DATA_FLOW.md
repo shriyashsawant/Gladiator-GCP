@@ -30,7 +30,7 @@ The rule: what the app cannot rebuild from files in the repository goes to Fires
 | `sops` | SOP, policy, past cases found | Graph |
 | `recommendation` | action, reason, source IDs | Graph |
 | `draft` | reply text | Graph |
-| `assigned_to` | `officer` | Abhishek |
+| `assigned_to` | `officer` for a dispute | Graph |
 | `checkpoint` | `{"kind": "msgpack", "data": <bytes>}` or `null` | Graph |
 
 ### `cases/{case_id}/history/{id}`: one document per decision
@@ -45,9 +45,9 @@ case = get_store().get("DSP-00001")                          # dict, or None
 get_store().write("DSP-00001", {"assigned_to": "officer"})   # replaces only the fields named
 ```
 Locally (`APP_ENV=local`) this is a dictionary in memory and is lost on restart. With `staging` or
-`prod` it is Firestore. **It has not been run against real Firestore yet.**
+`prod` it is Firestore. It has been run against real Firestore.
 
-Lists and the decision transaction are not written yet (Abhishek). Use the Firestore client directly:
+A list query and a decision transaction look like this with the Firestore client:
 ```python
 from google.cloud import firestore
 
@@ -181,7 +181,7 @@ To browse it: `sqlite3 /tmp/edm.db "select * from payments limit 5"`.
 **On GCP:** nothing to create. Cloud SQL is not used. Each Cloud Run instance builds its own copy.
 
 ## 6. ChromaDB
-Runs inside the app; no server. It finds text by meaning. **Not written yet** (Vanik).
+Runs inside the app; no server. It finds text by meaning. The SOP index is built by `retrieval.service.reindex()`; search is story 08.
 
 | Collection | Built from | id | metadata |
 |---|---|---|---|

@@ -22,7 +22,8 @@ def after_analyze(state: CaseState) -> str:
     found = state["analysis"]
     noise = found.category is Category.NON_ACTIONABLE
     sure = not found.uncertain and found.priority is not Priority.HIGH  # a risk is never dropped
-    return "suppress" if noise and sure else "retrieve"
+    keep = state.get("restored")
+    return "suppress" if noise and sure and not keep else "retrieve"
 
 
 def after_recommend(state: CaseState) -> str:
