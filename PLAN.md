@@ -85,7 +85,8 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> review
                 |       +-> suppress (noise)    +-> review (needs information, or escalate)
                 +-> hold (needs a person)
 ```
-- Submitting an email runs the graph; calling process runs it again after a failure.
+- After an email is submitted and its files are uploaded, the screen calls process, which runs the
+  graph. Calling it again after a failure continues from the checkpoint.
 - `extract` reads the text, masks card numbers and runs the safety checks (size, type, instructions
   aimed at the AI), so unmasked text never reaches Firestore.
 - A case is one Firestore document, `cases/{id}`, holding its readable fields and LangGraph's
@@ -128,7 +129,8 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> review
 - Code also checks for risk words, whatever Gemini says: lawyer, court, ombudsman, fraud,
   unauthorised, data breach, press or social media threats. These make the case HIGH, with no draft.
 - Confidence below 0.65 means unclear: no draft.
-- A SOP match below 0.25 similarity (1 minus cosine distance) is weak. Tune it on our own data.
+- A weak SOP match gets no draft. The cut-off (1 minus cosine distance) is tuned on our own data:
+  0.25 is too low for this embedding model, since an unrelated question scored 0.48.
 - A detail that is not in the mail stays empty and is listed in `missing_facts`. Never invent one.
 
 ## 4. Sprint 1: who does what (5 days, 15 stories, 25 points)
@@ -174,13 +176,13 @@ Not part of Sprint 1.
   and reply rules need two.
 - Release by pull request: `dev` to `staging`, then `staging` to `main`. Nobody pushes to these three.
 - Run `make check` before pushing; GitHub Actions runs the same checks on each pull request. Keep functions under 30 lines and files under 200.
-- Add your own libraries when your story needs them: `unstructured` (Pankaj), a local embedding
-  package (Vanik), `google-cloud-firestore`, `google-cloud-storage` (Abhishek).
+- Add your own libraries to `backend/pyproject.toml` when your story needs them.
+- `cases/store.py` and `cases/files.py` are the shared storage that any module may use.
 
 ## 6. Start
 ```bash
 make setup    # Python 3.12 or 3.13, Node 22. Pick one with: make setup PY=python3.13
-cp .env.example .env   # then fill in the two values
+cp .env.example .env   # then fill in JWT_SECRET and the three passwords
 make run      # API on http://127.0.0.1:8000/docs
 make check
 cd web && npm run dev
