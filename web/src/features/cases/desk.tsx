@@ -8,7 +8,7 @@ import type { CaseRecord, InboxTab } from "./types";
 import { Inbox } from "./inbox";
 import { CaseDetail } from "./case-detail";
 
-type Action = { kind: "process" } | { kind: "restore"; reason: string };
+type Action = { kind: "upload"; file: File } | { kind: "process" } | { kind: "restore"; reason: string };
 
 export function Desk({ session }: { session: Session }) {
   const client = useQueryClient();
@@ -29,21 +29,29 @@ export function Desk({ session }: { session: Session }) {
     retry: false,
   });
 
-  // ---- Changing: process or restore the open case ----
+  // ---- Changing: upload an email, or process or restore the open case ----
 
   const action = useMutation({
-    mutationFn: (request: Action) =>
-      api(`/cases/${selected}/${request.kind}`, session.token, {
+    mutationFn: (request: Action) => {
+      if (request.kind === "upload") {
+        const form = new FormData();
+        form.append("file", request.file);
+        return api<CaseRecord>("/cases/eml", session.token, { method: "POST", body: form });
+      }
+      return api<CaseRecord>(`/cases/${selected}/${request.kind}`, session.token, {
         method: "POST",
         body: request.kind === "restore" ? JSON.stringify({ reason: request.reason }) : undefined,
-      }),
-    onSuccess: (_, request) => {
+      });
+    },
+    onSuccess: (result, request) => {
+      if (request.kind === "upload") setSelected(result.case_id);
       if (request.kind === "restore") {
         setSelected(null);
         setTab("Act now");
       }
-      return client.invalidateQueries({ queryKey: ["cases"] });
     },
+    // Read again even after an error: a failed run still saves the text it has read.
+    onSettled: () => client.invalidateQueries({ queryKey: ["cases"] }),
   });
 
   function open(id: string | null) {
@@ -58,7 +66,7 @@ export function Desk({ session }: { session: Session }) {
   return (
     <>
       {action.isSuccess && <p role="status" className="mt-4 text-green-800">
-        {action.variables.kind === "restore" ? "Case restored." : "Case processed."}
+        {{ upload: "Email uploaded.", process: "Case processed.", restore: "Case restored." }[action.variables.kind]}
       </p>}
       {action.error && <p role="alert" className="mt-4 text-red-700">{action.error.message}</p>}
 
@@ -69,6 +77,15 @@ export function Desk({ session }: { session: Session }) {
         {selected && <button className="button-secondary ml-2" onClick={() => open(null)}>Back to inbox</button>}
       </div>}
 
+      {!selected && list.data && <label className="button-primary mt-6 inline-block cursor-pointer">
+        {action.isPending ? "Uploading…" : "Upload email (.eml)"}
+        <input type="file" accept=".eml" className="sr-only" disabled={action.isPending}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = ""; // so the same file can be chosen again
+            if (file) action.mutate({ kind: "upload", file });
+          }} />
+      </label>}
       {!selected && list.data && <Inbox cases={list.data} tab={tab} onTab={setTab} onOpen={open} />}
       {selected && detail.data && <CaseDetail
         key={selected}

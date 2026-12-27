@@ -15,6 +15,12 @@ of both commands. That leaves demo cases in the real database.
 
 All names and numbers in the demo are made up.
 
+## Emails for the screen
+
+- **Fill the inbox:** `GCP=1 ./demo/demo.sh load` sends the nine emails in `demo/emails/loaded/`.
+- **Upload by hand:** sign in, press **Upload email (.eml)** and pick a file from `demo/emails/upload/`.
+  The same file again opens the same case.
+
 ## What each step shows
 
 | Step | Say | Show on screen |
