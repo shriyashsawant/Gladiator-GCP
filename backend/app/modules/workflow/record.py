@@ -1,5 +1,6 @@
 """Turns the graph's state into the readable fields of a case document."""
 
+from pathlib import Path
 from typing import Any
 
 from app.modules.triage.schemas import Category
@@ -14,10 +15,30 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
     result = values.get("recommendation")
     draft = values.get("draft")
     sops = values.get("sops")
+    email_sources = {"message.txt"}
+    if extraction:
+        email_sources.update(
+            element.source_id
+            for element in extraction.elements
+            if Path(element.source_id).suffix.lower() == ".eml"
+        )
+    attachment_text: dict[str, list[str]] = {}
+    if extraction:
+        for element in extraction.elements:
+            if element.source_id not in email_sources and element.source_id != "subject":
+                attachment_text.setdefault(element.source_id, []).append(element.text)
     disputed = analysis is not None and analysis.category is Category.DISPUTE
     found = {
         "assigned_to": OFFICER if disputed else None,
-        "body": "\n".join(e.text for e in extraction.elements) if extraction else "",
+        "body": "\n".join(
+            element.text
+            for element in extraction.elements
+            if element.source_id in email_sources
+        ) if extraction else "",
+        "extracted_attachments": [
+            {"name": name, "text": "\n".join(parts)}
+            for name, parts in attachment_text.items()
+        ],
         "image_refs": extraction.image_refs if extraction else [],
         "analysis": analysis.model_dump(mode="json") if analysis else None,
         "category": analysis.category.value if analysis else None,
