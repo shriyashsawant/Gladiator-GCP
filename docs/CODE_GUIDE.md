@@ -92,7 +92,7 @@ A person must look when a file is scanned, damaged, too long, or tries to give t
 
 | File | What it does |
 |---|---|
-| `schemas.py` | The agreed answer: category, dispute type, priority, missing facts, summary |
+| `schemas.py` | The agreed answer: category, dispute type, priority, missing facts, summary, and two yes/no facts the rules need |
 | `service.py` | Empty for now. It will ask Gemini for that answer |
 
 ## `modules/retrieval/`: finding the company rule (RAG)

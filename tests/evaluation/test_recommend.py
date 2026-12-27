@@ -34,7 +34,9 @@ def orders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     get_settings.cache_clear()
 
 
-def run(outcome: dict[str, Any], text: str, sop_ids: list[str]) -> Recommendation:
+def run(
+    outcome: dict[str, Any], text: str, sop_ids: list[str], found: list[str] | None = None
+) -> Recommendation:
     analysis = Analysis(
         category=outcome["category"],
         dispute_type=outcome["subtype"],
@@ -44,10 +46,13 @@ def run(outcome: dict[str, Any], text: str, sop_ids: list[str]) -> Recommendatio
         summary=text,
         confidence=1,
         uncertain=outcome["uncertain"],
+        # What the model will answer (EDM-05). Here it comes from the expected SOP.
+        partial_refund=sop_ids[:1] == ["SOP-REF-05"],
+        account_taken_over=sop_ids[:1] == ["SOP-SEC-01"],
     )
     hits = [
         SopHit(sop_id=s, version="1.0", section="", excerpt="", score=0.9)
-        for s in sop_ids
+        for s in (sop_ids if found is None else found)
     ]
     status = "matched" if hits else "no_match"
     return service.recommend(analysis, SopSearchResult(status=status, hits=hits))
@@ -105,7 +110,8 @@ def test_the_action_stays_right_if_search_ranks_the_similar_sop_first() -> None:
         sop_ids = outcome["policy_retrieval"]["sop_ids"]
         if not sop_ids or sop_ids[0] not in swap:
             continue
-        result = run(outcome, mail["app_request"]["sanitized_text"], [swap[sop_ids[0]]])
+        text = mail["app_request"]["sanitized_text"]
+        result = run(outcome, text, sop_ids, found=[swap[sop_ids[0]]])
         if result.action_code:
             assert result.action_code in ALLOWED[sop_ids[0]], mail["fixture_id"]
 
