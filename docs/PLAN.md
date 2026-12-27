@@ -1,7 +1,7 @@
 # Email Dispute Management: team plan
 
-This is the only plan. `docs/Dispute-Architecture.html` shows the design in pictures and
-`docs/backlog.csv` holds the stories. If you change one, change the others.
+This is the only plan. `architecture.html` shows the design in pictures and
+`backlog.csv` holds the stories. If you change one, change the others.
 
 ## 1. What we build
 A desk that reads synthetic customer emails, classifies them, finds the matching SOP, proposes a next
