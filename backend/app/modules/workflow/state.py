@@ -9,6 +9,7 @@ from app.modules.triage.schemas import Analysis
 
 class CaseState(TypedDict, total=False):
     case_id: str
+    restored: bool  # a person said this mail needs an answer
     extraction: Extraction
     analysis: Analysis
     sops: SopSearchResult

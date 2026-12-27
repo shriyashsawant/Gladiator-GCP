@@ -1,11 +1,9 @@
 from fastapi import APIRouter, Depends, Response
 
 from app.core.identity import Role, User, require
-from app.errors.codes import ErrorCode
-from app.errors.domain import AppError, not_built
-from app.modules.cases import files
+from app.errors.domain import not_built
+from app.modules.cases import files, service
 from app.modules.cases.schemas import Case, HistoryEvent, Restore
-from app.modules.cases.store import get_store
 from app.modules.cases.views import CaseDetail
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
@@ -27,7 +25,7 @@ def get_case(
 def case_history(
     case_id: str, user: User = Depends(require(Role.AGENT, Role.OFFICER))
 ) -> list[HistoryEvent]:
-    raise not_built("EDM-14")
+    return service.history(case_id, user)
 
 
 @router.post("/{case_id}/restore", response_model=Case)
@@ -35,18 +33,14 @@ def restore_case(
     case_id: str, restore: Restore, user: User = Depends(require(Role.AGENT))
 ) -> Case:
     """Bring back an email wrongly marked as needing no reply."""
-    raise not_built("EDM-14")
+    return service.restore(case_id, restore, user)
 
 
 @router.get("/{case_id}/files/{name}")
 def download_file(
     case_id: str, name: str, user: User = Depends(require(Role.AGENT, Role.OFFICER))
 ) -> Response:
-    case = get_store().get(case_id)
-    if case is None:
-        raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
-    if user.role is Role.OFFICER and case.get("assigned_to") != user.user_id:
-        raise AppError(ErrorCode.FORBIDDEN, "This case is not assigned to you.", 403)
+    service.require_viewer(service.find(case_id), user)
     data = files.read(case_id, name)
     headers = {
         "Content-Disposition": f'attachment; filename="{name}"',

@@ -30,7 +30,7 @@ The rule: what the app cannot rebuild from files in the repository goes to Fires
 | `sops` | SOP, policy, past cases found | Graph |
 | `recommendation` | action, reason, source IDs | Graph |
 | `draft` | reply text | Graph |
-| `assigned_to` | `officer` | Abhishek |
+| `assigned_to` | `officer` for a dispute | Graph |
 | `checkpoint` | `{"kind": "msgpack", "data": <bytes>}` or `null` | Graph |
 
 ### `cases/{case_id}/history/{id}`: one document per decision

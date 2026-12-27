@@ -54,7 +54,8 @@ def process(case_id: str, user: User) -> Recommendation:
             raise AppError(ErrorCode.ALREADY_PROCESSED, "This case is already processed.", 409)
 
         # No input means "continue from the checkpoint".
-        start = None if unfinished else {"case_id": case_id}
+        new_run = {"case_id": case_id, "restored": bool(case.get("restored"))}
+        start = None if unfinished else new_run
         state = graph.invoke(start, _thread(case_id), durability="sync")
         result: Recommendation = state["recommendation"]
         return result
