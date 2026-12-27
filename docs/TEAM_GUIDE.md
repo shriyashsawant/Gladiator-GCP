@@ -38,8 +38,7 @@ resumes it (`Command(resume=...)`). Noise is not paused.
 case again): LangGraph continues from the checkpoint.
 `recommend` decides what to do (rules); `draft` writes what to say.
 
-The case store and these saves are in the base, tested in memory only. The decision, history and
-lists are still to be built.
+The case store and these saves are in the base and have been run against real Firestore.
 
 ## Start (everyone, once)
 ```bash

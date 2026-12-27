@@ -199,8 +199,8 @@ Load the rules into ChromaDB so they can be searched by meaning.
 
 ## Steps
 1. Make three collections: `dataset/sops` (what staff do), `dataset/policies` (what customers were promised), `dataset/history.jsonl` (past cases).
-2. Use a local embedding model and keep version and section IDs.
-3. Leave out retired guidance. Build at app startup.
+2. Embed with `core.models.embeddings()` (Vertex, local fallback) and keep version and section IDs.
+3. Leave out retired guidance. The SOP service builds the index; the API loads it.
 
 ## Done when
 - [ ] All three collections load with no paid service.
@@ -236,7 +236,7 @@ For one case, find the rules that apply.
 - [ ] A double charge returns SOP-PAY-04 and the duplicate charge policy.
 - [ ] An unrelated question returns `no_match`.
 - [ ] Load the index with `retrieval/index_file.latest()` (docs/DATA_FLOW.md section 8).
-- [ ] A match below 0.25 similarity (1 minus cosine distance) is weak. Tune the number on our data.
+- [ ] A match below 0.25 similarity (1 minus cosine distance) is weak. Tune the number on our data. In a first real test an unrelated question scored 0.48 and a double charge 0.64-0.71, so 0.25 is too low.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -349,7 +349,7 @@ The graph sends each case down the right path.
 - [ ] Checkpoints and 3 tries are already in the base. Show them working: break a step, run again, and it continues without repeating Gemini.
 - [ ] Check it against real Firestore on Cloud Run.
 - [ ] The review pause (`interrupt`) is in the base. Show a case pausing, then resuming after the decision, including after an app restart.
-- [ ] Deploy with Cloud Run maximum instances 1: the one-run-per-case lock lives in the app.
+- [ ] Deploy with Cloud Run maximum instances 2 and a 120s request timeout (the run lock is stored on the case).
 - [ ] Deploy the SOP service (same image, second Cloud Run service) and its Eventarc trigger (docs/DATA_FLOW.md section 8).
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
