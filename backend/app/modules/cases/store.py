@@ -62,6 +62,14 @@ class MemoryDocuments:
             self.data[key].update(_claimed(self.data[key], seconds))
             return dict(self.data[key])
 
+    def cases(self, fields: list[str], assigned_to: str | None) -> list[dict[str, Any]]:
+        """Every case, or one officer's, with only the named fields."""
+        return [
+            {name: value for name, value in document.items() if name in fields}
+            for document in self.data.values()
+            if assigned_to is None or document.get("assigned_to") == assigned_to
+        ]
+
     def history(self, key: str) -> list[dict[str, Any]]:
         return list(self.events.get(key, []))
 
@@ -117,6 +125,14 @@ class FirestoreDocuments:
 
         result: dict[str, Any] | None = lock(self.client.transaction())
         return result
+
+    def cases(self, fields: list[str], assigned_to: str | None) -> list[dict[str, Any]]:
+        from google.cloud import firestore
+
+        query = self.collection.select(fields)  # leaves out the large checkpoint
+        if assigned_to:
+            query = query.where(filter=firestore.FieldFilter("assigned_to", "==", assigned_to))
+        return [document.to_dict() or {} for document in query.stream()]
 
     def history(self, key: str) -> list[dict[str, Any]]:
         events = self.collection.document(key).collection("history").order_by("at")

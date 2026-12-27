@@ -134,6 +134,14 @@ def restore(case_id: str, request: Restore, user: User) -> Case:
 # ---- Reading ----
 
 
+def list_cases(user: User) -> list[Case]:
+    """Nearest deadline first. An officer gets only their own cases."""
+    owner = user.user_id if user.role is Role.OFFICER else None
+    found = [Case.model_validate(c) for c in get_store().cases(list(Case.model_fields), owner)]
+    later = datetime.max.replace(tzinfo=UTC)  # no deadline goes last
+    return sorted(found, key=lambda case: (case.act_by or later, case.case_id))
+
+
 def history(case_id: str, user: User) -> list[HistoryEvent]:
     require_viewer(find(case_id), user)
     return [HistoryEvent.model_validate(event) for event in get_store().history(case_id)]
@@ -141,3 +149,8 @@ def history(case_id: str, user: User) -> list[HistoryEvent]:
 
 def get_case(case_id: str) -> CaseDetail:
     return CaseDetail.model_validate(find(case_id))
+
+
+def open_case(case_id: str, user: User) -> CaseDetail:
+    require_viewer(find(case_id), user)
+    return get_case(case_id)

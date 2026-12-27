@@ -7,11 +7,11 @@ import { deadlineLabel } from "./inbox-rules";
 import { Attachment } from "./attachment";
 
 type Props = {
-  item: CaseRecord; session: Session; demo: boolean; failed: boolean; pending: boolean;
+  item: CaseRecord; session: Session; failed: boolean; pending: boolean;
   onBack: () => void; onRestore: (reason: string) => void; onProcess: () => void;
 };
 
-export function CaseDetail({ item, session, demo, failed, pending, onBack, onRestore, onProcess }: Props) {
+export function CaseDetail({ item, session, failed, pending, onBack, onRestore, onProcess }: Props) {
   const [reason, setReason] = useState("");
   const attachments = [...new Set([...item.files, ...item.image_refs])];
   return (
@@ -39,7 +39,7 @@ export function CaseDetail({ item, session, demo, failed, pending, onBack, onRes
         {!attachments.length && <p className="mt-3">No attachments available.</p>}
         <ul className="mt-3 space-y-3">{attachments.map((path) => (
           <Attachment key={path} caseId={item.case_id} path={path} image={item.image_refs.includes(path)}
-            token={session.token} demo={demo} />
+            token={session.token} />
         ))}</ul>
         {!!item.skipped_files.length && <p className="mt-3 text-sm text-slate-600">Not retained: {item.skipped_files.join(", ")}</p>}
       </div>

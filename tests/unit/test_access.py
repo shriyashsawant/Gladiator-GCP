@@ -43,11 +43,9 @@ def test_health(client: TestClient) -> None:
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
-def test_officer_logs_in_and_reaches_the_unbuilt_story(client: TestClient) -> None:
+def test_officer_logs_in(client: TestClient) -> None:
     status, token = login(client, "officer", "pw")
-    assert status == 200
-    headers = {"Authorization": f"Bearer {token}"}
-    assert client.get("/api/cases", headers=headers).status_code == 501
+    assert status == 200 and token
 
 
 @pytest.mark.parametrize(("username", "password"), [("officer", "no"), ("nobody", "pw")])
