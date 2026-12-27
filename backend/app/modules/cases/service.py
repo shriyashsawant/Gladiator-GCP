@@ -154,4 +154,21 @@ def get_case(case_id: str) -> CaseDetail:
 def open_case(case_id: str, user: User) -> CaseDetail:
     case = find(case_id)
     require_viewer(case, user)
+    from app.modules.cases import record
+    from app.modules.workflow.checkpoint import get_checkpointer
+
+    saved = get_checkpointer().get_tuple(
+        {"configurable": {"thread_id": case_id, "checkpoint_ns": ""}}
+    )
+    state = saved.checkpoint.get("channel_values", {}) if saved else {}
+    extraction = state.get("extraction")
+    if extraction:
+        fields = record.fields({"extraction": extraction})
+        display_fields = {
+            "body": fields["body"],
+            "extracted_attachments": fields["extracted_attachments"],
+        }
+        if any(case.get(key) != value for key, value in display_fields.items()):
+            get_store().write(case_id, display_fields)
+            case = {**case, **display_fields}
     return CaseDetail.model_validate(case)

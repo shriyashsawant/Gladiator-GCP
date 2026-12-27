@@ -27,8 +27,14 @@ class NewCase(BaseModel):
     body: str = Field(min_length=1, max_length=20_000)
 
 
+class ExtractedAttachment(BaseModel):
+    name: str
+    text: str
+
+
 class Case(NewCase):
     body: str = ""  # masked text, filled once the email has been read
+    extracted_attachments: list[ExtractedAttachment] = []
     case_id: str
     status: CaseStatus
     version: int
