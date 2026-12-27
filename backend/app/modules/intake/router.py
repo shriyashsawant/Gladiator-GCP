@@ -1,9 +1,8 @@
 from fastapi import APIRouter, Depends, File, UploadFile
 
 from app.core.identity import Role, User, require
-from app.errors.domain import not_built
 from app.modules.cases.schemas import Case, NewCase
-from app.modules.intake import service
+from app.modules.intake import service, uploads
 
 router = APIRouter(prefix="/api/cases", tags=["intake"])
 
@@ -19,11 +18,13 @@ def upload_document(
     file: UploadFile = File(),
     user: User = Depends(require(Role.AGENT, Role.OFFICER)),
 ) -> None:
-    raise not_built("EDM-02")
+    data = file.file.read(uploads.MAX_BYTES + 1)
+    uploads.add_document(case_id, user, file.filename or "", data)
 
 
 @router.post("/eml", response_model=Case, status_code=201)
 def upload_email(
     file: UploadFile = File(), user: User = Depends(require(Role.AGENT, Role.OFFICER))
 ) -> Case:
-    raise not_built("EDM-02")
+    data = file.file.read(uploads.MAX_BYTES + 1)
+    return uploads.create_from_eml(file.filename or "", data)

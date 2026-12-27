@@ -1,98 +1,139 @@
-"""EDM-13 review validation and EDM-14 decision persistence."""
+"""A person's decision: who may make it, and how it is saved."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 from app.core.identity import Role, User
 from app.errors.codes import ErrorCode
-from app.errors.domain import AppError, not_built
-from app.modules.cases.schemas import CaseStatus, Decision, Review
+from app.errors.domain import AppError
+from app.modules.cases.schemas import Case, CaseStatus, Decision, HistoryEvent, Restore, Review
 from app.modules.cases.store import get_store
 from app.modules.cases.views import CaseDetail
 from app.modules.decisions.schemas import Recommendation
 from app.modules.drafts.schemas import Draft
 from app.modules.triage.schemas import Category
 
+# A case in one of these is waiting for a person.
+WAITING = (CaseStatus.READY_FOR_REVIEW, CaseStatus.NEEDS_INFORMATION, CaseStatus.ESCALATE)
 
-def get_case(case_id: str) -> CaseDetail:
-    raise not_built("EDM-03")
+
+# ---- Who may see or touch a case ----
+
+
+def find(case_id: str) -> dict[str, Any]:
+    case = get_store().get(case_id)
+    if case is None:
+        raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
+    return case
+
+
+def require_viewer(case: dict[str, Any], user: User) -> None:
+    """An officer sees only the cases assigned to them."""
+    if user.role is Role.OFFICER and case.get("assigned_to") != user.user_id:
+        raise AppError(ErrorCode.FORBIDDEN, "This case is not assigned to you.", 403)
+
+
+def require_owner(case: dict[str, Any], user: User) -> None:
+    """An officer may not work on a case assigned to another officer."""
+    if case.get("assigned_to"):
+        require_viewer(case, user)
+
+
+def _require_reviewer(case: dict[str, Any], decision: Decision, user: User) -> None:
+    """Officers decide disputes. Agents handle the rest, and can hand a dispute over."""
+    disputed = case.get("category") == Category.DISPUTE
+    if user.role is Role.OFFICER:
+        allowed = disputed and decision is not Decision.ESCALATE
+        require_viewer(case, user)
+    elif user.role is Role.AGENT:
+        allowed = disputed == (decision is Decision.ESCALATE)
+    else:
+        allowed = False
+    if not allowed:
+        raise AppError(ErrorCode.FORBIDDEN, "Your role cannot make this decision.", 403)
+
+
+# ---- Review (EDM-13) ----
 
 
 def check_review(case_id: str, review: Review, user: User) -> None:
-    """Validate reviewer role, assignment, version and case status."""
-    if user.role not in (Role.AGENT, Role.OFFICER):
-        raise AppError(ErrorCode.FORBIDDEN, "Review denied.", 403)
+    """Refuse an old version, a case that is not waiting, or the wrong person."""
+    case = find(case_id)
+    if case["version"] != review.expected_version:
+        message = "The case has changed. Open it again."
+        raise AppError(ErrorCode.STALE_REVIEW, message, 409)
+    if case["status"] not in WAITING:
+        message = "This case is not waiting for review."
+        raise AppError(ErrorCode.NOT_AWAITING_REVIEW, message, 409)
+    _require_reviewer(case, review.decision, user)
 
-    data = get_store().get(case_id)
-    if data is None:
-        raise AppError(ErrorCode.NOT_FOUND, "Case not found.", 404)
 
-    case = CaseDetail.model_validate(data)
-    if case.version != review.expected_version:
-        raise AppError(ErrorCode.STALE_REVIEW, "Outdated review.", 409)
+# ---- Saving (EDM-14) ----
 
-    if case.status not in (CaseStatus.READY_FOR_REVIEW, CaseStatus.ESCALATE):
-        raise AppError(ErrorCode.INVALID_INPUT, "Case is not reviewable.", 400)
 
-    if user.role is Role.OFFICER:
-        allowed = (
-            case.category is Category.DISPUTE
-            and case.assigned_to == user.user_id
-        )
-    else:
-        escalating = review.decision is Decision.ESCALATE or (
-            review.decision is Decision.REJECT
-            and (review.chosen_action or "").strip().lower() == "escalate"
-        )
-        allowed = case.category is Category.GENERAL_QUERY or (
-            case.category is Category.DISPUTE and escalating
-        )
-
-    if not allowed:
-        raise AppError(ErrorCode.FORBIDDEN, "Review denied.", 403)
+def _record(case_id: str, version: int, fields: dict[str, Any], event: HistoryEvent) -> None:
+    saved = {**event.model_dump(), "actor_role": event.actor_role.value}
+    if not get_store().decide(case_id, version, fields, saved):
+        raise AppError(ErrorCode.STALE_REVIEW, "The case has changed. Open it again.", 409)
 
 
 def save_decision(
-    case_id: str,
-    review: Review,
-    actor: User,
-    recommended: Recommendation,
-    draft: Draft | None,
+    case_id: str, review: Review, actor: User, recommended: Recommendation, draft: Draft | None
 ) -> None:
-    """Atomically update the case and append review history."""
+    """Called by the graph when it resumes after the review pause."""
     check_review(case_id, review, actor)
+    drafted = draft.draft_text if draft else None
+    final = {Decision.APPROVE: drafted, Decision.EDIT: review.edited_text}
 
-    action = recommended.action_code
-    text = draft.draft_text if draft else None
-    escalating = review.decision is Decision.ESCALATE or (
-        review.decision is Decision.REJECT
-        and (review.chosen_action or "").strip().lower() == "escalate"
-    )
-    status = (
-        CaseStatus.ESCALATE if escalating
-        else CaseStatus.REJECTED if review.decision is Decision.REJECT
-        else CaseStatus.APPROVED
-    )
+    if review.decision is Decision.ESCALATE:
+        fields: dict[str, Any] = {"status": CaseStatus.ESCALATE.value}  # still waiting
+        chosen = None
+    else:
+        rejected = review.decision is Decision.REJECT
+        status = CaseStatus.REJECTED if rejected else CaseStatus.APPROVED
+        fields = {"status": status.value, "checkpoint": None}
+        chosen = review.chosen_action or recommended.action_code
 
-    event = {
-        "actor_id": actor.user_id,
-        "actor_role": actor.role.value,
-        "action": review.decision.value,
-        "reason": review.reason,
-        "at": datetime.now(UTC).isoformat(),
-        "recommended_action": action,
-        "recommended_text": text,
-        "chosen_action": review.chosen_action or action,
-        "final_text": (
-            review.edited_text if review.decision is Decision.EDIT
-            else text if review.decision is Decision.APPROVE
-            else None
-        ),
-    }
-    updates = {
-        "status": status.value,
-        "version": review.expected_version + 1,
-        "checkpoint": None,
-    }
-    get_store().commit_decision(
-        case_id, review.expected_version, updates, event
+    event = HistoryEvent(
+        actor_id=actor.user_id,
+        actor_role=actor.role,
+        action=review.decision.value,
+        reason=review.reason,
+        at=datetime.now(UTC),
+        recommended_action=recommended.action_code,
+        recommended_text=drafted,
+        chosen_action=chosen,
+        final_text=final.get(review.decision),
     )
+    _record(case_id, review.expected_version, fields, event)
+
+
+def restore(case_id: str, request: Restore, user: User) -> Case:
+    """Bring back an email wrongly marked as needing no reply."""
+    case = find(case_id)
+    if case["status"] != CaseStatus.SUPPRESSED:
+        message = "Only a suppressed case can be restored."
+        raise AppError(ErrorCode.ALREADY_PROCESSED, message, 409)
+    event = HistoryEvent(
+        actor_id=user.user_id,
+        actor_role=user.role,
+        action="restore",
+        reason=request.reason,
+        at=datetime.now(UTC),
+    )
+    # `restored` stops the next run from suppressing it again.
+    fields = {"status": CaseStatus.RECEIVED.value, "checkpoint": None, "restored": True}
+    _record(case_id, case["version"], fields, event)
+    return Case.model_validate(find(case_id))
+
+
+# ---- Reading ----
+
+
+def history(case_id: str, user: User) -> list[HistoryEvent]:
+    require_viewer(find(case_id), user)
+    return [HistoryEvent.model_validate(event) for event in get_store().history(case_id)]
+
+
+def get_case(case_id: str) -> CaseDetail:
+    return CaseDetail.model_validate(find(case_id))

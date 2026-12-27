@@ -1,0 +1,92 @@
+from collections.abc import Iterator
+from email.message import EmailMessage
+from pathlib import Path
+
+import pytest
+
+from app.core.identity import Role, User
+from app.core.settings import get_settings
+from app.errors.domain import AppError
+from app.modules.cases import files
+from app.modules.cases.store import get_store
+from app.modules.intake import uploads
+
+AGENT = User(user_id="agent", role=Role.AGENT)
+PDF = b"%PDF-1.4 invoice"
+
+
+@pytest.fixture(autouse=True)
+def local(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("FILES_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    get_store.cache_clear()
+    yield
+    get_settings.cache_clear()
+    get_store.cache_clear()
+
+
+def mail(body: str = "I was charged twice.", subject: str = "Charge") -> EmailMessage:
+    message = EmailMessage()
+    message["From"] = "A Customer <a@b.test>"
+    message["Subject"] = subject
+    message.set_content(body)
+    return message
+
+
+def test_an_email_with_everyday_extras_becomes_one_case() -> None:
+    message = mail()
+    message.add_attachment(PDF, maintype="application", subtype="pdf", filename="bill.pdf")
+    message.add_attachment(b"notes", maintype="text", subtype="plain", filename="log.txt")
+    message.add_attachment(b"BEGIN", maintype="text", subtype="calendar", filename="i.ics")
+    message.add_attachment(mail("earlier mail"))
+    raw = message.as_bytes()
+    case = uploads.create_from_eml("m.eml", raw)
+    assert case.sender == "a@b.test" and case.skipped_files == ["i.ics"]
+    assert [Path(p).suffix for p in case.files] == [".eml", ".pdf", ".txt"]
+    assert files.read(case.case_id, "original.eml") == raw
+    assert uploads.create_from_eml("m.eml", raw).case_id == case.case_id
+
+
+@pytest.mark.parametrize(
+    ("message", "subject", "length"),
+    [(mail(subject=""), "(no subject)", 20), (mail("x" * 30000), "Charge", 20000)],
+)
+def test_blank_subjects_and_long_threads_are_accepted(
+    message: EmailMessage, subject: str, length: int
+) -> None:
+    case = uploads.create_from_eml("m.eml", message.as_bytes())
+    assert case.subject == subject and len(case.body) == length
+
+
+def test_an_html_only_email_is_read_without_its_tags() -> None:
+    message = mail()
+    message.set_content("<style>p{}</style><p>Refund &amp; reply</p>", subtype="html")
+    assert uploads.create_from_eml("m.eml", message.as_bytes()).body == "Refund & reply"
+
+
+def test_adding_a_file_resets_the_case() -> None:
+    case = uploads.create_from_eml("m.eml", mail().as_bytes())
+    get_store().write(case.case_id, {"status": "READY_FOR_REVIEW"})
+    uploads.add_document(case.case_id, AGENT, "photo.png", b"\x89PNG data")
+    saved = get_store().get(case.case_id)
+    assert saved and saved["status"] == "RECEIVED" and saved["version"] == 2
+    assert saved["image_refs"] == [saved["files"][-1]]
+
+
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [("a.exe", b"MZ"), ("a.pdf", b"not a pdf"), ("a.pdf", PDF + b"x" * uploads.MAX_BYTES)],
+)
+def test_wrong_or_oversized_files_are_refused(name: str, data: bytes) -> None:
+    with pytest.raises(AppError):
+        uploads.add_document("c1", AGENT, name, data)
+
+
+@pytest.mark.parametrize("change", [{"status": "APPROVED"}, {"assigned_to": "someone"}])
+def test_decided_or_someone_elses_case_takes_no_file(change: dict[str, str]) -> None:
+    case = uploads.create_from_eml("m.eml", mail().as_bytes())
+    get_store().write(case.case_id, change)
+    officer = User(user_id="officer", role=Role.OFFICER)
+    with pytest.raises(AppError):
+        uploads.add_document(case.case_id, officer, "a.pdf", PDF)

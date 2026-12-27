@@ -4,7 +4,6 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.identity import Role
-from app.modules.triage.schemas import Category
 
 
 class CaseStatus(StrEnum):
@@ -18,25 +17,23 @@ class CaseStatus(StrEnum):
 
 
 class NewCase(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(str_strip_whitespace=True)  # so blanks fail min_length
 
-    sender: str = Field(
-        max_length=254,
-        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
-    )
+    sender: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     subject: str = Field(min_length=1, max_length=200)
     body: str = Field(min_length=1, max_length=20_000)
 
 
 class Case(NewCase):
-    body: str = ""
+    body: str = ""  # masked text, filled once the email has been read
     case_id: str
     status: CaseStatus
     version: int
-    category: Category | None = None
-    image_refs: list[str] = Field(default_factory=list)
+    image_refs: list[str] = []
+    files: list[str] = []  # storage paths, which the extract step reads
+    skipped_files: list[str] = []  # attachments inside an .eml that were not kept
     act_by: datetime | None = None
-    reasons: list[str] = Field(default_factory=list)
+    reasons: list[str] = []
     assigned_to: str | None = None
     created_at: datetime
 
@@ -45,31 +42,27 @@ class Decision(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
     EDIT = "edit"
-    ESCALATE = "escalate"
+    ESCALATE = "escalate"  # hand a dispute to an officer; it stays waiting
 
 
 class Review(BaseModel):
     decision: Decision
-    reason: str = Field(min_length=1, max_length=1000)
-    expected_version: int = Field(ge=1)
+    reason: str = Field(min_length=1, max_length=1_000)
+    expected_version: int
     edited_text: str | None = None
     chosen_action: str | None = None
 
     @model_validator(mode="after")
-    def validate_review(self) -> "Review":
-        if not self.reason.strip():
-            raise ValueError("Reason is required")
-        if self.decision is Decision.EDIT:
-            if not (self.edited_text or "").strip():
-                raise ValueError("Edited text is required")
-        if self.decision is Decision.REJECT:
-            if not (self.chosen_action or "").strip():
-                raise ValueError("Chosen action is required")
+    def has_what_it_needs(self) -> "Review":
+        if self.decision is Decision.EDIT and not (self.edited_text or "").strip():
+            raise ValueError("An edit needs the edited text.")
+        if self.decision is Decision.REJECT and not self.chosen_action:
+            raise ValueError("A rejection needs the action chosen instead.")
         return self
 
 
 class Restore(BaseModel):
-    reason: str = Field(min_length=1, max_length=1000)
+    reason: str = Field(min_length=1, max_length=1_000)
 
 
 class HistoryEvent(BaseModel):

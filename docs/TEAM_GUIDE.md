@@ -73,7 +73,7 @@ An email typed in a form or uploaded as `.eml`, with its files, becomes one case
 
 ### Story 02, day 1: Upload files and .eml (#3)
 - **Work in:** `backend/app/modules/intake/router.py (upload_document, upload_email)`
-- **Do:** Check type and size. Store the original in Cloud Storage. Images are stored, never read.
+- **Do:** Check type and size. Store the original in Cloud Storage. Images are stored, never read. The case lists every stored path in `files`; extraction reads those.
 
 ### Story 15, day 5: Run the scenarios (#16)
 - **Work in:** `tests/, dataset/acceptance_scenarios.jsonl`

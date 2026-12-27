@@ -2,6 +2,10 @@
 
 from typing import Any
 
+from app.modules.triage.schemas import Category
+
+OFFICER = "officer"  # the demo has one officer
+
 
 def fields(values: dict[str, Any]) -> dict[str, Any]:
     """Every field is always present, so a new run leaves nothing stale behind."""
@@ -10,7 +14,9 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
     result = values.get("recommendation")
     draft = values.get("draft")
     sops = values.get("sops")
+    disputed = analysis is not None and analysis.category is Category.DISPUTE
     found = {
+        "assigned_to": OFFICER if disputed else None,
         "body": "\n".join(e.text for e in extraction.elements) if extraction else "",
         "image_refs": extraction.image_refs if extraction else [],
         "analysis": analysis.model_dump(mode="json") if analysis else None,
