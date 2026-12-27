@@ -1,3 +1,5 @@
+"""Addresses to process a case and to review it."""
+
 from fastapi import APIRouter, Depends
 
 from app.core.identity import Role, User, require

@@ -1,3 +1,5 @@
+"""The administrator's address to rebuild the search index."""
+
 from fastapi import APIRouter, Depends
 
 from app.core.identity import Role, User, require

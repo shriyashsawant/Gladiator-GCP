@@ -1,3 +1,5 @@
+"""What a case, a review and a history entry look like."""
+
 from datetime import datetime
 from enum import StrEnum
 

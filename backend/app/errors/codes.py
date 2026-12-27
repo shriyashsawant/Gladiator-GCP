@@ -1,3 +1,5 @@
+"""The names of the errors the API can return."""
+
 from enum import StrEnum
 
 

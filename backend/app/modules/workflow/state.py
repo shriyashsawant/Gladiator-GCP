@@ -1,3 +1,5 @@
+"""The data passed from one step to the next."""
+
 from typing import TypedDict
 
 from app.modules.decisions.schemas import Recommendation
