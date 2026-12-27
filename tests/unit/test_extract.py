@@ -59,7 +59,7 @@ def test_an_email_and_its_word_file_are_read_once_each() -> None:
 
 def test_images_are_listed_and_not_read() -> None:
     result = read(message_txt=b"Item arrived broken.", photo_png=b"\x89PNG")
-    assert result.image_refs == ["cases/c1/photo.png"] and not result.needs_human
+    assert result.image_refs == ["cases/c1/attachments/photo.png"] and not result.needs_human
 
 
 @pytest.mark.parametrize("data", [b"%PDF-broken", blank_pdf()])

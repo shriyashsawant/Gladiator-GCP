@@ -21,14 +21,16 @@ TYPES = {
 }
 
 IMAGES = (".png", ".jpg", ".jpeg", ".webp")
+EMAILS = ("original.eml", "message.txt")  # the email itself; anything else is an attachment
 
 
 def path_of(case_id: str, name: str) -> str:
-    """`cases/{id}/{name}`, refusing anything that could point elsewhere."""
+    """`cases/{id}/email/…` or `cases/{id}/attachments/…`; refuses anything pointing elsewhere."""
     safe = re.fullmatch(r"[A-Za-z0-9_-]+", case_id) and re.fullmatch(r"[\w .()-]+", name)
     if not safe or name.startswith(".") or Path(name).suffix.lower() not in TYPES:
         raise AppError(ErrorCode.INVALID_INPUT, "That file name or type is not allowed.", 422)
-    return f"cases/{case_id}/{name}"
+    folder = "email" if name in EMAILS else "attachments"
+    return f"cases/{case_id}/{folder}/{name}"
 
 
 def content_type(name: str) -> str:
