@@ -57,7 +57,7 @@ Example: "I was charged twice".
 
 | Store | Holds | Why |
 |---|---|---|
-| Cloud Storage | `cases/DSP-00001/original.eml` and its attachments | Large, opened only when needed |
+| Cloud Storage | `cases/DSP-00001/email/` and `cases/DSP-00001/attachments/` | Large, opened only when needed |
 | Firestore | Cleaned text, category, priority, `act_by`, reasons, status, SOP, history | The app writes it, so it must survive restarts |
 | SQLite | Order ORD-900001, payment PAY-000001 | Read-only facts to check against |
 | ChromaDB | SOP-PAY-04, policy POL-01, similar past cases, as vectors | Found by meaning, not exact words |

@@ -24,7 +24,7 @@ The rule: what the app cannot rebuild from files in the repository goes to Fires
 | `status` | `RECEIVED`, then `READY_FOR_REVIEW` | Intake, graph, decision |
 | `version` | `1`, raised when a file is added | Intake, `forget` |
 | `body` | `...card **** 4821...` (masked) | Graph |
-| `image_refs` | `["cases/DSP-00001/photo.jpg"]` | Graph |
+| `image_refs` | `["cases/DSP-00001/attachments/photo.jpg"]` | Graph |
 | `analysis`, `category`, `priority` | `DISPUTE`, `MEDIUM` | Graph |
 | `act_by`, `reasons` | deadline, `["double charge"]` | Graph |
 | `sops` | SOP, policy, past cases found | Graph |
@@ -144,15 +144,15 @@ A new file: call `forget(case_id)`. It clears the checkpoint, sets `RECEIVED` an
 ## 4. Cloud Storage
 Holds files. Firestore keeps only their names. The helper is `cases/files.py`:
 ```text
-gs://<bucket>/cases/DSP-00001/original.eml      uploaded mail
-gs://<bucket>/cases/DSP-00001/message.txt       a form submission
-gs://<bucket>/cases/DSP-00001/photo.jpg         attachment
-gs://<bucket>/sops/SOP-PAY-04.md                published SOPs
+gs://<bucket>/cases/DSP-00001/email/original.eml        uploaded mail
+gs://<bucket>/cases/DSP-00001/email/message.txt         a form submission
+gs://<bucket>/cases/DSP-00001/attachments/photo.jpg     attachment
+gs://<bucket>/sops/SOP-PAY-04.md                        published SOPs
 ```
 ```python
 from app.modules.cases import files
 
-files.save("DSP-00001", "original.eml", data)    # returns cases/DSP-00001/original.eml
+files.save("DSP-00001", "original.eml", data)    # returns cases/DSP-00001/email/original.eml
 files.read("DSP-00001", "original.eml")          # bytes
 ```
 With `BUCKET` empty, files go to the local folder `FILES_DIR` (`/tmp/edm-files`). Unsafe names and
@@ -287,7 +287,7 @@ Agree these before day 1, because two people depend on each:
 
 ```python
 Extraction(elements=[TextElement(source_id="m1", page=None, text="...")],
-           needs_human=False, image_refs=["cases/DSP-00001/photo.jpg"])
+           needs_human=False, image_refs=["cases/DSP-00001/attachments/photo.jpg"])
 ```
 Read your input as `" ".join(e.text for e in extraction.elements)`. Mask it in `extract`.
 
