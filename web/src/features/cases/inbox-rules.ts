@@ -1,0 +1,21 @@
+import type { CaseRecord, InboxTab } from "./types";
+
+export function inTab(item: CaseRecord, tab: InboxTab): boolean {
+  if (tab === "Waiting on the customer") return item.status === "NEEDS_INFORMATION";
+  if (tab === "No reply needed") return item.status === "SUPPRESSED";
+  return ["RECEIVED", "READY_FOR_REVIEW", "ESCALATE"].includes(item.status);
+}
+
+function deadline(item: CaseRecord): number {
+  const value = item.act_by ? Date.parse(item.act_by) : NaN;
+  return Number.isFinite(value) ? value : Infinity;
+}
+
+export function sortCases(cases: CaseRecord[]): CaseRecord[] {
+  return [...cases].sort((a, b) => deadline(a) - deadline(b) || a.case_id.localeCompare(b.case_id));
+}
+
+export function deadlineLabel(value: string | null): string {
+  if (!value || !Number.isFinite(Date.parse(value))) return "Deadline not set";
+  return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
