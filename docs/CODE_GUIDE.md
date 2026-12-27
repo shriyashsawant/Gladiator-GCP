@@ -1,7 +1,7 @@
 # Code guide: every file in plain words
 
 Read it in this order: **the idea, one email's journey, then the folders.**
-For diagrams you can click, open [`demo/architecture.html`](../demo/architecture.html) in a browser.
+For diagrams you can click, open [`architecture.html`](architecture.html) in a browser.
 
 ## The idea
 
