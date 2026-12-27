@@ -22,10 +22,25 @@ dataset/
 | Which emails are held out for the final check? | `golden/test_ids.txt` |
 | What may each action do, and who approves? | `rules/sop_rules.json` |
 
-**Sample, development and test emails.** `samples/emails.jsonl` holds all 600. Those listed in
-`golden/test_ids.txt` (about a fifth) are the test set; the rest are for building and tuning.
-Emails with the same text are always on the same side. The answers were generated with the data and
-no person has checked them, and many emails follow the same pattern, so real accuracy will be lower.
+**For a live inbox**, use the [demo emails](../demo/README.md#emails-for-the-screen).
+There are 69 preload emails and 27 manual uploads. The 84 additions have no answer key.
+They include contradictory evidence, short replies, forwarded history, mixed Hindi and English,
+and cases where the customer changes their mind. The actual files are embedded in the emails.
+
+**For offline evaluation**, `samples/emails.jsonl` has 576 distinct messages plus 24 intentional
+redeliveries. Each replay reuses the original message ID and content. The sample ID identifies
+the delivery. `golden/test_ids.txt` keeps the existing held-out split.
+Read only `app_request` as input. Keep `test_setup`, sample IDs and expected answers out of prompts.
+
+Join `samples/attachment_text.jsonl` by `fixture_id`. There are 402 deliveries with simulated
+document text, 18 with image evidence for a person to inspect, and 180 with no attachment.
+The JSONL contains references, not file bytes. Order IDs link to `records/orders.jsonl`.
+
+The wording and some payment amounts changed. The original machine-generated answers are
+unchanged and still need human review, especially when a short reply needs context.
+Compare predictions against the evidence before treating a disagreement as a model error.
+The 40 scenario groups have equal numbers of deliveries, so their frequency does not estimate
+the mix in a real inbox.
 
 **Changing a policy.** Edit it in `sources/policies/`, then run
 `python3 dataset/sources/make_policy_pdfs.py` (needs Google Chrome).

@@ -1,0 +1,14 @@
+From: Delivery Robot <mailer-daemon@example.org>
+To: GLD Care <care@shop.example.test>
+Subject: Undelivered Mail Returned to Sender
+Date: Mon, 21 Dec 2026 06:14:49 +0530
+Message-ID: <90a5fd1d3055a7828201@example.org>
+Auto-Submitted: auto-generated
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+This is the mail system at mx7.example.test.
+Delivery to the following recipient failed permanently.
+550 5.1.1 recipient mailbox unavailable.
+Reporting-MTA: dns; mx7.example.test
