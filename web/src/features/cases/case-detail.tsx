@@ -6,6 +6,7 @@ import type { Session } from "../auth/session";
 import type { CaseRecord, Review } from "./types";
 import { isWaiting } from "./case-actions";
 import { DecisionPanel } from "./decision-panel";
+import { History } from "./history";
 import { deadlineLabel } from "./inbox-rules";
 import { Attachment } from "./attachment";
 import { StatusBadge } from "./status-badge";
@@ -59,6 +60,7 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
             </ol>
           </section>}
           <SourceReferences item={item} />
+          <History caseId={item.case_id} session={session} />
         </div>
 
         <aside className="space-y-4">

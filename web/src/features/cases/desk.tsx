@@ -80,6 +80,7 @@ export function Desk({ session }: { session: Session }) {
   // ---- What is on screen ----
 
   const view = selected ? detail : list;
+  const officer = session.role === "dispute_resolution_officer";
   // 501: the step after reading (classification) is not written yet.
   const notBuilt = action.error instanceof ApiError && action.error.status === 501;
 
@@ -88,9 +89,11 @@ export function Desk({ session }: { session: Session }) {
       {!selected && <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold">Inbox</h2>
-          <p className="text-sm text-slate-600">Customer emails, nearest deadline first.</p>
+          <p className="text-sm text-slate-600">
+            {officer ? "Disputes assigned to you." : "All customer emails."}
+          </p>
         </div>
-        <label className="button-primary cursor-pointer">
+        {!officer && <label className="button-primary cursor-pointer">
           {action.isPending ? "Uploading…" : "Upload email (.eml)"}
           <input type="file" accept=".eml" className="sr-only" disabled={action.isPending}
             onChange={(event) => {
@@ -98,7 +101,7 @@ export function Desk({ session }: { session: Session }) {
               event.target.value = ""; // so the same file can be chosen again
               if (file) action.mutate({ kind: "upload", file });
             }} />
-        </label>
+        </label>}
       </div>}
 
       {notice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
@@ -117,7 +120,7 @@ export function Desk({ session }: { session: Session }) {
         {selected && <button className="button-secondary ml-2" onClick={() => open(null)}>Back to inbox</button>}
       </div>}
 
-      {!selected && list.data && <Inbox cases={list.data} tab={tab} onTab={setTab} onOpen={open} />}
+      {!selected && list.data && <Inbox cases={list.data} officer={officer} tab={tab} onTab={setTab} onOpen={open} />}
       {selected && detail.data && <CaseDetail
         key={selected}
         item={detail.data}

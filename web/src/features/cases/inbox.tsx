@@ -5,16 +5,18 @@ import { inboxTabs } from "./types";
 import { deadlineLabel, inTab, pageCases, sortCases } from "./inbox-rules";
 import { StatusBadge } from "./status-badge";
 
-type Props = { cases: CaseRecord[]; tab: InboxTab; onTab: (tab: InboxTab) => void; onOpen: (id: string) => void };
+type Props = { cases: CaseRecord[]; officer: boolean; tab: InboxTab; onTab: (tab: InboxTab) => void; onOpen: (id: string) => void };
 
-export function Inbox({ cases, tab, onTab, onOpen }: Props) {
+export function Inbox({ cases, officer, tab, onTab, onOpen }: Props) {
+  // Emails needing no reply are never assigned to an officer.
+  const tabs = officer ? inboxTabs.filter((name) => name !== "No reply needed") : inboxTabs;
   const [requestedPage, setPage] = useState(1);
   const visible = sortCases(cases.filter((item) => inTab(item, tab)));
   const { page, pages, items } = pageCases(visible, requestedPage);
   return (
     <section aria-label="Case inbox">
-      <div className="grid gap-3 sm:grid-cols-4" aria-label="Inbox views">
-        {inboxTabs.map((name) => (
+      <div className="grid gap-3 sm:grid-flow-col sm:auto-cols-fr" aria-label="Inbox views">
+        {tabs.map((name) => (
           <button key={name} aria-pressed={tab === name} onClick={() => { setPage(1); onTab(name); }}
             className={`rounded-2xl border p-4 text-left shadow-sm ${tab === name
               ? "border-indigo-600 bg-indigo-600 text-white"
