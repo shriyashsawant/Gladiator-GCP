@@ -31,9 +31,13 @@ def after_analyze(state: CaseState) -> str:
 def after_recommend(state: CaseState) -> str:
     result = state["recommendation"]
     ready = result.status is CaseStatus.READY_FOR_REVIEW and result.action_code
-    disputed = state["analysis"].category is Category.DISPUTE
+    analysis = state["analysis"]
+    disputed = analysis.category is Category.DISPUTE
     unseen_images = disputed and bool(state["extraction"].image_refs)
-    return "draft" if ready and not unseen_images else "review"
+    unsafe = (analysis.category is Category.NON_ACTIONABLE or analysis.uncertain
+              or analysis.priority is Priority.HIGH or analysis.confidence < 0.65
+              or analysis.instructs_the_ai or bool(analysis.missing_facts))
+    return "draft" if ready and not unseen_images and not unsafe else "review"
 
 
 def after_review(state: CaseState) -> str:
