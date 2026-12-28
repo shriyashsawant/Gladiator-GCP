@@ -38,6 +38,11 @@ def test_expected_sops_exist_and_were_in_force() -> None:
             assert policy["effective_date"] <= received[row["sample_id"]][:10]
 
 
+def test_every_template_names_the_details_it_needs() -> None:
+    for template in catalog("reply_templates.json", "templates").values():
+        assert set(re.findall(r"\{(\w+)\}", template["text"])) == set(template["placeholders"])
+
+
 def test_template_replies_have_a_template() -> None:
     templates = catalog("reply_templates.json", "templates")
     for row in rows("golden/expected_outcomes.jsonl"):
