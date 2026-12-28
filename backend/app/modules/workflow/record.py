@@ -28,6 +28,9 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
             if element.source_id not in email_sources and element.source_id != "subject":
                 attachment_text.setdefault(element.source_id, []).append(element.text)
     disputed = analysis is not None and analysis.category is Category.DISPUTE
+    reasons = analysis.reasons if analysis else []
+    if extraction and extraction.reason:  # why a file needs a person
+        reasons = [extraction.reason, *reasons]
     found = {
         "processing_failed": False,
         "body": "\n".join(
@@ -44,7 +47,7 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
         "category": analysis.category.value if analysis else None,
         "priority": analysis.priority.value if analysis else None,
         "act_by": analysis.act_by if analysis else None,
-        "reasons": analysis.reasons if analysis else [],
+        "reasons": reasons,
         "recommendation": result.model_dump(mode="json") if result else None,
         "draft": draft.model_dump(mode="json") if draft else None,
         "sops": sops.model_dump(mode="json") if sops else None,

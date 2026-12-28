@@ -25,7 +25,7 @@ class NewCase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)  # so blanks fail min_length
 
     sender: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    subject: str = Field(min_length=1, max_length=200)
+    subject: str = Field(min_length=1, max_length=200, pattern=r"^[^\r\n]+$")  # one line
     body: str = Field(min_length=1, max_length=20_000)
 
 

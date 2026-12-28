@@ -60,7 +60,7 @@ saves it    reads files     EDM-05      finds the      if/else        EDM-11    
 | File | What it does |
 |---|---|
 | `router.py` | Three doors: a typed email, an `.eml` upload, an extra document |
-| `uploads.py` | Checks size and type, splits an `.eml` into text and attachments |
+| `uploads.py` | Checks size and type, splits an `.eml` into text and attachments (at most 10) |
 | `service.py` | Creates the case: saves the files, masks the text, sets aside auto-replies |
 
 **In short:** The same email twice gives the same case, because the case ID is made from its content.
@@ -84,7 +84,7 @@ Read them in this order.
 
 | File | What it does |
 |---|---|
-| `service.py` | One reader each for text, email, Word and PDF, then masks what it read |
+| `service.py` | One reader each for text, email, Word and PDF, then masks what it read. Intake uses the same readers to show attachment text on upload |
 | `schemas.py` | The result: the pieces of text, and whether a person must look |
 
 A person must look when a file is scanned, damaged, too long, or tries to give the AI orders.
@@ -146,7 +146,8 @@ facts unclear → no clear SOP → the SOP's action.
 |---|---|
 | `app/page.tsx` | Sign-in screen or desk, with the top bar |
 | `features/auth/login-form.tsx`, `session.ts` | Sign in, and read the role from the token |
-| `features/cases/desk.tsx` | Loads cases and sends upload, process and restore |
+| `features/cases/desk.tsx` | Loads cases and sends process, restore and decisions |
+| `features/cases/email-intake.tsx` | Upload one or many `.eml` files, or write one in a pop-up |
 | `features/cases/inbox.tsx`, `inbox-rules.ts` | The three tabs and which case goes in which |
 | `features/cases/case-detail.tsx` | One case: masked text, next step, files |
 | `features/cases/attachment.tsx`, `status-badge.tsx`, `types.ts` | Download a file, the status label, shared types |

@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/cases", tags=["intake"])
 
 @router.post("", response_model=Case, status_code=201)
 def create_case(new: NewCase, user: User = Depends(require(Role.AGENT, Role.OFFICER))) -> Case:
-    return service.create_case(new)
+    return service.create_case(new, user=user)
 
 
 @router.post("/{case_id}/documents", status_code=201)
@@ -29,4 +29,4 @@ def upload_email(
     file: UploadFile = File(), user: User = Depends(require(Role.AGENT, Role.OFFICER))
 ) -> Case:
     data = file.file.read(uploads.MAX_BYTES + 1)
-    return uploads.create_from_eml(file.filename or "", data)
+    return uploads.create_from_eml(file.filename or "", data, user)

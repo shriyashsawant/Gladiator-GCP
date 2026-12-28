@@ -8,8 +8,9 @@ import type { CaseRecord, InboxTab, Review } from "./types";
 import { Inbox } from "./inbox";
 import { CaseDetail } from "./case-detail";
 import { canOpenUploadedCase, needsRetry } from "./case-actions";
+import { EmailIntake, type Result } from "./email-intake";
 
-type Action = { kind: "upload"; file: File } | { kind: "process" } | { kind: "restore"; reason: string }
+type Action = { kind: "process" } | { kind: "restore"; reason: string }
   | { kind: "review"; review: Review };
 
 export function Desk({ session }: { session: Session }) {
@@ -32,16 +33,11 @@ export function Desk({ session }: { session: Session }) {
     retry: false,
   });
 
-  // ---- Changing: upload an email, or process or restore the open case ----
+  // ---- Changing: process, restore or decide the open case ----
 
   const action = useMutation({
     onMutate: () => setNotice(""),
     mutationFn: (request: Action) => {
-      if (request.kind === "upload") {
-        const form = new FormData();
-        form.append("file", request.file);
-        return api<CaseRecord>("/cases/eml", session.token, { method: "POST", body: form });
-      }
       if (request.kind === "review") {
         const review = { ...request.review, expected_version: detail.data!.version };
         return api<CaseRecord>(`/cases/${selected}/reviews`, session.token, { method: "POST", body: JSON.stringify(review) });
@@ -52,11 +48,6 @@ export function Desk({ session }: { session: Session }) {
       });
     },
     onSuccess: (result, request) => {
-      if (request.kind === "upload") {
-        const canOpen = canOpenUploadedCase(result, session);
-        if (canOpen) setSelected(result.case_id);
-        setNotice(canOpen ? "Email uploaded." : "Email uploaded. It will appear in your inbox when assigned to you.");
-      }
       if (request.kind === "process") setNotice("Case processed.");
       if (request.kind === "review") {
         setNotice(request.review.decision === "escalate" ? "Sent to the dispute officer." : "Decision saved.");
@@ -70,6 +61,19 @@ export function Desk({ session }: { session: Session }) {
     // Read again even after an error: a failed run still saves the text it has read.
     onSettled: () => client.invalidateQueries({ queryKey: ["cases", session.userId] }),
   });
+
+  function submitted(results: Result[], stay = false) {
+    setNotice(""); // never leave an old success message beside a new error
+    const saved = results.flatMap((result) => result.case ?? []);
+    if (results.length === 1 && saved.length && !stay) {
+      const canOpen = canOpenUploadedCase(saved[0], session);
+      if (canOpen) setSelected(saved[0].case_id);
+      setNotice(canOpen ? "Email submitted." : "Email submitted. It will appear in your inbox when assigned to you.");
+    } else if (saved.length) {
+      setNotice(`${saved.length} of ${results.length} emails submitted.`);
+    }
+    void client.invalidateQueries({ queryKey: ["cases", session.userId] });
+  }
 
   function open(id: string | null) {
     action.reset();
@@ -86,23 +90,16 @@ export function Desk({ session }: { session: Session }) {
 
   return (
     <div className="space-y-4">
-      {!selected && <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Hidden, not removed, so an upload keeps running while a case is open. */}
+      <div className={selected ? "hidden" : "flex flex-wrap items-start justify-between gap-3"}>
         <div>
           <h2 className="text-2xl font-semibold">Inbox</h2>
           <p className="text-sm text-slate-600">
             {officer ? "Disputes assigned to you." : "All customer emails."}
           </p>
         </div>
-        {!officer && <label className="button-primary cursor-pointer">
-          {action.isPending ? "Uploading…" : "Upload email (.eml)"}
-          <input type="file" accept=".eml" className="sr-only" disabled={action.isPending}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = ""; // so the same file can be chosen again
-              if (file) action.mutate({ kind: "upload", file });
-            }} />
-        </label>}
-      </div>}
+        {!officer && <EmailIntake token={session.token} onDone={submitted} />}
+      </div>
 
       {notice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
         {notice}
