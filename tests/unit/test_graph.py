@@ -5,7 +5,7 @@ import pytest
 
 from app.core.identity import Role, User
 from app.errors.domain import AppError, not_built
-from app.modules.cases import service as cases
+from app.modules.cases import review as cases
 from app.modules.cases.schemas import CaseStatus, Decision, Review
 from app.modules.cases.store import MemoryDocuments
 from app.modules.cases.views import CaseDetail

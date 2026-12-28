@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, Response
 
 from app.core.identity import Role, User, require
-from app.modules.cases import files, service
+from app.modules.cases import files, review, service
 from app.modules.cases.schemas import Case, HistoryEvent, Restore
 from app.modules.cases.views import CaseDetail
 
@@ -34,7 +34,7 @@ def restore_case(
     case_id: str, restore: Restore, user: User = Depends(require(Role.AGENT))
 ) -> Case:
     """Bring back an email wrongly marked as needing no reply."""
-    return service.restore(case_id, restore, user)
+    return review.restore(case_id, restore, user)
 
 
 @router.get("/{case_id}/files/{name}")
