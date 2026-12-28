@@ -53,9 +53,11 @@ class Decision(StrEnum):
 
 
 class Review(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     decision: Decision
     reason: str = Field(min_length=1, max_length=1_000)
-    expected_version: int
+    expected_version: int = Field(ge=1)
     edited_text: str | None = None
     chosen_action: str | None = None
 
@@ -69,6 +71,8 @@ class Review(BaseModel):
 
 
 class Restore(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     reason: str = Field(min_length=1, max_length=1_000)
 
 
