@@ -7,9 +7,13 @@ import re
 
 PATTERNS = (
     # "account 1234", "account number is 1234", "A/c no. 1234"
-    (r"(?i)\b((?:account|acct|a/c)(?: number| no\.?)?(?: is)?[ :#-]*)\d{4,}", r"\1****"),
-    # Card numbers: 4-4-4-rest, or 4-6-5 (Amex), with optional spaces or hyphens
-    (r"\b(?:\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{1,7}|\d{4}[ -]?\d{6}[ -]?\d{5})\b", "****"),
+    (
+        r"(?i)\b((?:account|acct|a/c)(?:\s+number|\s+no\.?)?(?:\s+is)?[\s:#-]*)"
+        r"\d{4,}(?:[\s-]+\d{2,})*",
+        r"\1****",
+    ),
+    # Document readers can put tabs, multiple spaces or line breaks between card groups.
+    (r"\b(?:\d{4}[\s-]*\d{4}[\s-]*\d{4}[\s-]*\d{1,7}|\d{4}[\s-]*\d{6}[\s-]*\d{5})\b", "****"),
     (r"(?i)\b(password|otp|pin|cvv)(\s*(?::|=|is)\s*)\S+", r"\1\2****"),
     (r"\b\d{4} \d{4} \d{4}\b", "****"),  # Aadhaar, written in groups
     (r"\b[A-Z]{5}\d{4}[A-Z]\b", "****"),  # PAN

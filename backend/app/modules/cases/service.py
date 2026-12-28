@@ -136,9 +136,9 @@ def restore(case_id: str, request: Restore, user: User) -> Case:
         at=datetime.now(UTC),
     )
     # `restored` stops the next run from suppressing it again.
-    fields = {
+    fields: dict[str, Any] = {
         "status": CaseStatus.RECEIVED.value, "checkpoint": None,
-        "restored": True, "processing_failed": False,
+        "restored": True, "processing_failed": False, "reasons": [],
     }
     _save_with_history(case_id, case["version"], fields, event)
     return Case.model_validate(find(case_id))

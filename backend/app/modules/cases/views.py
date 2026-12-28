@@ -12,6 +12,7 @@ from app.modules.triage.schemas import Analysis
 class ExtractedAttachment(BaseModel):
     name: str
     text: str
+    notice: str | None = None
 
 
 class CaseDetail(Case):

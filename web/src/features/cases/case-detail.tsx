@@ -17,7 +17,9 @@ type Props = {
 export function CaseDetail({ item, session, failed, pending, onBack, onRestore, onProcess }: Props) {
   const [reason, setReason] = useState("");
   const attachments = [...new Set([...item.files, ...item.image_refs])];
-  const extractedAttachments = item.extracted_attachments ?? [];
+  const documents = attachments.map((path) => path.split("/").pop()!)
+    .filter((name) => name !== "message.txt" && /\.(pdf|docx|txt)$/i.test(name));
+  const previews = new Map(item.extracted_attachments?.map((entry) => [entry.name, entry]));
   const facts = [
     ["Case", item.case_id],
     ["Received", deadlineLabel(item.created_at)],
@@ -41,18 +43,28 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
             <h3 className="heading">Cleaned email · private numbers hidden</h3>
             <p className="mt-4 whitespace-pre-wrap break-words leading-7">{item.body || "Cleaned text is not available yet."}</p>
           </div>
-          {extractedAttachments.length > 0 && <section className="panel">
-            <h3 className="heading">Extracted attachments · private numbers hidden</h3>
-            <ol className="mt-4 space-y-3">
-              {extractedAttachments.map((attachment, index) => <li key={attachment.name}
-                className="rounded-lg border border-slate-200 bg-slate-50">
-                <h4 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold">
-                  Attachment {index + 1}
-                  <span className="ml-2 break-all font-normal text-slate-600">{attachment.name}</span>
-                </h4>
-                <p className="whitespace-pre-wrap break-words px-4 py-3 leading-7">{attachment.text}</p>
-              </li>)}
-            </ol>
+          {documents.length > 0 && <section className="panel space-y-3" aria-labelledby="document-text">
+            <h3 id="document-text" className="heading">Document text · private numbers hidden</h3>
+            {documents.map((name, index) => {
+              const preview = previews.get(name);
+              const type = name.split(".").pop()?.toUpperCase();
+              return <details key={name} open className="rounded-lg border border-slate-200">
+                <summary className="cursor-pointer rounded-lg bg-slate-50 px-4 py-3 text-sm font-semibold">
+                  {type} · Document {index + 1}
+                  <span className="ml-2 break-all font-normal text-slate-600">{name}</span>
+                </summary>
+                {preview?.notice && <p className="px-4 py-3 text-sm text-amber-900">{preview.notice}</p>}
+                {preview?.text && <div tabIndex={0} aria-label={`Text of document ${index + 1}`}
+                  className="max-h-96 overflow-y-auto whitespace-pre-wrap break-words px-4 py-3 leading-7">
+                  {preview.text}
+                </div>}
+                {!preview?.text && !preview?.notice && <p className="px-4 py-3 text-sm text-slate-600">
+                  {!preview && item.status === "RECEIVED"
+                    ? "Select Process case to read this document."
+                    : "No readable text available. Open the document under Original files."}
+                </p>}
+              </details>;
+            })}
           </section>}
           <SourceReferences item={item} />
         </div>

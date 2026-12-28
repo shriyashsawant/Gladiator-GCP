@@ -8,8 +8,10 @@ import type { CaseRecord, InboxTab } from "./types";
 import { Inbox } from "./inbox";
 import { CaseDetail } from "./case-detail";
 import { canOpenUploadedCase, needsRetry } from "./case-actions";
+import { EmailIntake } from "./email-intake";
+import { submitEmails, type EmailInput } from "./email-submission";
 
-type Action = { kind: "upload"; file: File } | { kind: "process" } | { kind: "restore"; reason: string };
+type Action = { kind: "process" } | { kind: "restore"; reason: string };
 
 export function Desk({ session }: { session: Session }) {
   const client = useQueryClient();
@@ -31,27 +33,33 @@ export function Desk({ session }: { session: Session }) {
     retry: false,
   });
 
-  // ---- Changing: upload an email, or process or restore the open case ----
+  const refreshCases = () => client.invalidateQueries({ queryKey: ["cases", session.userId] });
+
+  const intake = useMutation({
+    onMutate: () => setNotice(""),
+    mutationFn: (emails: EmailInput[]) => submitEmails(emails, session.token),
+    onSuccess: (results) => {
+      const saved = results.flatMap((result) => "case" in result ? [result.case] : []);
+      if (!saved.length) return;
+      if (results.length === 1) {
+        const canOpen = canOpenUploadedCase(saved[0], session);
+        if (canOpen) setSelected(saved[0].case_id);
+        setNotice(canOpen ? "Email submitted." : "Email submitted. It will appear in your inbox when assigned to you.");
+      } else {
+        const count = saved.length === results.length ? saved.length : `${saved.length} of ${results.length}`;
+        setNotice(`${count} emails submitted.`);
+      }
+    },
+    onSettled: refreshCases,
+  });
 
   const action = useMutation({
     onMutate: () => setNotice(""),
-    mutationFn: (request: Action) => {
-      if (request.kind === "upload") {
-        const form = new FormData();
-        form.append("file", request.file);
-        return api<CaseRecord>("/cases/eml", session.token, { method: "POST", body: form });
-      }
-      return api<CaseRecord>(`/cases/${selected}/${request.kind}`, session.token, {
-        method: "POST",
-        body: request.kind === "restore" ? JSON.stringify({ reason: request.reason }) : undefined,
-      });
-    },
-    onSuccess: (result, request) => {
-      if (request.kind === "upload") {
-        const canOpen = canOpenUploadedCase(result, session);
-        if (canOpen) setSelected(result.case_id);
-        setNotice(canOpen ? "Email uploaded." : "Email uploaded. It will appear in your inbox when assigned to you.");
-      }
+    mutationFn: (request: Action) => api<CaseRecord>(`/cases/${selected}/${request.kind}`, session.token, {
+      method: "POST",
+      body: request.kind === "restore" ? JSON.stringify({ reason: request.reason }) : undefined,
+    }),
+    onSuccess: (_, request) => {
       if (request.kind === "process") setNotice("Case processed.");
       if (request.kind === "restore") {
         setNotice("Case restored.");
@@ -60,11 +68,12 @@ export function Desk({ session }: { session: Session }) {
       }
     },
     // Read again even after an error: a failed run still saves the text it has read.
-    onSettled: () => client.invalidateQueries({ queryKey: ["cases", session.userId] }),
+    onSettled: refreshCases,
   });
 
   function open(id: string | null) {
     action.reset();
+    intake.reset();
     setNotice("");
     setSelected(id);
   }
@@ -72,30 +81,31 @@ export function Desk({ session }: { session: Session }) {
   // ---- What is on screen ----
 
   const view = selected ? detail : list;
+  const rejected = intake.data?.filter((result) => "error" in result) ?? [];
   // 501: the step after reading (classification) is not written yet.
   const notBuilt = action.error instanceof ApiError && action.error.status === 501;
 
   return (
     <div className="space-y-4">
-      {!selected && <div className="flex flex-wrap items-center justify-between gap-3">
+      <div hidden={!!selected} className="space-y-4">
         <div>
           <h2 className="text-2xl font-semibold">Inbox</h2>
           <p className="text-sm text-slate-600">Customer emails, nearest deadline first.</p>
         </div>
-        <label className="button-primary cursor-pointer">
-          {action.isPending ? "Uploading…" : "Upload email (.eml)"}
-          <input type="file" accept=".eml" className="sr-only" disabled={action.isPending}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = ""; // so the same file can be chosen again
-              if (file) action.mutate({ kind: "upload", file });
-            }} />
-        </label>
-      </div>}
+        <EmailIntake pending={intake.isPending} submit={intake.mutateAsync} />
+      </div>
 
       {notice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
         {notice}
       </p>}
+      {!!rejected.length && <div role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <p className="font-semibold">Could not submit</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5">
+          {rejected.map((result, index) => (
+            <li key={index} className="break-words"><strong>{result.label}</strong> {result.error}</li>
+          ))}
+        </ul>
+      </div>}
       {action.error && (notBuilt
         ? <p role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
             {action.error.message} The text read so far is saved, with private numbers hidden.
@@ -109,13 +119,15 @@ export function Desk({ session }: { session: Session }) {
         {selected && <button className="button-secondary ml-2" onClick={() => open(null)}>Back to inbox</button>}
       </div>}
 
-      {!selected && list.data && <Inbox cases={list.data} tab={tab} onTab={setTab} onOpen={open} />}
+      {!selected && list.data && <fieldset disabled={intake.isPending}>
+        <Inbox cases={list.data} tab={tab} onTab={setTab} onOpen={open} />
+      </fieldset>}
       {selected && detail.data && <CaseDetail
         key={selected}
         item={detail.data}
         session={session}
         failed={needsRetry(detail.data)}
-        pending={action.isPending}
+        pending={action.isPending || intake.isPending}
         onBack={() => open(null)}
         onProcess={() => action.mutate({ kind: "process" })}
         onRestore={(reason) => action.mutate({ kind: "restore", reason })}

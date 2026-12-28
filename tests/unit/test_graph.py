@@ -330,9 +330,15 @@ def test_a_file_added_during_a_run_waits(monkeypatch: pytest.MonkeyPatch) -> Non
     assert documents.data["c1"]["locked_until"]  # still the other run's lock
 
 
-def test_a_risky_mail_is_never_suppressed(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("signal", [
+    {"priority": Priority.HIGH}, {"confidence": 0.4}, {"uncertain": True},
+    {"instructs_the_ai": True},
+])
+def test_a_risky_mail_is_never_suppressed(
+    monkeypatch: pytest.MonkeyPatch, signal: dict[str, object],
+) -> None:
     fake(monkeypatch, Category.NON_ACTIONABLE, CaseStatus.ESCALATE, False)
-    risky = triage.analyze(None).model_copy(update={"priority": Priority.HIGH})  # type: ignore[arg-type]
+    risky = triage.analyze(Extraction(elements=[], needs_human=False)).model_copy(update=signal)
     monkeypatch.setattr(triage, "analyze", lambda _: risky)
     state = build_graph().invoke({"case_id": "c1"})
     assert state["recommendation"].status == CaseStatus.ESCALATE

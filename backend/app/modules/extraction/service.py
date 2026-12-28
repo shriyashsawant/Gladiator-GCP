@@ -8,6 +8,7 @@ from email.parser import BytesParser
 from io import BytesIO
 from pathlib import Path
 from typing import cast
+from zipfile import ZipFile
 
 from pypdf import PdfReader
 from unstructured.partition.docx import partition_docx
@@ -17,7 +18,7 @@ from unstructured.partition.text import partition_text
 from app.core.masking import mask
 from app.modules.cases import files
 from app.modules.cases.service import find
-from app.modules.extraction.schemas import Extraction, TextElement
+from app.modules.extraction.schemas import MAX_TEXT_BYTES, Extraction, TextElement
 
 # Text that tries to give the AI orders.
 INSTRUCTIONS = re.compile(
@@ -63,14 +64,19 @@ def read_email(data: bytes) -> Pages:
 
 
 def read_word(data: bytes) -> Pages:
-    return [(None, str(e)) for e in partition_docx(file=BytesIO(data))]
+    # DOCX is compressed. Check the expanded size before the parser loads the contents.
+    with ZipFile(BytesIO(data)) as document:
+        if sum(part.file_size for part in document.infolist()) > 50 * 1024 * 1024:
+            raise ValueError("Document too large to expand")
+    return [(None, str(e)) for e in partition_docx(file=BytesIO(data), infer_table_structure=False)]
 
 
 def read_pdf(data: bytes) -> Pages:
     # pypdf reads the selectable text. A scanned page has none, so a person will read it.
     pages: Pages = []
     for number, page in enumerate(PdfReader(BytesIO(data)).pages, start=1):
-        pages += [(number, str(e)) for e in partition_text(text=page.extract_text())]
+        # Preserve line breaks in statements and keep readable pages beside blank scans.
+        pages.append((number, page.extract_text().strip()))
     return pages
 
 
@@ -83,24 +89,55 @@ READERS = {".txt": read_text, ".eml": read_email, ".docx": read_word, ".pdf": re
 def _checked(name: str, pages: Pages) -> tuple[list[TextElement], list[str]]:
     """(masked text, reasons a person must look)."""
     problems = []
-    if not pages:
+    if not pages or not any(text.strip() for _, text in pages):
         problems.append(f"{name} has no readable text")
-    if any(INSTRUCTIONS.search(text) for _, text in pages):
+    elif any(page and not text.strip() for page, text in pages):
+        problems.append(f"{name} has pages without readable text")
+    if INSTRUCTIONS.search(" ".join(" ".join(text.split()) for _, text in pages)):
         problems.append(f"{name} contains instructions aimed at the AI")
-    return [TextElement(source_id=name, page=n, text=mask(t)) for n, t in pages], problems
+    elements = [
+        TextElement(source_id=name, page=n, text=mask(t)) for n, t in pages if t.strip()
+    ]
+    return elements, problems
 
 
 # ---- Read one file ----
 
 
-def _read_file(case_id: str, path: str) -> tuple[list[TextElement], list[str]]:
-    name = Path(path).name
-    data = files.read(case_id, name)  # a storage failure is raised, not hidden
+def _read_source(name: str, data: bytes) -> tuple[list[TextElement], list[str]]:
     try:
-        pages = READERS[Path(path).suffix.lower()](data)
+        pages = READERS[Path(name).suffix.lower()](data)
     except Exception:  # damaged or unknown file
         return [], [f"{name} could not be read"]
     return _checked(name, pages)
+
+
+def _read_file(case_id: str, path: str) -> tuple[list[TextElement], list[str]]:
+    name = Path(path).name
+    return _read_source(name, files.read(case_id, name))
+
+
+def document_previews(
+    documents: dict[str, bytes], existing: list[dict[str, str]] | None = None,
+) -> list[dict[str, str]]:
+    """Read upload bytes before saving, so the case page can show text before classification."""
+    previews = list(existing or [])
+    remaining = MAX_TEXT_BYTES - sum(len(item["text"].encode()) for item in previews)
+    for name, data in documents.items():
+        if name.endswith(files.IMAGES):
+            continue
+        elements, issues = _read_source(name, data)
+        text = "\n".join(element.text for element in elements)
+        encoded = text.encode()
+        if len(encoded) > remaining:
+            text = encoded[:remaining].decode(errors="ignore")
+            issues.append("Preview limit reached. Open the original for the full text.")
+        remaining -= len(text.encode())
+        preview = {"name": name, "text": text}
+        if issues:
+            preview["notice"] = ". ".join(issues)
+        previews.append(preview)
+    return previews
 
 
 # ---- Read the whole case ----

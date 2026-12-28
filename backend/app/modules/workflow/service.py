@@ -1,5 +1,6 @@
 """Starts, resumes and resets the graph for one case."""
 
+from pathlib import Path
 from typing import Any
 
 from langchain_core.runnables import RunnableConfig
@@ -13,6 +14,7 @@ from app.modules.cases.schemas import DECIDED, CaseStatus, Review
 from app.modules.cases.service import require_viewer
 from app.modules.cases.store import Busy
 from app.modules.decisions.schemas import Recommendation
+from app.modules.extraction.service import document_previews
 from app.modules.workflow.checkpoint import CaseCheckpoint, get_checkpointer
 from app.modules.workflow.graph import build_graph
 
@@ -97,7 +99,7 @@ def decide(case_id: str, review: Review, actor: User) -> None:
 # ---- A new file arrived ----
 
 
-def forget(case_id: str, added: str | None = None) -> None:
+def forget(case_id: str, added: str | None = None, *, data: bytes | None = None) -> None:
     """Reset the case so the next run reads everything again."""
     saver = get_checkpointer()
     case = _lock(saver, case_id)  # never reset a case while a run is writing to it
@@ -110,9 +112,17 @@ def forget(case_id: str, added: str | None = None) -> None:
             "processing_failed": False,
         }
         if added:  # saved with the reset, under the same lock
-            reset["files"] = list(dict.fromkeys([*case.get("files", []), added]))
+            if added in case.get("files", []):
+                return
+            reset["files"] = [*case.get("files", []), added]
             if added.endswith(files.IMAGES):
                 reset["image_refs"] = [*case.get("image_refs", []), added]
+            else:
+                name = Path(added).name
+                content = data if data is not None else files.read(case_id, name)
+                reset["extracted_attachments"] = document_previews(
+                    {name: content}, case.get("extracted_attachments"),
+                )
         saver.write(case_id, {**reset, "version": case["version"] + 1})
     finally:
         saver.release(case_id)

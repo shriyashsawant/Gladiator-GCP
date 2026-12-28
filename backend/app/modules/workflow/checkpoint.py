@@ -106,7 +106,7 @@ class CaseCheckpoint(BaseCheckpointSaver[str]):
 
         if any(step in SAVE_BEFORE for step in next_steps):
             kind, data = self.serde.dumps_typed((checkpoint, metadata))
-            fields = {**record.fields(state), "checkpoint": {"kind": kind, "data": data}}
+            fields = {**record.fields(state, self.case), "checkpoint": {"kind": kind, "data": data}}
             if "review" in next_steps:
                 fields["locked_until"] = None  # the run is over: unlock in the same write
             self.write(case_id, fields)
@@ -114,7 +114,7 @@ class CaseCheckpoint(BaseCheckpointSaver[str]):
         elif not next_steps and result and result.status is CaseStatus.SUPPRESSED:
             # Finished with nothing to answer, so there is nothing to continue.
             done = {"checkpoint": None, "locked_until": None}
-            self.write(case_id, {**record.fields(state), **done})
+            self.write(case_id, {**record.fields(state, self.case), **done})
 
         return _config(case_id, checkpoint)
 
