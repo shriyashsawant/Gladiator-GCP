@@ -86,9 +86,8 @@ upload -> extract text -> classify -> search SOPs -> recommend -> draft -> a per
   and email addresses are. Names, street addresses and 10-digit numbers without `+91` are not.
 - **Where is the unmasked original?** In private file storage, for staff to check. The model only
   receives masked text. The sender's address is kept so that a reply can be written.
-- **What is not built yet?** Classification (EDM-05), priority (06), supporting references on screen
-  (09), reply draft (11), approve buttons on screen, and the end-to-end scenarios (15). Nothing is
-  deployed.
+- **What is not built yet?** Classification (EDM-05), priority (06) and the end-to-end scenarios (15).
+  Nothing is deployed. The reference blocks, draft and decision buttons appear once a case is classified.
 - **Does the AI act on its own?** No. It never sends mail or moves money, and a person decides.
-- **How accurate is search?** The earlier retrieval score used the old email wording and a supplied
-  dispute type. The revised emails have not been scored.
+- **How accurate is search?** The right SOP came first for 90 of 101 held-out emails
+  (`docs/EVALUATION.md`).

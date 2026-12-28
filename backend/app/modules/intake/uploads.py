@@ -74,7 +74,7 @@ def add_document(case_id: str, user: User, name: str, data: bytes) -> None:
 
     stored = stored_name(name, data)
     if files.path_of(case_id, stored) not in case.get("files", []):  # same file sent twice
-        workflow.forget(case_id, files.save(case_id, stored, data))
+        workflow.forget(case_id, files.save(case_id, stored, data), mask(name))
 
 
 # ---- Reading an .eml file ----
@@ -95,9 +95,10 @@ def _body(message: EmailMessage) -> str:
     return text
 
 
-def _attachments(message: EmailMessage) -> tuple[dict[str, bytes], list[str]]:
-    """(files to keep by stored name, names of the ones left out)."""
+def _attachments(message: EmailMessage) -> tuple[dict[str, bytes], dict[str, str], list[str]]:
+    """(files to keep by stored name, their real names, names of the ones left out)."""
     kept: dict[str, bytes] = {}
+    names: dict[str, str] = {}
     skipped: list[str] = []
     for part in message.walk():
         kind = part.get_content_type()
@@ -110,9 +111,10 @@ def _attachments(message: EmailMessage) -> tuple[dict[str, bytes], list[str]]:
 
         if len(kept) < MAX_ATTACHMENTS and len(data) <= MAX_BYTES and is_allowed(name, data):
             kept[stored_name(name, data)] = data
+            names[stored_name(name, data)] = mask(name)
         else:
             skipped.append(mask(name))
-    return kept, skipped
+    return kept, names, skipped
 
 
 def create_from_eml(name: str, data: bytes) -> Case:
@@ -131,5 +133,7 @@ def create_from_eml(name: str, data: bytes) -> Case:
     except ValidationError:
         raise AppError(ErrorCode.INVALID_INPUT, "The email has no usable sender.", 422) from None
 
-    kept, skipped = _attachments(message)
-    return service.create_case(new, original=data, attachments=kept, skipped=skipped)
+    kept, names, skipped = _attachments(message)
+    return service.create_case(
+        new, original=data, attachments=kept, names=names, skipped=skipped
+    )

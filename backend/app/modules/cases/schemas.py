@@ -37,6 +37,7 @@ class Case(NewCase):
     processing_failed: bool = False  # safe UI signal; never expose exception text or checkpoints
     image_refs: list[str] = []
     files: list[str] = []  # storage paths, which the extract step reads
+    file_names: dict[str, str] = {}  # stored name -> the name the customer gave it, masked
     skipped_files: list[str] = []  # attachments inside an .eml that were not kept
     act_by: datetime | None = None
     reasons: list[str] = []

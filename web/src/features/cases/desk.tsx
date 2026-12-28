@@ -4,12 +4,13 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api-client";
 import type { Session } from "../auth/session";
-import type { CaseRecord, InboxTab } from "./types";
+import type { CaseRecord, InboxTab, Review } from "./types";
 import { Inbox } from "./inbox";
 import { CaseDetail } from "./case-detail";
 import { canOpenUploadedCase, needsRetry } from "./case-actions";
 
-type Action = { kind: "upload"; file: File } | { kind: "process" } | { kind: "restore"; reason: string };
+type Action = { kind: "upload"; file: File } | { kind: "process" } | { kind: "restore"; reason: string }
+  | { kind: "review"; review: Review };
 
 export function Desk({ session }: { session: Session }) {
   const client = useQueryClient();
@@ -41,6 +42,10 @@ export function Desk({ session }: { session: Session }) {
         form.append("file", request.file);
         return api<CaseRecord>("/cases/eml", session.token, { method: "POST", body: form });
       }
+      if (request.kind === "review") {
+        const review = { ...request.review, expected_version: detail.data!.version };
+        return api<CaseRecord>(`/cases/${selected}/reviews`, session.token, { method: "POST", body: JSON.stringify(review) });
+      }
       return api<CaseRecord>(`/cases/${selected}/${request.kind}`, session.token, {
         method: "POST",
         body: request.kind === "restore" ? JSON.stringify({ reason: request.reason }) : undefined,
@@ -53,6 +58,9 @@ export function Desk({ session }: { session: Session }) {
         setNotice(canOpen ? "Email uploaded." : "Email uploaded. It will appear in your inbox when assigned to you.");
       }
       if (request.kind === "process") setNotice("Case processed.");
+      if (request.kind === "review") {
+        setNotice(request.review.decision === "escalate" ? "Sent to the dispute officer." : "Decision saved.");
+      }
       if (request.kind === "restore") {
         setNotice("Case restored.");
         setSelected(null);
@@ -72,6 +80,7 @@ export function Desk({ session }: { session: Session }) {
   // ---- What is on screen ----
 
   const view = selected ? detail : list;
+  const officer = session.role === "dispute_resolution_officer";
   // 501: the step after reading (classification) is not written yet.
   const notBuilt = action.error instanceof ApiError && action.error.status === 501;
 
@@ -80,9 +89,11 @@ export function Desk({ session }: { session: Session }) {
       {!selected && <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold">Inbox</h2>
-          <p className="text-sm text-slate-600">Customer emails, nearest deadline first.</p>
+          <p className="text-sm text-slate-600">
+            {officer ? "Disputes assigned to you." : "All customer emails."}
+          </p>
         </div>
-        <label className="button-primary cursor-pointer">
+        {!officer && <label className="button-primary cursor-pointer">
           {action.isPending ? "Uploading…" : "Upload email (.eml)"}
           <input type="file" accept=".eml" className="sr-only" disabled={action.isPending}
             onChange={(event) => {
@@ -90,7 +101,7 @@ export function Desk({ session }: { session: Session }) {
               event.target.value = ""; // so the same file can be chosen again
               if (file) action.mutate({ kind: "upload", file });
             }} />
-        </label>
+        </label>}
       </div>}
 
       {notice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
@@ -98,7 +109,7 @@ export function Desk({ session }: { session: Session }) {
       </p>}
       {action.error && (notBuilt
         ? <p role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            {action.error.message} The text read so far is saved, with private numbers hidden.
+            Sorting emails by type is not built yet. The text read so far is saved, with private numbers hidden.
           </p>
         : <p role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800">{action.error.message}</p>)}
 
@@ -109,7 +120,7 @@ export function Desk({ session }: { session: Session }) {
         {selected && <button className="button-secondary ml-2" onClick={() => open(null)}>Back to inbox</button>}
       </div>}
 
-      {!selected && list.data && <Inbox cases={list.data} tab={tab} onTab={setTab} onOpen={open} />}
+      {!selected && list.data && <Inbox cases={list.data} officer={officer} tab={tab} onTab={setTab} onOpen={open} />}
       {selected && detail.data && <CaseDetail
         key={selected}
         item={detail.data}
@@ -119,6 +130,7 @@ export function Desk({ session }: { session: Session }) {
         onBack={() => open(null)}
         onProcess={() => action.mutate({ kind: "process" })}
         onRestore={(reason) => action.mutate({ kind: "restore", reason })}
+        onReview={(review) => action.mutate({ kind: "review", review })}
       />}
     </div>
   );

@@ -31,6 +31,7 @@ def create_case(
     *,
     original: bytes | None = None,
     attachments: dict[str, bytes] | None = None,
+    names: dict[str, str] | None = None,
     skipped: list[str] | None = None,
 ) -> Case:
     """The same email always gets the same ID, so sending it twice makes one case."""
@@ -49,6 +50,7 @@ def create_case(
         status=CaseStatus.SUPPRESSED if reason else CaseStatus.RECEIVED,
         reasons=[reason] if reason else [],
         files=paths,
+        file_names=names or {},
         image_refs=[path for path in paths if path.endswith(files.IMAGES)],
         skipped_files=skipped or [],
         version=1,

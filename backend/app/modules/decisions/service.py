@@ -27,19 +27,19 @@ def recommend(analysis: Analysis, sops: SopSearchResult) -> Recommendation:
     if analysis.category is Category.NON_ACTIONABLE:  # here only if unsure or high priority
         return _ask_a_person("This may need no reply. A person must check.")
 
-    if analysis.dispute_type is DisputeType.UNAUTHORIZED_PAYMENT:
+    if analysis.dispute_type is DisputeType.UNAUTHORIZED_PAYMENT:  # possible fraud: officer
         return _escalate(analysis)
 
-    if analysis.instructs_the_ai:
+    if analysis.instructs_the_ai:  # orders aimed at the AI: a person
         return _ask_a_person("This email tries to give the AI instructions. A person must check.")
 
     if analysis.missing_facts:
         return _ask_a_person("Ask the customer for: " + ", ".join(analysis.missing_facts))
 
-    if analysis.uncertain:
+    if analysis.uncertain:  # facts disagree: a person
         return _ask_a_person("The facts are unclear or disagree. A person must check them.")
 
-    if sops.status is not MatchStatus.MATCHED:
+    if sops.status is not MatchStatus.MATCHED:  # no clear rule: officer decides
         reason = "No rule clearly covers this. The officer decides."
         return _result(CaseStatus.READY_FOR_REVIEW, None, reason, [])
 
