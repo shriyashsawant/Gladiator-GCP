@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.core.identity import Role, User
+from app.core.masking import mask
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 from app.modules.cases.schemas import Case, CaseStatus, Decision, HistoryEvent, Restore, Review
@@ -104,12 +105,13 @@ def save_decision(
         chosen = review.chosen_action or recommended.action_code
 
     drafted = draft.draft_text if draft else None
-    final = {Decision.APPROVE: drafted, Decision.EDIT: review.edited_text}
+    edited = mask(review.edited_text) if review.edited_text else None
+    final = {Decision.APPROVE: drafted, Decision.EDIT: edited}
     event = HistoryEvent(
         actor_id=actor.user_id,
         actor_role=actor.role,
         action=review.decision.value,
-        reason=review.reason,
+        reason=mask(review.reason),
         at=datetime.now(UTC),
         recommended_action=recommended.action_code,
         recommended_text=drafted,
@@ -124,6 +126,8 @@ def save_decision(
 
 def restore(case_id: str, request: Restore, user: User) -> Case:
     """For an email wrongly marked as needing no reply."""
+    if user.role is not Role.AGENT:
+        raise AppError(ErrorCode.FORBIDDEN, "Only support agents can restore cases.", 403)
     case = find(case_id)
     if case["status"] != CaseStatus.SUPPRESSED:
         message = "Only a suppressed case can be restored."
@@ -132,7 +136,7 @@ def restore(case_id: str, request: Restore, user: User) -> Case:
         actor_id=user.user_id,
         actor_role=user.role,
         action="restore",
-        reason=request.reason,
+        reason=mask(request.reason),
         at=datetime.now(UTC),
     )
     # `restored` stops the next run from suppressing it again.

@@ -8,8 +8,10 @@ from httpx import Response
 
 from app.core.identity import Role, User, issue_token
 from app.core.settings import get_settings
+from app.errors.domain import AppError
 from app.main import app
-from app.modules.cases.schemas import CaseStatus
+from app.modules.cases import service as cases
+from app.modules.cases.schemas import CaseStatus, Decision, Restore, Review
 from app.modules.cases.store import get_store
 from app.modules.decisions import service as decisions
 from app.modules.decisions.schemas import Recommendation
@@ -22,7 +24,7 @@ from app.modules.retrieval.schemas import MatchStatus, SopSearchResult
 from app.modules.triage import service as triage
 from app.modules.triage.schemas import Analysis, Category, Priority
 
-USERS = {"agent": Role.AGENT, "officer": Role.OFFICER, "other": Role.OFFICER}
+USERS = {"agent": Role.AGENT, "officer": Role.OFFICER, "other": Role.OFFICER, "admin": Role.ADMIN}
 
 
 @pytest.fixture
@@ -144,3 +146,42 @@ def test_a_restored_case_is_not_suppressed_again(
     assert client.post(restore, json={"reason": "real"}, headers=by("agent")).status_code == 409
     result = client.post(f"/api/cases/{case_id}/process", headers=by("agent"))
     assert result.json()["status"] == "READY_FOR_REVIEW"
+
+
+def test_admin_and_invalid_inputs_and_concurrent_decision(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    think(monkeypatch, Category.DISPUTE)
+    case_id = waiting_case(client)
+    assert review(client, case_id, "admin", decision="approve").status_code == 403
+    for bad in (
+        {"decision": "approve", "expected_version": 0},
+        {"decision": "approve", "reason": "   "},
+        {"decision": "reject", "chosen_action": "  "},
+    ):
+        assert review(client, case_id, "officer", **bad).status_code == 422
+
+    rec = Recommendation(
+        status=CaseStatus.READY_FOR_REVIEW, action_code="share", reason="r", source_ids=[]
+    )
+    actor = User(user_id="officer", role=Role.OFFICER)
+    rev = Review(
+        decision=Decision.EDIT,
+        reason="otp: 1234",
+        expected_version=1,
+        edited_text="card 4111 1111 1111 1111",
+    )
+    cases.save_decision(case_id, rev, actor, rec, None)
+    with pytest.raises(AppError) as stale:
+        cases.save_decision(case_id, rev, actor, rec, None)
+    assert stale.value.http_status == 409
+    saved = get_store().history(case_id)[0]
+    assert "4111" not in saved["final_text"] and "1234" not in saved["reason"]
+
+
+def test_restore_requires_agent_at_service_layer(client: TestClient) -> None:
+    mail = {"sender": "a@b.test", "subject": "Automatic reply", "body": "Away"}
+    case_id = client.post("/api/cases", json=mail, headers=by("agent")).json()["case_id"]
+    with pytest.raises(AppError) as denied:
+        cases.restore(case_id, Restore(reason="real"), User(user_id="officer", role=Role.OFFICER))
+    assert denied.value.http_status == 403
