@@ -25,6 +25,7 @@ The rule: what the app cannot rebuild from files in the repository goes to Fires
 | `version` | `1`, raised when a file is added | Intake, `forget` |
 | `body` | `...card **** 4821...` (masked) | Graph |
 | `extracted_attachments` | name, masked text, notice | Intake, then graph |
+| `file_names` | stored name to the customer's file name | Intake |
 | `image_refs` | `["cases/DSP-00001/attachments/photo.jpg"]` | Graph |
 | `analysis`, `category`, `priority` | `DISPUTE`, `MEDIUM` | Graph |
 | `act_by`, `reasons` | deadline, `["double charge"]` | Graph |
