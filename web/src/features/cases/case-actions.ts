@@ -9,3 +9,18 @@ export function canOpenUploadedCase(item: CaseRecord, session: Session): boolean
 export function needsRetry(item: CaseRecord): boolean {
   return item.processing_failed === true && !["APPROVED", "REJECTED", "SUPPRESSED"].includes(item.status);
 }
+
+export function isWaiting(item: CaseRecord): boolean {
+  return ["READY_FOR_REVIEW", "NEEDS_INFORMATION", "ESCALATE"].includes(item.status);
+}
+
+// The same rules the server enforces: officers decide disputes, agents the rest and can hand one over.
+export function reviewOptions(item: CaseRecord, session: Session) {
+  const disputed = item.analysis?.category === "DISPUTE";
+  const officer = session.role === "dispute_resolution_officer";
+  return {
+    waitingFor: disputed ? "the dispute officer" : "a support agent",
+    canDecide: officer ? disputed : !disputed,
+    canEscalate: !officer && disputed && item.status !== "ESCALATE",
+  };
+}

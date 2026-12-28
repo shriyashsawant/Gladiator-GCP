@@ -3,14 +3,15 @@
 import { useEffect, useState } from "react";
 import { downloadAttachment } from "./attachment-download";
 
-type Props = { caseId: string; path: string; image: boolean; token: string };
+type Props = { caseId: string; path: string; image: boolean; token: string; label?: string };
 
-export function Attachment({ caseId, path, image, token }: Props) {
+export function Attachment({ caseId, path, image, token, label }: Props) {
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const name = path.split("/").pop() || "attachment";
+  const name = path.split("/").pop() || "attachment"; // the stored name, used to fetch it
+  const shown = label || name;
 
   // Images are shown at once. Other files are fetched only when asked for.
   useEffect(() => {
@@ -38,15 +39,15 @@ export function Attachment({ caseId, path, image, token }: Props) {
 
   return (
     <li className="rounded-lg bg-slate-50 p-3">
-      <p className="break-all text-sm font-medium">{name}</p>
+      <p className="break-all text-sm font-medium">{shown}</p>
       {error && <p role="alert" className="mt-2 text-red-700">{error}</p>}
       {!url && <button className="button-secondary mt-2" disabled={pending} onClick={() => setAttempt(attempt + 1)}>
         {pending ? "Loading…" : error ? "Retry download" : "Get file"}
       </button>}
-      {url && image && <img src={url} alt={`Email attachment: ${name}`}
+      {url && image && <img src={url} alt={`Email attachment: ${shown}`}
         onError={() => setError("This image cannot be displayed. You can still save the original file.")}
         className="mt-3 max-h-96 max-w-full rounded object-contain" />}
-      {url && <a href={url} download={name} className="mt-2 inline-block text-sm text-indigo-700 underline">Save {name}</a>}
+      {url && <a href={url} download={shown} className="mt-2 inline-block text-sm text-indigo-700 underline">Save {shown}</a>}
     </li>
   );
 }

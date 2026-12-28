@@ -97,7 +97,7 @@ def decide(case_id: str, review: Review, actor: User) -> None:
 # ---- A new file arrived ----
 
 
-def forget(case_id: str, added: str | None = None) -> None:
+def forget(case_id: str, added: str | None = None, label: str | None = None) -> None:
     """Reset the case so the next run reads everything again."""
     saver = get_checkpointer()
     case = _lock(saver, case_id)  # never reset a case while a run is writing to it
@@ -111,6 +111,9 @@ def forget(case_id: str, added: str | None = None) -> None:
         }
         if added:  # saved with the reset, under the same lock
             reset["files"] = list(dict.fromkeys([*case.get("files", []), added]))
+            if label:
+                stored = added.rsplit("/", 1)[-1]
+                reset["file_names"] = {**case.get("file_names", {}), stored: label}
             if added.endswith(files.IMAGES):
                 reset["image_refs"] = [*case.get("image_refs", []), added]
         saver.write(case_id, {**reset, "version": case["version"] + 1})

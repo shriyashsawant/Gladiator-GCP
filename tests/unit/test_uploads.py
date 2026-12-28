@@ -90,3 +90,17 @@ def test_decided_or_someone_elses_case_takes_no_file(change: dict[str, str]) -> 
     officer = User(user_id="officer", role=Role.OFFICER)
     with pytest.raises(AppError):
         uploads.add_document(case.case_id, officer, "a.pdf", PDF)
+
+
+def test_the_real_file_names_are_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    message = EmailMessage()
+    message["From"], message["Subject"] = "a@example.test", "Charged twice"
+    message.set_content("See the statement.")
+    message.add_attachment(b"%PDF-1", maintype="application", subtype="pdf", filename="bank.pdf")
+    case = uploads.create_from_eml("mail.eml", message.as_bytes())
+    assert list(case.file_names.values()) == ["bank.pdf"]
+
+    uploads.add_document(case.case_id, AGENT, "receipt.txt", b"paid")
+    saved = get_store().get(case.case_id)
+    assert saved is not None
+    assert sorted(saved["file_names"].values()) == ["bank.pdf", "receipt.txt"]

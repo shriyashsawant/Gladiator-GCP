@@ -3,7 +3,9 @@
 
 import { useState } from "react";
 import type { Session } from "../auth/session";
-import type { CaseRecord } from "./types";
+import type { CaseRecord, Review } from "./types";
+import { isWaiting } from "./case-actions";
+import { DecisionPanel } from "./decision-panel";
 import { deadlineLabel } from "./inbox-rules";
 import { Attachment } from "./attachment";
 import { StatusBadge } from "./status-badge";
@@ -11,10 +13,10 @@ import { SourceReferences } from "./source-references";
 
 type Props = {
   item: CaseRecord; session: Session; failed: boolean; pending: boolean;
-  onBack: () => void; onRestore: (reason: string) => void; onProcess: () => void;
+  onBack: () => void; onRestore: (reason: string) => void; onProcess: () => void; onReview: (review: Review) => void;
 };
 
-export function CaseDetail({ item, session, failed, pending, onBack, onRestore, onProcess }: Props) {
+export function CaseDetail({ item, session, failed, pending, onBack, onRestore, onProcess, onReview }: Props) {
   const [reason, setReason] = useState("");
   const attachments = [...new Set([...item.files, ...item.image_refs])];
   const extractedAttachments = item.extracted_attachments ?? [];
@@ -37,6 +39,8 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
 
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
+          {!failed && isWaiting(item) && item.recommendation &&
+            <DecisionPanel key={item.version} item={item} session={session} pending={pending} onReview={onReview} />}
           <div className="panel">
             <h3 className="heading">Cleaned email · private numbers hidden</h3>
             <p className="mt-4 whitespace-pre-wrap break-words leading-7">{item.body || "Cleaned text is not available yet."}</p>
@@ -48,7 +52,7 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
                 className="rounded-lg border border-slate-200 bg-slate-50">
                 <h4 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold">
                   Attachment {index + 1}
-                  <span className="ml-2 break-all font-normal text-slate-600">{attachment.name}</span>
+                  <span className="ml-2 break-all font-normal text-slate-600">{item.file_names?.[attachment.name] ?? attachment.name}</span>
                 </h4>
                 <p className="whitespace-pre-wrap break-words px-4 py-3 leading-7">{attachment.text}</p>
               </li>)}
@@ -89,6 +93,7 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
             {!attachments.length && <p className="mt-3 text-sm">No attachments available.</p>}
             <ul className="mt-3 space-y-2">{attachments.map((path) => (
               <Attachment key={path} caseId={item.case_id} path={path} image={item.image_refs.includes(path)}
+                label={item.file_names?.[path.split("/").pop() ?? ""]}
                 token={session.token} />
             ))}</ul>
             {!!item.skipped_files.length && <p className="mt-3 text-sm text-slate-600">Not retained: {item.skipped_files.join(", ")}</p>}

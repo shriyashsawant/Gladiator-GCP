@@ -7,6 +7,10 @@ export type Reference = { doc_id: string; excerpt: string; score: number };
 // Matches the backend Case response; checkpoint is deliberately not a UI field.
 export type CaseRecord = {
   case_id: string;
+  analysis?: { category: "DISPUTE" | "GENERAL_QUERY" | "NON_ACTIONABLE" } | null;
+  recommendation?: { action_code: string | null; reason: string } | null;
+  draft?: { draft_text: string } | null;
+  file_names?: Record<string, string>;
   sender: string;
   subject: string;
   body: string;
@@ -22,6 +26,13 @@ export type CaseRecord = {
   reasons: string[];
   assigned_to: string | null;
   created_at: string;
+};
+
+export type Review = {
+  decision: "approve" | "edit" | "reject" | "escalate";
+  reason: string;
+  edited_text?: string;
+  chosen_action?: string;
 };
 
 export type InboxTab = "Act now" | "Needs information" | "No reply needed";

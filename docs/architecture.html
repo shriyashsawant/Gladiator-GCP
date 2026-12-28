@@ -115,7 +115,7 @@
       <tr><td>Decide a dispute</td><td>Only escalate</td><td>Yes, if assigned</td><td>No</td></tr>
       <tr><td>Rebuild the SOP index</td><td>No</td><td>No</td><td>Yes</td></tr>
     </table>
-    <p>Why it matters: the person who receives an email cannot settle a money dispute alone. Approve and reject work through the API; the screen has no buttons for them yet.</p>
+    <p>Why it matters: the person who receives an email cannot settle a money dispute alone. The case page shows the suggested step, the draft and who it is waiting for.</p>
   </div>
 </section>
 
@@ -152,7 +152,7 @@ const ARCH = {
     search: [410, 420, "step", "🔎", "Search SOPs", "RAG", "Finds the company rule by meaning, within the right dispute type.", "modules/retrieval/"],
     decide: [610, 420, "step", "📏", "Decision rules", "if / else", "Fixed rules, no AI. Fraud always goes to the officer.", "modules/decisions/"],
     draft: [810, 420, "todo", "📝", "Draft reply", "EDM-11", "Will write a reply for a person to approve. Nothing is sent automatically.", "modules/drafts/", true],
-    review: [1010, 420, "people", "✅", "A person", "approve or reject", "The graph pauses until someone decides. No buttons on screen yet; the API does it.", "modules/cases/service.py"],
+    review: [1010, 420, "people", "✅", "A person", "approve or reject", "The graph pauses until someone decides, with the Approve, Reject or hand-over buttons on the case page.", "modules/cases/service.py"],
     bucket: [10, 565, "data", "📦", "Cloud Storage", "emails, files", "The originals. Private and not masked.", "modules/cases/files.py"],
     gemini: [195, 565, "todo", "✨", "Gemini", "on Vertex AI", "The connection works. The two steps that use it are not written yet.", "core/models.py", true],
     vertex: [370, 565, "ai", "🧭", "Embeddings", "Vertex AI", "Turns text into numbers, so it can be searched by meaning.", "core/models.py"],

@@ -4,12 +4,13 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api-client";
 import type { Session } from "../auth/session";
-import type { CaseRecord, InboxTab } from "./types";
+import type { CaseRecord, InboxTab, Review } from "./types";
 import { Inbox } from "./inbox";
 import { CaseDetail } from "./case-detail";
 import { canOpenUploadedCase, needsRetry } from "./case-actions";
 
-type Action = { kind: "upload"; file: File } | { kind: "process" } | { kind: "restore"; reason: string };
+type Action = { kind: "upload"; file: File } | { kind: "process" } | { kind: "restore"; reason: string }
+  | { kind: "review"; review: Review };
 
 export function Desk({ session }: { session: Session }) {
   const client = useQueryClient();
@@ -41,6 +42,10 @@ export function Desk({ session }: { session: Session }) {
         form.append("file", request.file);
         return api<CaseRecord>("/cases/eml", session.token, { method: "POST", body: form });
       }
+      if (request.kind === "review") {
+        const review = { ...request.review, expected_version: detail.data!.version };
+        return api<CaseRecord>(`/cases/${selected}/reviews`, session.token, { method: "POST", body: JSON.stringify(review) });
+      }
       return api<CaseRecord>(`/cases/${selected}/${request.kind}`, session.token, {
         method: "POST",
         body: request.kind === "restore" ? JSON.stringify({ reason: request.reason }) : undefined,
@@ -53,6 +58,9 @@ export function Desk({ session }: { session: Session }) {
         setNotice(canOpen ? "Email uploaded." : "Email uploaded. It will appear in your inbox when assigned to you.");
       }
       if (request.kind === "process") setNotice("Case processed.");
+      if (request.kind === "review") {
+        setNotice(request.review.decision === "escalate" ? "Sent to the dispute officer." : "Decision saved.");
+      }
       if (request.kind === "restore") {
         setNotice("Case restored.");
         setSelected(null);
@@ -119,6 +127,7 @@ export function Desk({ session }: { session: Session }) {
         onBack={() => open(null)}
         onProcess={() => action.mutate({ kind: "process" })}
         onRestore={(reason) => action.mutate({ kind: "restore", reason })}
+        onReview={(review) => action.mutate({ kind: "review", review })}
       />}
     </div>
   );

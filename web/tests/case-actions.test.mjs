@@ -26,3 +26,14 @@ test("officers only open uploaded cases assigned to them; agents may open new ca
   assert.equal(canOpenUploadedCase({ assigned_to: "officer" }, officer), true);
   assert.equal(canOpenUploadedCase({ assigned_to: null }, { role: "customer_support_agent" }), true);
 });
+
+test("officers decide disputes; agents decide the rest and can only hand a dispute over", async () => {
+  const { reviewOptions } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+  const officer = { userId: "officer", role: "dispute_resolution_officer" };
+  const agent = { userId: "agent", role: "customer_support_agent" };
+  const dispute = { status: "READY_FOR_REVIEW", analysis: { category: "DISPUTE" } };
+  assert.deepEqual(reviewOptions(dispute, officer), { waitingFor: "the dispute officer", canDecide: true, canEscalate: false });
+  assert.deepEqual(reviewOptions(dispute, agent), { waitingFor: "the dispute officer", canDecide: false, canEscalate: true });
+  assert.equal(reviewOptions({ ...dispute, status: "ESCALATE" }, agent).canEscalate, false);
+  assert.equal(reviewOptions({ status: "NEEDS_INFORMATION" }, agent).canDecide, true);
+});
