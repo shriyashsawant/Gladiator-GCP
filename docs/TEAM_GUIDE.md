@@ -44,7 +44,8 @@ The case store and these saves are in the base and have been run against real Fi
 ```bash
 git clone -b dev https://github.com/shriyashsawant/Gladiator-GCP.git
 cd Gladiator-GCP
-make setup PY=python3.13      # or python3.12, and Node 22
+make setup PY=python3.13      # or python3.12; needs uv (brew install uv) and Node 22
+# after changing a dependency in backend/pyproject.toml: cd backend && uv lock
 cp .env.example .env          # fill in JWT_SECRET and the three passwords
 make run                      # http://127.0.0.1:8000/docs
 make check
