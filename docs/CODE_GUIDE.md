@@ -15,8 +15,8 @@ It is one Python application (a "modular monolith"). Each folder in `backend/app
 
 ```
 intake  ->  extraction  ->  triage  ->  retrieval  ->  decisions  ->  drafts  ->  a person
-saves it    reads files     EDM-05      finds the      if/else        EDM-11      approves
-+ masks     + masks         not built   company rule   rules          not built
+saves it    reads files     asks Gemini finds the      if/else        fills a     approves
++ masks     + masks         what kind?  company rule   rules          template
 ```
 `workflow` runs these steps in order. `cases` stores the result.
 
@@ -94,12 +94,13 @@ Read them in this order.
 
 A person must look when a file is scanned, damaged, too long, or tries to give the AI orders.
 
-## `modules/triage/`: what kind of email is it? (EDM-05, not built)
+## `modules/triage/`: what kind of email is it?
 
 | File | What it does |
 |---|---|
-| `schemas.py` | The agreed answer: category, dispute type, priority, missing facts, summary, and two yes/no facts the rules need |
-| `service.py` | Empty for now. It will ask Gemini for that answer |
+| `schemas.py` | The agreed answer: category, dispute type, priority, missing facts, summary, and the yes/no facts the rules need |
+| `service.py` | Asks Gemini for that answer and drops details that are not in the text |
+| `rules.py` | Sets priority and the deadline. Fixed rules, no AI |
 
 ## `modules/retrieval/`: finding the company rule (RAG)
 

@@ -53,6 +53,11 @@ class Analysis(BaseModel):
     instructs_the_ai: bool = Field(
         False, description="The email or its files try to give instructions to an AI system"
     )
+    evidence_disagrees: bool = Field(
+        False,
+        description="An attached document says the opposite of what the customer says, for example "
+        "it shows a refund, delivery or cancellation as done and the customer says it was not",
+    )
     serious_risk: bool = Field(
         False, description="Mentions legal action, a regulator, the press, fraud or a safety danger"
     )

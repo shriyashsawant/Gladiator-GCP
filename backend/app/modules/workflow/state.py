@@ -11,6 +11,7 @@ from app.modules.triage.schemas import Analysis
 
 class CaseState(TypedDict, total=False):
     case_id: str
+    received_at: str  # when the email reached us; deadlines count from here
     restored: bool  # a person said this mail needs an answer
     extraction: Extraction
     analysis: Analysis

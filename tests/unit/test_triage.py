@@ -1,7 +1,12 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
+from app.modules.extraction.schemas import Extraction
 from app.modules.triage import rules
+from app.modules.triage import service as triage
 from app.modules.triage.schemas import Analysis, Category, DisputeType, Priority
+from app.modules.workflow import nodes
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -27,3 +32,15 @@ def test_writing_again_halves_the_time() -> None:
 
 def test_a_plain_question_can_wait() -> None:
     assert rules.apply(analysis(None), NOW).priority is Priority.LOW
+
+
+def test_the_deadline_counts_from_when_the_email_arrived(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[datetime | None] = []
+
+    def fake(_: Extraction, *, received_at: datetime | None = None) -> None:
+        seen.append(received_at)
+
+    monkeypatch.setattr(triage, "analyze", fake)
+    extraction = Extraction(elements=[], needs_human=False)
+    nodes.analyze({"extraction": extraction, "received_at": NOW.isoformat()})
+    assert seen == [NOW]
