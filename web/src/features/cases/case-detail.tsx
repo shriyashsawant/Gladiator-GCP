@@ -6,6 +6,7 @@ import type { CaseRecord } from "./types";
 import { deadlineLabel } from "./inbox-rules";
 import { Attachment } from "./attachment";
 import { StatusBadge } from "./status-badge";
+import { SourceReferences } from "./source-references";
 
 type Props = {
   item: CaseRecord; session: Session; failed: boolean; pending: boolean;
@@ -38,6 +39,7 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
             <h3 className="heading">Cleaned email · private numbers hidden</h3>
             <p className="mt-4 whitespace-pre-wrap break-words leading-7">{item.body || "Cleaned text is not available yet."}</p>
           </div>
+          <SourceReferences item={item} />
         </div>
 
         <aside className="space-y-4">
