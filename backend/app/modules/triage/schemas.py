@@ -29,8 +29,22 @@ class Priority(StrEnum):
     LOW = "LOW"
 
 
+class EntityName(StrEnum):
+    """The only details we keep. Reply templates use these names."""
+
+    ORDER_ID = "order_id"
+    INVOICE_ID = "invoice_id"
+    SUBSCRIPTION_ID = "subscription_id"
+    AMOUNT = "amount"
+    DATE = "date"
+    PAYMENT_REFERENCE = "payment_reference"
+    TRACKING_ID = "tracking_id"
+    CARD_LAST4 = "card_last4"
+    LOCATION = "location"
+
+
 class Entity(BaseModel):
-    name: str
+    name: EntityName
     value: str
     source_id: str
     quote: str

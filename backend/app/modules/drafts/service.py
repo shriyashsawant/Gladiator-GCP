@@ -30,7 +30,7 @@ def write_draft(
     assert recommendation.action_code is not None
 
     # A detail is used only if the customer's text really has it, not just the model's answer.
-    facts = {
+    facts: dict[str, str] = {
         entity.name: entity.value
         for entity in analysis.entities
         if entity.value.strip() and entity.value in source_text
