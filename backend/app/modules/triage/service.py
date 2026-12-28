@@ -21,11 +21,10 @@ For disputes, choose one dispute type, or null for other categories:
 - BILLING_MISMATCH: the price, total, fee, discount or cashback is not what was shown.
 - REFUND_OVERDUE: money the customer should get back has not arrived.
 - DELIVERY_ISSUE: a parcel is late, missing or marked delivered but not received.
-  Only asking when or how a parcel will arrive is a GENERAL_QUERY.
 - ITEM_ISSUE: the item is damaged, wrong, faulty or incomplete.
 - RETURN_OR_CANCELLATION: something cancelled or returned is still being charged or
   is not being accepted.
-- OTHER: none of these, for example a service or network outage and compensation for it.
+- OTHER: none of these.
 
 Suggest a priority and write a short summary
 explaining the classification. Distinguish customer claims from document evidence.
