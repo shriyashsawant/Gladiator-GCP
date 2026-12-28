@@ -180,7 +180,7 @@ To browse it: `sqlite3 /tmp/edm.db "select * from payments limit 5"`.
 **On GCP:** nothing to create. Cloud SQL is not used. Each Cloud Run instance builds its own copy.
 
 ## 6. ChromaDB
-Runs inside the app; no server. It finds text by meaning. The SOP index is built by `retrieval.service.reindex()` and read by `search()`.
+Runs inside the app; no server. It finds text by meaning. The SOP index is built by `retrieval.store.reindex()` and read by `retrieval.service.search()`.
 
 | Collection | Built from | id | metadata |
 |---|---|---|---|

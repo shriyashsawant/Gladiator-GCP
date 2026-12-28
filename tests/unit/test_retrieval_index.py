@@ -7,7 +7,7 @@ import pytest
 from app.core import models
 from app.core.settings import get_settings
 from app.modules.records import repository as records
-from app.modules.retrieval import index_file, service
+from app.modules.retrieval import index_file, service, store
 from app.modules.triage.schemas import Analysis
 
 DATA = Path(__file__).resolve().parents[2] / "dataset"
@@ -38,14 +38,14 @@ def data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
 
 
 def counts() -> dict[str, int]:
-    stores = service.load_collections()
-    return {name: len(store.get()["ids"]) for name, store in stores.items()}
+    stores = store.load_collections()
+    return {name: len(chroma.get()["ids"]) for name, chroma in stores.items()}
 
 
 def test_all_three_collections_load_and_running_twice_adds_nothing(data: Path) -> None:
-    service.reindex()
+    store.reindex()
     first = counts()
-    service.reindex()
+    store.reindex()
     assert counts() == first
     assert first["sops"] > 39 and first["policies"] >= 8 and first["history"] == 40
     found = index_file.latest()
@@ -58,7 +58,7 @@ def test_a_retired_sop_is_left_out(data: Path) -> None:
     index = data / "rag/sops/sop_index.json"
     text = index.read_text().replace("synthetic_demo_not_approved", "retired", 1)  # the first one
     index.write_text(text)
-    service.reindex()
+    store.reindex()
     found = index_file.latest()
     assert found is not None
     assert "SOP-PAY-04" not in {m["doc_id"] for m in found[1]["metadatas"]}
@@ -67,7 +67,7 @@ def test_a_retired_sop_is_left_out(data: Path) -> None:
 def test_a_missing_file_publishes_nothing(data: Path) -> None:
     (data / "rag/policies/POL-01.pdf").unlink()
     with pytest.raises(FileNotFoundError):
-        service.reindex()
+        store.reindex()
     assert index_file.latest() is None
 
 
@@ -88,7 +88,7 @@ def test_search_only_returns_documents_for_that_kind_of_dispute(
     data: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(service, "NO_MATCH_BELOW", -1.0)  # the fake scores mean nothing
-    service.reindex()
+    store.reindex()
     found = service.search(analysis("DISPUTE", "DUPLICATE_CHARGE"))
     assert [hit.sop_id for hit in found.hits] == ["SOP-PAY-04"]
     assert [policy.doc_id for policy in found.policies] == ["POL-01"]
@@ -102,7 +102,7 @@ def test_search_says_no_match_when_nothing_is_close(
     data: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert service.search(analysis("DISPUTE", "OTHER")).status == "no_match"  # no index yet
-    service.reindex()
+    store.reindex()
     monkeypatch.setattr(service, "NO_MATCH_BELOW", 2.0)
     assert service.search(analysis("DISPUTE", "OTHER")).status == "no_match"
     assert service.search(analysis("NON_ACTIONABLE", None)).hits == []
@@ -115,7 +115,7 @@ def test_a_delivery_sop_needs_an_order_marked_delivered(
     monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "orders.db"))
     get_settings.cache_clear()
     records.build(str(tmp_path / "orders.db"), str(DATA / "records/orders.jsonl"))
-    service.reindex()
+    store.reindex()
     late = analysis("DISPUTE", "DELIVERY_ISSUE")
     assert service.search(late).status == "no_match"
 
