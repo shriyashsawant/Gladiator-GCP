@@ -1,3 +1,5 @@
+"""Starts, resumes and resets the graph for one case."""
+
 from typing import Any
 
 from langchain_core.runnables import RunnableConfig
@@ -8,7 +10,7 @@ from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 from app.modules.cases import files
 from app.modules.cases.schemas import DECIDED, CaseStatus, Review
-from app.modules.cases.service import require_owner
+from app.modules.cases.service import require_viewer
 from app.modules.cases.store import Busy
 from app.modules.decisions.schemas import Recommendation
 from app.modules.workflow.checkpoint import CaseCheckpoint, get_checkpointer
@@ -42,7 +44,7 @@ def process(case_id: str, user: User) -> Recommendation:
     saver = get_checkpointer()
     case = _lock(saver, case_id)  # a second click cannot pay Gemini twice
     try:
-        require_owner(case, user)
+        require_viewer(case, user)
         graph = build_graph(saver)
         unfinished = graph.get_state(_thread(case_id)).next  # steps still to run
 

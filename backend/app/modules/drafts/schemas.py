@@ -1,3 +1,5 @@
+"""A drafted reply."""
+
 from pydantic import BaseModel
 
 

@@ -203,6 +203,13 @@ Dockerfile already downloads the local model.
 
 For Gemini: `structured(Analysis).invoke(prompt)` from `app.core.models`.
 
+`Analysis` asks the model two yes/no facts that the rules depend on: `partial_refund` and
+`account_taken_over`. Their descriptions in `triage/schemas.py` are sent to the model, so no word
+lists are needed. EDM-05 must check both against examples.
+
+A third, `instructs_the_ai`, sends the case to a person. The phrase list in extraction stays as a
+backup, because a model can be fooled.
+
 **Paths:** `DATA_DIR` is the dataset folder (`../dataset` locally, `/app/data` in the image). With a
 bucket, files are read from `sops/`, `policies/`, `history/history.jsonl` and `rules/sop_rules.json`.
 

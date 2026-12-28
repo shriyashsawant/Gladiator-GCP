@@ -1,3 +1,5 @@
+"""Writes the reply a person will check. Not built yet (EDM-11)."""
+
 from app.errors.domain import not_built
 from app.modules.drafts.schemas import Draft
 from app.modules.retrieval.schemas import SopSearchResult

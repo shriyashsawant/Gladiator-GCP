@@ -1,0 +1,26 @@
+From: Naveen D <naveen_d@example.org>
+To: GLD Care <care@shop.example.test>
+Subject: Re: Your visit today
+Date: Sat, 19 Dec 2026 10:18:56 +0530
+Message-ID: <dd249507c23e49612d1a@example.org>
+In-Reply-To: <d2cf48a8a21884e2@shop.example.test>
+References: <d2cf48a8a21884e2@shop.example.test>
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="part_dd249507c23e49612d1ad2cf4_0"
+
+--part_dd249507c23e49612d1ad2cf4_0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Thanks, sorted. She found the spare in her bag.
+
+--part_dd249507c23e49612d1ad2cf4_0
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><div>Thanks, sorted. She found the spare in her bag.</div></body>=
+</html>
+
+--part_dd249507c23e49612d1ad2cf4_0--

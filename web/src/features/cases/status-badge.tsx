@@ -1,3 +1,4 @@
+// The coloured status label.
 import type { CaseStatus } from "./types";
 
 const STATUS: Record<CaseStatus, [label: string, colours: string]> = {

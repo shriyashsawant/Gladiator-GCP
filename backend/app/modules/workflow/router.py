@@ -1,3 +1,5 @@
+"""Addresses to process a case and to review it."""
+
 from fastapi import APIRouter, Depends
 
 from app.core.identity import Role, User, require
@@ -23,4 +25,4 @@ def review_case(
 ) -> CaseDetail:
     cases.check_review(case_id, review, user)
     service.decide(case_id, review, user)
-    return cases.get_case(case_id)
+    return cases.open_case(case_id, user)

@@ -1,3 +1,5 @@
+"""Addresses to list, open, restore and download cases."""
+
 from fastapi import APIRouter, Depends, Response
 
 from app.core.identity import Role, User, require

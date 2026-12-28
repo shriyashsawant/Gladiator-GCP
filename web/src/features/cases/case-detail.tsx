@@ -1,3 +1,4 @@
+// One case: the masked email, the next step, the facts and the files.
 "use client";
 
 import { useState } from "react";
@@ -16,6 +17,7 @@ type Props = {
 export function CaseDetail({ item, session, failed, pending, onBack, onRestore, onProcess }: Props) {
   const [reason, setReason] = useState("");
   const attachments = [...new Set([...item.files, ...item.image_refs])];
+  const extractedAttachments = item.extracted_attachments ?? [];
   const facts = [
     ["Case", item.case_id],
     ["Received", deadlineLabel(item.created_at)],
@@ -39,6 +41,19 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
             <h3 className="heading">Cleaned email · private numbers hidden</h3>
             <p className="mt-4 whitespace-pre-wrap break-words leading-7">{item.body || "Cleaned text is not available yet."}</p>
           </div>
+          {extractedAttachments.length > 0 && <section className="panel">
+            <h3 className="heading">Extracted attachments · private numbers hidden</h3>
+            <ol className="mt-4 space-y-3">
+              {extractedAttachments.map((attachment, index) => <li key={attachment.name}
+                className="rounded-lg border border-slate-200 bg-slate-50">
+                <h4 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold">
+                  Attachment {index + 1}
+                  <span className="ml-2 break-all font-normal text-slate-600">{attachment.name}</span>
+                </h4>
+                <p className="whitespace-pre-wrap break-words px-4 py-3 leading-7">{attachment.text}</p>
+              </li>)}
+            </ol>
+          </section>}
           <SourceReferences item={item} />
         </div>
 

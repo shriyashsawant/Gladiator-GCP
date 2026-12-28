@@ -1,3 +1,5 @@
+"""The suggested next step for a case."""
+
 from pydantic import BaseModel
 
 from app.modules.cases.schemas import CaseStatus

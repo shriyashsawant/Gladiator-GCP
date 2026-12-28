@@ -1,3 +1,4 @@
+// The three tabs and the list of cases.
 import { useState } from "react";
 import type { CaseRecord, InboxTab } from "./types";
 import { inboxTabs } from "./types";

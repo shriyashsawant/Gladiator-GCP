@@ -8,8 +8,7 @@ test("reference screen has three labelled source blocks and shows the SOP passag
   assert.match(source, /Standard operating procedures \(SOPs\)/);
   assert.match(source, /Customer policies/);
   assert.match(source, /Similar past cases/);
-  assert.match(source, /Version: \{version \|\| "Not provided"\}/);
-  assert.match(source, /Section: \{section \|\| "Not provided"\}/);
+  assert.match(source, /\{version && </);
   assert.match(source, /<blockquote[^>]*>\s*\{excerpt \|\| "No passage provided\."\}/);
 });
 
@@ -21,4 +20,8 @@ test("missing references get a clear empty state in each block", () => {
   assert.match(source, /No matching SOP was found\./);
   assert.match(source, /No policy passages available\./);
   assert.match(source, /No similar past cases available\./);
+});
+
+test("nothing is claimed before a case has been searched", () => {
+  assert.match(source, /if \(!result\) return null;/);
 });

@@ -1,3 +1,5 @@
+"""What a sign-in request and reply look like."""
+
 from pydantic import BaseModel, Field
 
 

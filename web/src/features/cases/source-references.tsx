@@ -1,3 +1,4 @@
+// The rules and past cases behind a case (EDM-09).
 import type { CaseRecord, Reference, SopHit } from "./types";
 
 function Empty({ children }: { children: string }) {
@@ -10,9 +11,7 @@ function Source({ id, excerpt, version, section }: {
   return (
     <li className="rounded-lg border border-slate-200 p-3">
       <p className="font-semibold">{id}</p>
-      <p className="mt-1 text-xs text-slate-600">
-        Version: {version || "Not provided"} · Section: {section || "Not provided"}
-      </p>
+      {version && <p className="mt-1 text-xs text-slate-600">Version {version} · {section}</p>}
       <blockquote className="mt-3 whitespace-pre-wrap border-l-2 border-slate-300 pl-3 text-sm leading-6">
         {excerpt || "No passage provided."}
       </blockquote>
@@ -56,11 +55,12 @@ function PastCasesBlock({ history }: { history: Reference[] }) {
 
 export function SourceReferences({ item }: { item: CaseRecord }) {
   const result = item.sops;
+  if (!result) return null; // not searched yet, so there is nothing to claim
   return (
     <div className="space-y-4" aria-label="Sources behind the recommendation">
-      <SopBlock hits={result?.hits ?? []} status={result?.status ?? "no_match"} />
-      <PolicyBlock policies={result?.policies ?? []} />
-      <PastCasesBlock history={result?.history ?? []} />
+      <SopBlock hits={result.hits} status={result.status} />
+      <PolicyBlock policies={result.policies} />
+      <PastCasesBlock history={result.history} />
     </div>
   );
 }

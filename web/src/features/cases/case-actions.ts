@@ -1,3 +1,4 @@
+// Small rules about what the screen offers.
 import type { Session } from "../auth/session";
 import type { CaseRecord } from "./types";
 

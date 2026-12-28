@@ -21,7 +21,7 @@ from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 from app.modules.cases import files
 from app.modules.cases.schemas import DECIDED, Case, NewCase
-from app.modules.cases.service import find, require_owner
+from app.modules.cases.service import find, require_viewer
 from app.modules.intake import service
 from app.modules.workflow import service as workflow
 
@@ -68,7 +68,7 @@ def add_document(case_id: str, user: User, name: str, data: bytes) -> None:
         raise AppError(ErrorCode.INVALID_INPUT, message, 422)
 
     case = find(case_id)
-    require_owner(case, user)
+    require_viewer(case, user)
     if case["status"] in DECIDED:
         raise AppError(ErrorCode.ALREADY_PROCESSED, "A decided case takes no new files.", 409)
 
