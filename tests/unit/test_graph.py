@@ -176,15 +176,17 @@ def test_a_decision_that_fails_to_save_can_be_sent_again(monkeypatch: pytest.Mon
 
 
 def test_a_failed_draft_resumes_without_repeating_gemini(monkeypatch: pytest.MonkeyPatch) -> None:
-    general(monkeypatch)
+    documents = general(monkeypatch)
     working = drafts.write_draft
     monkeypatch.setattr(drafts, "write_draft", fail)
     with pytest.raises(ValueError):
         service.process("c1", AGENT)
+    assert documents.data["c1"]["processing_failed"] is True
     monkeypatch.setattr(drafts, "write_draft", working)
     monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini again"))
     monkeypatch.setattr(extraction, "extract", lambda _: pytest.fail("read the email again"))
     assert service.process("c1", AGENT).status == CaseStatus.READY_FOR_REVIEW
+    assert documents.data["c1"]["processing_failed"] is False
 
 
 def test_a_failed_last_save_keeps_the_analysis(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -343,3 +345,50 @@ def test_an_officer_cannot_process_another_officers_case(monkeypatch: pytest.Mon
         service.process("c1", OFFICER)
     assert documents.data["c1"]["locked_until"] is None
     service.process("c1", AGENT)
+
+
+def test_an_officer_cannot_process_an_unassigned_case(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    with pytest.raises(AppError) as error:
+        service.process("c1", OFFICER)
+    assert error.value.http_status == 403
+    assert not documents.data["c1"].get("processing_failed")
+    assert documents.data["c1"]["locked_until"] is None
+
+
+def test_an_assigned_officer_can_process_their_dispute(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake(monkeypatch, Category.DISPUTE, CaseStatus.READY_FOR_REVIEW, False)
+    documents = use(monkeypatch)
+    documents.data["c1"]["assigned_to"] = "officer"
+    assert service.process("c1", OFFICER).status == CaseStatus.READY_FOR_REVIEW
+    assert documents.data["c1"]["assigned_to"] == "officer"
+
+
+def test_an_unfinished_story_is_not_a_processing_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+
+    def not_ready(_: object) -> None:
+        raise not_built("EDM-05")
+
+    monkeypatch.setattr(triage, "analyze", not_ready)
+    with pytest.raises(AppError) as error:
+        service.process("c1", AGENT)
+    assert error.value.http_status == 501
+    assert documents.data["c1"]["processing_failed"] is False
+
+
+def test_new_evidence_clears_the_failed_run_marker(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    documents.data["c1"]["processing_failed"] = True
+    service.forget("c1")
+    assert documents.data["c1"]["processing_failed"] is False
+
+
+def test_failed_classification_keeps_the_assigned_officer(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    documents.data["c1"]["assigned_to"] = "officer"
+    monkeypatch.setattr(triage, "analyze", fail)
+    with pytest.raises(ValueError):
+        service.process("c1", OFFICER)
+    assert documents.data["c1"]["assigned_to"] == "officer"
+    assert documents.data["c1"]["processing_failed"] is True

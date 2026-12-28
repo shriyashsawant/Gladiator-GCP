@@ -9,6 +9,7 @@ export type CaseRecord = {
   body: string;
   status: CaseStatus;
   version: number;
+  processing_failed?: boolean; // Older case records may not have this field yet.
   image_refs: string[];
   files: string[];
   skipped_files: string[];

@@ -137,8 +137,10 @@ def test_a_restored_case_is_not_suppressed_again(
     mail = {"sender": "a@b.test", "subject": "Automatic reply", "body": "Away"}
     case_id = client.post("/api/cases", json=mail, headers=by("agent")).json()["case_id"]
     restore = f"/api/cases/{case_id}/restore"
+    get_store().write(case_id, {"processing_failed": True})
     assert client.post(restore, json={"reason": "x"}, headers=by("officer")).status_code == 403
     assert client.post(restore, json={"reason": "real"}, headers=by("agent")).status_code == 200
+    assert get_store().get(case_id)["processing_failed"] is False  # type: ignore[index]
     assert client.post(restore, json={"reason": "real"}, headers=by("agent")).status_code == 409
     result = client.post(f"/api/cases/{case_id}/process", headers=by("agent"))
     assert result.json()["status"] == "READY_FOR_REVIEW"

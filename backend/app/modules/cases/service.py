@@ -34,9 +34,8 @@ def require_viewer(case: dict[str, Any], user: User) -> None:
 
 
 def require_owner(case: dict[str, Any], user: User) -> None:
-    """An officer may not work on a case assigned to another officer."""
-    if case.get("assigned_to"):
-        require_viewer(case, user)
+    """Processing and adding files use the same assignment check as viewing."""
+    require_viewer(case, user)
 
 
 def _require_reviewer(case: dict[str, Any], decision: Decision, user: User) -> None:
@@ -126,7 +125,10 @@ def restore(case_id: str, request: Restore, user: User) -> Case:
         at=datetime.now(UTC),
     )
     # `restored` stops the next run from suppressing it again.
-    fields = {"status": CaseStatus.RECEIVED.value, "checkpoint": None, "restored": True}
+    fields = {
+        "status": CaseStatus.RECEIVED.value, "checkpoint": None,
+        "restored": True, "processing_failed": False,
+    }
     _record(case_id, case["version"], fields, event)
     return Case.model_validate(find(case_id))
 
