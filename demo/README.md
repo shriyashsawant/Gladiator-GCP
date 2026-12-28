@@ -51,7 +51,7 @@ can appear in a different scenario in the offline dataset.
 | Step | What happens | Show on screen |
 |---|---|---|
 | 1 | An email and a PDF statement arrive. Card, account, phone, email and OTP are masked before saving | The case in the inbox |
-| 2 | Processing reads the PDF too and masks it. It stops at classification, which is being built | Open the case: statement text, masked |
+| 2 | Processing reads the PDF too, masks it, classifies the email and recommends a step | Open the case: statement text, category, draft |
 | 3 | An automatic reply needs no answer, and can be brought back | "No reply needed" tab, then Restore |
 | 4 | An email that tries to instruct the AI goes to a person. The workflow pauses | "Needs information" tab. Show it **before** pressing Enter |
 | 5 | A person decides, the workflow resumes, and every decision is kept | The terminal output |
@@ -61,14 +61,14 @@ can appear in a different scenario in the offline dataset.
 
 - An approved or rejected case moves to the **Closed** tab.
 - Attachment text shows, masked, as soon as the email is uploaded.
-- **Process case** reads the email and attachments, then a yellow note says classification is not built.
+- **Process case** reads the email and attachments, classifies it and prepares a step for a person.
 - **Get file** on `original.eml` shows the private numbers. That is the protected original for staff.
 
 ## How one email flows
 
 ```
 upload -> extract text -> classify -> search SOPs -> recommend -> draft -> a person decides
-          (masks PII)     EDM-05      (Vertex AI)    (if/else)    EDM-11   (LangGraph pause)
+          (masks PII)     (Gemini)    (Vertex AI)    (if/else)    EDM-11   (LangGraph pause)
 ```
 
 | Part | Code (`backend/app/`) | In one line |
@@ -88,8 +88,7 @@ upload -> extract text -> classify -> search SOPs -> recommend -> draft -> a per
   and email addresses are. Names, street addresses and 10-digit numbers without `+91` are not.
 - **Where is the unmasked original?** In private file storage, for staff to check. The model only
   receives masked text. The sender's address is kept so that a reply can be written.
-- **What is not built yet?** Classification (EDM-05), priority (06) and the end-to-end scenarios (15).
-  Nothing is deployed. The reference blocks, draft and decision buttons appear once a case is classified.
+- **What is not built yet?** The end-to-end scenarios (EDM-15). Nothing is deployed.
 - **Does the AI act on its own?** No. It never sends mail or moves money, and a person decides.
 - **How accurate is search?** The right SOP came first for 90 of 101 held-out emails
   (`docs/EVALUATION.md`).

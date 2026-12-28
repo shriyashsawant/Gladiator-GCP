@@ -1,7 +1,6 @@
 // The inbox page: the list or the open case, with any message above it.
 "use client";
 
-import { ApiError } from "@/lib/api-client";
 import type { Session } from "../auth/session";
 import { Inbox } from "./inbox";
 import { CaseDetail } from "./case-detail";
@@ -16,8 +15,6 @@ export function Desk({ session }: { session: Session }) {
 
   const view = selected ? detail : list;
   const officer = session.role === "dispute_resolution_officer";
-  // 501: the step after reading (classification) is not written yet.
-  const notBuilt = action.error instanceof ApiError && action.error.status === 501;
 
   return (
     <div className="space-y-4">
@@ -35,11 +32,9 @@ export function Desk({ session }: { session: Session }) {
       {notice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
         {notice}
       </p>}
-      {action.error && (notBuilt
-        ? <p role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            Sorting emails by type is not built yet. The text read so far is saved, with private numbers hidden.
-          </p>
-        : <p role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800">{action.error.message}</p>)}
+      {action.error && <p role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        {action.error.message}
+      </p>}
 
       {view.isPending && <p role="status" className="text-sm text-slate-500">Loading…</p>}
       {view.error && <div role="alert" className="panel">

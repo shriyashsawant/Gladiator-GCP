@@ -73,7 +73,7 @@
   <div class="card">
     <p class="key"><span><i class="dot" style="background:var(--from)"></i>comes from</span>
       <span><i class="dot" style="background:var(--to)"></i>goes to</span>
-      <span>dashed box = not built yet</span><span>Hover a box. Click to keep it.</span></p>
+      <span>Hover a box. Click to keep it.</span></p>
     <svg id="archMap" role="img" aria-label="Architecture diagram"></svg>
   </div>
   <aside class="card flows" id="archInfo"></aside>
@@ -99,7 +99,7 @@
     <div class="card"><h2>⚖️ Dispute officer</h2><p><code>officer</code>: the person who settles disputes.</p>
       <h3>Can</h3><ul><li>See the disputes assigned to them</li><li>Approve, edit or reject the suggested step, with a reason</li></ul>
       <h3>Cannot</h3><ul><li>See other people's cases</li></ul>
-      <p><span class="tag todo-tag">today</span> The officer's inbox is empty, because assigning needs classification (EDM-05).</p></div>
+      </div>
     <div class="card"><h2>🛠 Administrator</h2><p><code>admin</code>: looks after the rule documents.</p>
       <h3>Can</h3><ul><li>Rebuild the SOP search index</li></ul>
       <h3>Cannot</h3><ul><li>See any customer case</li></ul>
@@ -148,13 +148,13 @@ const ARCH = {
     intake: [215, 300, "app", "📥", "Intake", "upload and mask", "Checks the file, splits the email, hides private numbers and sets aside auto-replies.", "modules/intake/"],
     flow: [700, 300, "app", "🔀", "Workflow", "LangGraph", "Runs the steps in order, retries, saves progress and pauses for a person.", "modules/workflow/"],
     extract: [10, 420, "step", "📄", "Extraction", "read files, mask", "Reads email, PDF, Word and text files. A scanned file goes to a person.", "modules/extraction/"],
-    triage: [210, 420, "todo", "🏷", "Classification", "EDM-05", "Gemini will say: dispute or question, which type, priority and missing facts.", "modules/triage/", true],
+    triage: [210, 420, "ai", "🏷", "Classification", "Gemini + rules", "Gemini says: dispute or question, which type and what is missing. Fixed rules set priority and deadline.", "modules/triage/"],
     search: [410, 420, "step", "🔎", "Search SOPs", "RAG", "Finds the company rule by meaning, within the right dispute type.", "modules/retrieval/"],
     decide: [610, 420, "step", "📏", "Decision rules", "if / else", "Fixed rules, no AI. Fraud always goes to the officer.", "modules/decisions/"],
     draft: [810, 420, "step", "📝", "Draft reply", "templates", "Fills an approved wording for a person to check. Nothing is sent automatically.", "modules/drafts/"],
     review: [1010, 420, "people", "✅", "A person", "approve or reject", "The graph pauses until someone decides, with the Approve, Reject or hand-over buttons on the case page.", "modules/cases/review.py"],
     bucket: [10, 565, "data", "📦", "Cloud Storage", "emails, files", "The originals. Private and not masked.", "modules/cases/files.py"],
-    gemini: [195, 565, "todo", "✨", "Gemini", "on Vertex AI", "The connection works. The step that uses it, classification, is not written yet.", "core/models.py", true],
+    gemini: [195, 565, "ai", "✨", "Gemini", "on Vertex AI", "Reads the masked text and classifies it. It never decides the action.", "core/models.py"],
     vertex: [370, 565, "ai", "🧭", "Embeddings", "Vertex AI", "Turns text into numbers, so it can be searched by meaning.", "core/models.py"],
     index: [545, 565, "data", "📚", "Search index", "ChromaDB", "SOPs, policies and past cases, ready to search.", "modules/retrieval/index_file.py"],
     records: [720, 565, "data", "🧾", "Records", "SQLite", "Made-up orders and payments, to check a claim.", "modules/records/"],
@@ -177,12 +177,12 @@ const JOURNEY = {
     up: [10, 40, "web", "📤", "Upload", ".eml file", "An agent uploads .eml files, or writes an email in a pop-up.", "demo/emails/upload/A-partial-refund.eml"],
     save: [210, 40, "step", "🔒", "Save and mask", "private numbers", "The original is stored privately. Card, account, OTP, phone and email show as ****.", "Open the case"],
     read: [410, 40, "step", "📄", "Read files", "PDF, Word, text", "Attachment text shows on upload. Process case reads everything, masked.", "The case page"],
-    classify: [610, 40, "todo", "🏷", "Classify", "not built", "The next story. The screen says so, and the run can continue from here later.", "The yellow note", true],
+    classify: [610, 40, "ai", "🏷", "Classify", "Gemini", "Says what kind of email it is, and how urgent.", "The case page"],
     find: [810, 40, "step", "🔎", "Find the SOP", "company rule", "Search returns the closest rule, or no match.", "./demo/demo.sh run, step 6"],
     rules: [1010, 40, "step", "📏", "Apply rules", "if / else", "Two settled charges: request a reversal. Unknown payment: send to fraud.", "Terminal, step 6"],
     noreply: [310, 180, "data", "🔕", "No reply", "set aside", "Auto-replies and delivery failures. An agent can bring one back.", "The No reply needed tab"],
     hold: [610, 180, "people", "✋", "Hold", "for a person", "A scanned or damaged file, or an email giving the AI orders.", "The Needs information tab"],
-    write: [1010, 180, "step", "📝", "Draft reply", "templates", "A suggested reply, for a person to check and edit.", "The case page, once classified"],
+    write: [1010, 180, "step", "📝", "Draft reply", "templates", "A suggested reply, for a person to check and edit.", "The case page"],
     person: [810, 320, "people", "✅", "A person", "decides", "Nothing moves until someone decides. The same decision cannot be saved twice.", "./demo/demo.sh run, step 5"],
     done: [510, 320, "data", "💾", "Recorded", "who, what, why", "The decision and its history are kept.", "Firestore: cases, then history"],
   },

@@ -58,7 +58,7 @@ def think(monkeypatch: pytest.MonkeyPatch, category: Category) -> None:
     reply = Draft(action_code="share", draft_text="Dear customer", source_ids=[], missing_facts=[])
     read = Extraction(elements=[], needs_human=False)
     monkeypatch.setattr(extraction, "extract", lambda _: read)
-    monkeypatch.setattr(triage, "analyze", lambda _: analysis)
+    monkeypatch.setattr(triage, "analyze", lambda *_, **__: analysis)
     monkeypatch.setattr(retrieval, "search", lambda _: found)
     monkeypatch.setattr(decisions, "recommend", lambda *_: result)
     monkeypatch.setattr(drafts, "write_draft", lambda *_: reply)
