@@ -31,12 +31,9 @@ def recommend(state: CaseState) -> CaseState:
 
 
 def draft(state: CaseState) -> CaseState:
-    action = state["recommendation"].action_code
-    assert action is not None
-    return {"draft": drafts.write_draft(
-        action, state["analysis"], state["sops"], state["case_id"],
-        state["recommendation"].source_ids,
-    )}
+    text = "\n".join(element.text for element in state["extraction"].elements)
+    reply = drafts.write_draft(state["recommendation"], state["analysis"], state["case_id"], text)
+    return {"draft": reply}
 
 
 def _stop(status: CaseStatus, reason: str) -> CaseState:

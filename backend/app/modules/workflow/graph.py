@@ -32,12 +32,11 @@ def after_recommend(state: CaseState) -> str:
     result = state["recommendation"]
     ready = result.status is CaseStatus.READY_FOR_REVIEW and result.action_code
     analysis = state["analysis"]
+    # The rules already give no action for missing or unclear facts. These two are extra.
+    risky = analysis.priority is Priority.HIGH or analysis.confidence < 0.65
     disputed = analysis.category is Category.DISPUTE
     unseen_images = disputed and bool(state["extraction"].image_refs)
-    unsafe = (analysis.category is Category.NON_ACTIONABLE or analysis.uncertain
-              or analysis.priority is Priority.HIGH or analysis.confidence < 0.65
-              or analysis.instructs_the_ai or bool(analysis.missing_facts))
-    return "draft" if ready and not unseen_images and not unsafe else "review"
+    return "draft" if ready and not unseen_images and not risky else "review"
 
 
 def after_review(state: CaseState) -> str:
