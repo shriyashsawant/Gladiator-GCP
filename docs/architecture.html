@@ -148,7 +148,7 @@ const ARCH = {
     intake: [215, 300, "app", "📥", "Intake", "upload and mask", "Checks the file, splits the email, hides private numbers and sets aside auto-replies.", "modules/intake/"],
     flow: [700, 300, "app", "🔀", "Workflow", "LangGraph", "Runs the steps in order, retries, saves progress and pauses for a person.", "modules/workflow/"],
     extract: [10, 420, "step", "📄", "Extraction", "read files, mask", "Reads email, PDF, Word and text files. A scanned file goes to a person.", "modules/extraction/"],
-    triage: [210, 420, "ai", "🏷", "Classification", "Gemini + rules", "Gemini says: dispute or question, which type and what is missing. Fixed rules set priority and deadline.", "modules/triage/"],
+    triage: [210, 420, "ai", "🏷", "Classification", "Gemini + rules", "Gemini says: dispute or question, which type, what is missing, and a few details such as the order number. Fixed rules set priority and deadline.", "modules/triage/"],
     search: [410, 420, "step", "🔎", "Search SOPs", "RAG", "Finds the company rule by meaning, within the right dispute type.", "modules/retrieval/"],
     decide: [610, 420, "step", "📏", "Decision rules", "if / else", "Fixed rules, no AI. Fraud always goes to the officer.", "modules/decisions/"],
     draft: [810, 420, "step", "📝", "Draft reply", "templates", "Fills an approved wording for a person to check. Nothing is sent automatically.", "modules/drafts/"],

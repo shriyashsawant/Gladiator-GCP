@@ -43,7 +43,7 @@ saves it    reads files     asks Gemini finds the      if/else        fills a   
 | File | What it does |
 |---|---|
 | `codes.py` | The list of error names |
-| `domain.py` | `AppError`, and `not_built("EDM-05")` for steps still to be written |
+| `domain.py` | `AppError`, and `not_built(...)` for steps still to be written |
 | `handlers.py` | Turns an error into a clean reply. It never repeats what the customer sent |
 | `temporary.py` | Says whether an error is worth retrying (timeout or server error) |
 

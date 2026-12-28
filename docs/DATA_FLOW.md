@@ -207,7 +207,9 @@ For Gemini: `structured(Analysis).invoke(prompt)` from `app.core.models`.
 
 `Analysis` asks the model two yes/no facts that the rules depend on: `partial_refund` and
 `account_taken_over`. Their descriptions in `triage/schemas.py` are sent to the model, so no word
-lists are needed. EDM-05 must check both against examples.
+lists are needed. The other yes/no facts (`evidence_disagrees`, `serious_risk`, `has_deadline`,
+`contacted_before`) work the same way. Details are kept only under the fixed names in `EntityName`,
+and only when the quoted words are really in the text.
 
 A third, `instructs_the_ai`, sends the case to a person. The phrase list in extraction stays as a
 backup, because a model can be fooled.
