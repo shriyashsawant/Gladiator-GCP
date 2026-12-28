@@ -181,7 +181,7 @@ Not part of Sprint 1.
 
 ## 6. Start
 ```bash
-make setup    # Python 3.12 or 3.13, Node 22. Pick one with: make setup PY=python3.13
+make setup    # uv, Python 3.12 or 3.13, Node 22. Pick one with: make setup PY=python3.13
 cp .env.example .env   # then fill in JWT_SECRET and the three passwords
 make run      # API on http://127.0.0.1:8000/docs
 make check

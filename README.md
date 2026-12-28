@@ -6,7 +6,7 @@ applies and lets a person decide. It never sends an email or moves money. All da
 ## Run it
 
 ```
-make setup                      # once: Python and web packages
+make setup                      # once: Python and web packages (needs uv: brew install uv)
 cp .env.example .env            # then fill in the passwords and secret
 cd web && npm run build && cd ..
 ./demo/demo.sh start            # http://127.0.0.1:8000
