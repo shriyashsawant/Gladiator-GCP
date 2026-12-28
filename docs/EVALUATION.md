@@ -1,6 +1,7 @@
 # Evaluation: which search finds the right SOP?
 
-**Result: dense search (by meaning) is the best of the five, so the application uses it.**
+**Result: the application uses dense search (by meaning) and ranks each SOP by its best 3 passages.**
+On the 101 held-out emails the right SOP now comes first 90 times, up from 85.
 
 Measured on 2026-12-28 on the 101 held-out sample emails that have an expected SOP, with
 `text-embedding-005`. "First" means the right SOP was ranked first.
@@ -40,7 +41,7 @@ emails are counted once, so there are 96 held-out emails here rather than 101.
 
 | Method, best setting | Tuning: first of 406 | Held-out: first of 96 | Held-out: top three | MRR |
 |---|---|---|---|---|
-| Dense only (in use) | 342 | 83 | 96 | 0.922 |
+| Dense only, closest passage | 342 | 83 | 96 | 0.922 |
 | **Dense, document scored by its best 3 passages** | **360** | **88** | 96 | 0.951 |
 | BM25 only (k1 2.0, b 0.75, common words removed) | 246 | 58 | 84 | 0.742 |
 | Dense + BM25 (dense 0.7, k 5, 10 candidates) | 351 | 82 | 96 | 0.917 |
@@ -54,11 +55,13 @@ Ranking it by the average of its three closest passages put the right one first 
 emails (6 better, 1 worse) and needs no new package or model. Adding BM25 on top gained one more
 email, which is too small a difference to count.
 
-This is not switched on yet. No models were trained: "tuning" here means choosing settings.
+**This is now in use** (`modules/retrieval/dense.py`). Run through the whole application search, first
+place went from 85 to 90 of 101 emails (6 better, 1 worse), top three stayed at 100, and no email
+changed between matched, weak and no match. No models were trained: "tuning" means choosing settings.
 
 ## What each extra step does
 
-The application's own dense search is `backend/app/modules/retrieval/`. The other three steps were
+The application's own search is `backend/app/modules/retrieval/`. The other three steps were
 written for this comparison only. They used the `rank-bm25` and `fastembed` packages.
 
 **BM25** ranks passages by the words they share with the email. Rare words count more.

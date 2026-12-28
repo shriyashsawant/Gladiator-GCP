@@ -42,8 +42,8 @@ def search(analysis: Analysis) -> SopSearchResult:
     only = analysis.dispute_type.value if analysis.dispute_type else GENERAL
     vector = models.embeddings().embed_query(analysis.summary)  # embedded once, used three times
 
-    sops = dense.best(stores["sops"], vector, only, limit=3)
-    if not sops or sops[0][1] < NO_MATCH_BELOW:
+    closest, sops = dense.best(stores["sops"], vector, only, limit=3)
+    if not sops or closest < NO_MATCH_BELOW:
         return nothing
 
     hits = [
@@ -56,10 +56,13 @@ def search(analysis: Analysis) -> SopSearchResult:
         )
         for passage, score in sops
     ]
-    policies = dense.best(stores["policies"], vector, only, limit=1) if disputed else []
-    history = dense.best(stores["history"], vector, only, limit=2) if disputed else []
+    policies: list[tuple[Document, float]] = []
+    history: list[tuple[Document, float]] = []
+    if disputed:
+        _, policies = dense.best(stores["policies"], vector, only, limit=1)
+        _, history = dense.best(stores["history"], vector, only, limit=2)
     return SopSearchResult(
-        status=MatchStatus.WEAK if sops[0][1] < WEAK_BELOW else MatchStatus.MATCHED,
+        status=MatchStatus.WEAK if closest < WEAK_BELOW else MatchStatus.MATCHED,
         hits=hits,
         policies=_references(policies),
         history=_references(history),
