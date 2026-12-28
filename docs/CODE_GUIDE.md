@@ -84,7 +84,7 @@ Read them in this order.
 
 | File | What it does |
 |---|---|
-| `service.py` | One reader each for text, email, Word and PDF, then masks what it read |
+| `service.py` | One reader each for text, email, Word and PDF, then masks what it read. Intake uses the same readers to show attachment text on upload |
 | `schemas.py` | The result: the pieces of text, and whether a person must look |
 
 A person must look when a file is scanned, damaged, too long, or tries to give the AI orders.
@@ -147,7 +147,7 @@ facts unclear → no clear SOP → the SOP's action.
 | `app/page.tsx` | Sign-in screen or desk, with the top bar |
 | `features/auth/login-form.tsx`, `session.ts` | Sign in, and read the role from the token |
 | `features/cases/desk.tsx` | Loads cases and sends process, restore and decisions |
-| `features/cases/email-intake.tsx` | Upload one or many `.eml` files, or type an email |
+| `features/cases/email-intake.tsx` | Upload one or many `.eml` files, or write one in a pop-up |
 | `features/cases/inbox.tsx`, `inbox-rules.ts` | The three tabs and which case goes in which |
 | `features/cases/case-detail.tsx` | One case: masked text, next step, files |
 | `features/cases/attachment.tsx`, `status-badge.tsx`, `types.ts` | Download a file, the status label, shared types |

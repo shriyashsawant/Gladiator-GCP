@@ -24,6 +24,7 @@ The rule: what the app cannot rebuild from files in the repository goes to Fires
 | `status` | `RECEIVED`, then `READY_FOR_REVIEW` | Intake, graph, decision |
 | `version` | `1`, raised when a file is added | Intake, `forget` |
 | `body` | `...card **** 4821...` (masked) | Graph |
+| `extracted_attachments` | name, masked text, notice | Intake, then graph |
 | `image_refs` | `["cases/DSP-00001/attachments/photo.jpg"]` | Graph |
 | `analysis`, `category`, `priority` | `DISPUTE`, `MEDIUM` | Graph |
 | `act_by`, `reasons` | deadline, `["double charge"]` | Graph |
@@ -279,8 +280,8 @@ Agree these before day 1, because two people depend on each:
 |---|---|
 | **Incoming** | Form (`NewCase`: sender, subject, body) or a `.eml` file, plus attachments |
 | **Read** | The request. `get_store().get(id)` to spot a repeat or a decided case |
-| **Write** | Original files to Cloud Storage. A new case document: `case_id`, `status="RECEIVED"`, `version=1`, `sender`, `subject`, `created_at` |
-| **Outgoing** | The `case_id` and `files` (the storage paths). The screen calls `/process` after the uploads. A new file resets the case |
+| **Write** | Original files to Cloud Storage. A new case document: `case_id`, `status="RECEIVED"`, `version=1`, `sender`, `subject`, `created_at`, and each attachment's masked text |
+| **Outgoing** | The `case_id` and `files` (the storage paths). A person then presses **Process case**, which calls `/process`. A new file resets the case |
 | **Store** | Cloud Storage and Firestore. Never put unmasked text in Firestore |
 
 ## Pankaj: reading and understanding

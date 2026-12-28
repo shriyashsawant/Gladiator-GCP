@@ -20,9 +20,10 @@ All names and numbers in the demo are made up.
 - **Fill the inbox** with `GCP=1 ./demo/demo.sh load` after starting the app in GCP mode.
   It sends the 69 emails in `demo/emails/loaded/` with 82 embedded attachments.
   For an in-memory demo, start and load without `GCP=1`.
-- **Upload by hand:** sign in, press **Upload email (.eml)** and pick a file from `demo/emails/upload/`.
+- **Upload by hand:** sign in, press **Upload .eml files** and pick one or more from `demo/emails/upload/`.
   These 27 emails contain 37 attachments. The loader skips this folder.
-  Uploading the same bytes again opens the same case.
+  Uploading the same bytes again opens the same case. More than 10 attachments is refused.
+- **Write by hand:** press **Write an email** and fill in the pop-up.
 
 The files include 64 PDFs, 43 PNGs and 12 text attachments across both folders.
 Some PDFs are scans. Open them manually. The date in the email is when it was written.
@@ -59,7 +60,8 @@ can appear in a different scenario in the offline dataset.
 ## On the screen
 
 - An approved or rejected case is closed, so it leaves all three tabs.
-- **Process case** reads and masks the attachments, then a yellow note says classification is not built.
+- Attachment text shows, masked, as soon as the email is uploaded.
+- **Process case** reads the email and attachments, then a yellow note says classification is not built.
 - **Get file** on `original.eml` shows the private numbers. That is the protected original for staff.
 
 ## How one email flows

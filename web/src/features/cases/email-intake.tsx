@@ -1,121 +1,108 @@
-// Submitting emails: upload one or many .eml files, or type them in (EDM-01, EDM-02).
+// Submitting emails (EDM-01, EDM-02): upload .eml files, or write one in a pop-up.
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { CaseRecord } from "./types";
 
-type Input = { file: File } | { number: number; sender: string; subject: string; body: string };
 export type Result = { label: string; case?: CaseRecord; error?: string };
+type Typed = { sender: string; subject: string; body: string };
 
-// One at a time, so a refused email does not stop the others.
-export async function submitEmails(emails: Input[], token: string): Promise<Result[]> {
+// One at a time, so a refused file does not stop the others.
+export async function uploadEmails(files: File[], token: string): Promise<Result[]> {
   const results: Result[] = [];
-  for (const email of emails) {
-    const label = "file" in email ? email.file.name : `Manual email ${email.number}`;
+  for (const file of files) {
+    const form = new FormData();
+    form.append("file", file);
     try {
-      let path = "/cases";
-      let body: BodyInit;
-      if ("file" in email) {
-        const form = new FormData();
-        form.append("file", email.file);
-        [path, body] = ["/cases/eml", form];
-      } else {
-        body = JSON.stringify({ sender: email.sender, subject: email.subject, body: email.body });
-      }
-      results.push({ label, case: await api<CaseRecord>(path, token, { method: "POST", body }) });
+      results.push({ label: file.name, case: await api<CaseRecord>("/cases/eml", token, { method: "POST", body: form }) });
     } catch (error) {
-      results.push({ label, error: error instanceof Error ? error.message : "Could not submit the email." });
+      results.push({ label: file.name, error: error instanceof Error ? error.message : "Could not upload the file." });
     }
   }
   return results;
 }
 
-type Props = { token: string; onDone: (results: Result[]) => void };
+// `stay` means the person wants to write another, so no case is opened.
+type Props = { token: string; onDone: (results: Result[], stay?: boolean) => void };
 
 export function EmailIntake({ token, onDone }: Props) {
-  const intake = useMutation({ mutationFn: (emails: Input[]) => submitEmails(emails, token), onSuccess: onDone });
-  const pending = intake.isPending;
-  const rejected = intake.data?.filter((result) => result.error) ?? [];
-  const [drafts, setDrafts] = useState<number[]>([]);
-  const nextNumber = useRef(1);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const upload = useMutation({
+    mutationFn: (files: File[]) => uploadEmails(files, token),
+    onSuccess: (results) => onDone(results),
+  });
+  const typed = useMutation({
+    mutationFn: (email: Typed) => api<CaseRecord>("/cases", token, { method: "POST", body: JSON.stringify(email) }),
+  });
+  const refused = upload.data?.filter((result) => result.error) ?? [];
 
-  function addDraft() {
-    const number = nextNumber.current++;
-    setDrafts((current) => [...current, number]);
-  }
-
-  async function submitManual(event: FormEvent<HTMLFormElement>) {
+  async function write(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || !drafts.length) return;
-
-    const fields = new FormData(event.currentTarget);
-    const results = await intake.mutateAsync(drafts.map((number) => ({
-      number,
-      sender: String(fields.get(`sender-${number}`) ?? "").trim(),
-      subject: String(fields.get(`subject-${number}`) ?? "").trim(),
-      body: String(fields.get(`body-${number}`) ?? "").trim(),
-    })));
-    // Keep failed drafts in the form so the user can edit and retry them.
-    setDrafts(drafts.filter((_, index) => results[index].error));
+    const form = event.currentTarget;
+    const another = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another";
+    const fields = new FormData(form);
+    const text = (name: keyof Typed) => String(fields.get(name)).trim();
+    const item = await typed.mutateAsync({ sender: text("sender"), subject: text("subject"), body: text("body") })
+      .catch(() => null); // the pop-up shows the reason and keeps what was typed
+    if (!item) return;
+    form.reset();
+    if (!another) dialog.current?.close();
+    onDone([{ label: item.subject, case: item }], another);
   }
 
   return (
-    <section aria-label="Submit emails" className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <label className={`button-primary focus-within:outline focus-within:outline-indigo-600 ${
-          pending ? "opacity-50" : "cursor-pointer"
-        }`}>
-          Upload .eml files
-          <input type="file" accept=".eml" multiple className="sr-only" disabled={pending}
+    <div className="flex flex-col items-end gap-2">
+      <div className="flex gap-3">
+        <button className="button-secondary" type="button"
+          onClick={() => { typed.reset(); dialog.current?.showModal(); }}>Write an email</button>
+        <label className={`button-primary ${upload.isPending ? "opacity-50" : "cursor-pointer"}`}>
+          {upload.isPending ? `Uploading ${upload.variables.length}…` : "Upload .eml files"}
+          <input type="file" accept=".eml" multiple className="sr-only" disabled={upload.isPending}
             onChange={(event) => {
               const files = Array.from(event.currentTarget.files ?? []);
-              event.currentTarget.value = "";
-              if (files.length) intake.mutate(files.map((file) => ({ file })));
+              event.currentTarget.value = ""; // so the same files can be chosen again
+              if (files.length) upload.mutate(files);
             }} />
         </label>
-        {!drafts.length && <button className="button-secondary" type="button" disabled={pending} onClick={addDraft}>
-          Enter email manually
-        </button>}
-        {pending && <p role="status" className="text-sm text-slate-600">Submitting emails…</p>}
       </div>
-      {!!rejected.length && <div role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800">
-        <p className="font-semibold">Could not submit</p>
-        <ul className="mt-1 list-disc space-y-1 pl-5">
-          {rejected.map((result, index) => (
-            <li key={index} className="break-words"><strong>{result.label}</strong> {result.error}</li>
-          ))}
+
+      {!!refused.length && <div role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <p className="font-semibold">Not uploaded</p>
+        <ul className="mt-1 space-y-1">
+          {refused.map((result, index) => <li key={index} className="break-words">
+            <strong>{result.label}</strong>: {result.error}
+          </li>)}
         </ul>
+        <button className="mt-2 underline" type="button" onClick={() => upload.reset()}>Dismiss</button>
       </div>}
-      {!!drafts.length && <form className="panel space-y-4" onSubmit={submitManual}>
-        {drafts.map((number) => (
-          <fieldset key={number} disabled={pending} className="space-y-3 rounded-lg border border-slate-200 p-4">
-            <legend className="px-2 font-semibold">Manual email {number}</legend>
-            <label className="block text-sm font-medium">Sender email
-              <input className="field" type="email" name={`sender-${number}`} required maxLength={254} />
-            </label>
-            <label className="block text-sm font-medium">Subject
-              <input className="field" name={`subject-${number}`} required maxLength={200} />
-            </label>
-            <label className="block text-sm font-medium">Message
-              <textarea className="field" name={`body-${number}`} required maxLength={20_000} rows={4} />
-            </label>
-            <button className="button-secondary" type="button" aria-label={`Remove manual email ${number}`}
-              onClick={() => setDrafts((current) => current.filter((draft) => draft !== number))}>
-              Remove
+
+      <dialog ref={dialog} aria-labelledby="write-title"
+        className="m-auto w-full max-w-lg rounded-2xl p-6 shadow-2xl backdrop:bg-slate-900/50">
+        <h2 id="write-title" className="text-lg font-semibold">Write an email</h2>
+        <p className="mt-1 text-sm text-slate-600">For a message that did not arrive as a file.</p>
+        <form onSubmit={write} className="mt-4 space-y-3">
+          <label className="block text-sm font-medium">Customer&apos;s email address
+            <input className="field" type="email" name="sender" required maxLength={254} />
+          </label>
+          <label className="block text-sm font-medium">Subject
+            <input className="field" name="subject" required maxLength={200} />
+          </label>
+          <label className="block text-sm font-medium">Message
+            <textarea className="field" name="body" required maxLength={20_000} rows={6} />
+          </label>
+          {typed.error && <p role="alert" className="text-sm text-rose-700">{typed.error.message}</p>}
+          {typed.isSuccess && <p role="status" className="text-sm text-emerald-700">Saved. Write the next one.</p>}
+          <div className="flex flex-wrap justify-end gap-3">
+            <button className="button-secondary" type="button" onClick={() => dialog.current?.close()}>Cancel</button>
+            <button className="button-secondary" value="another" disabled={typed.isPending}>Save and write another</button>
+            <button className="button-primary" value="open" disabled={typed.isPending}>
+              {typed.isPending ? "Saving…" : "Create case"}
             </button>
-          </fieldset>
-        ))}
-        <div className="flex flex-wrap gap-3">
-          <button className="button-secondary" type="button" disabled={pending} onClick={addDraft}>
-            Add another email
-          </button>
-          <button className="button-primary" type="submit" disabled={pending}>
-            {drafts.length === 1 ? "Submit email" : `Submit ${drafts.length} emails`}
-          </button>
-        </div>
-      </form>}
-    </section>
+          </div>
+        </form>
+      </dialog>
+    </div>
   );
 }

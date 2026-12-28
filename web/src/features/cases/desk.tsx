@@ -62,9 +62,10 @@ export function Desk({ session }: { session: Session }) {
     onSettled: () => client.invalidateQueries({ queryKey: ["cases", session.userId] }),
   });
 
-  function submitted(results: Result[]) {
+  function submitted(results: Result[], stay = false) {
+    setNotice(""); // never leave an old success message beside a new error
     const saved = results.flatMap((result) => result.case ?? []);
-    if (results.length === 1 && saved.length) {
+    if (results.length === 1 && saved.length && !stay) {
       const canOpen = canOpenUploadedCase(saved[0], session);
       if (canOpen) setSelected(saved[0].case_id);
       setNotice(canOpen ? "Email submitted." : "Email submitted. It will appear in your inbox when assigned to you.");
@@ -89,14 +90,16 @@ export function Desk({ session }: { session: Session }) {
 
   return (
     <div className="space-y-4">
-      {!selected && <div>
-        <h2 className="text-2xl font-semibold">Inbox</h2>
-        <p className="text-sm text-slate-600">
-          {officer ? "Disputes assigned to you." : "All customer emails."}
-        </p>
-      </div>}
-      {/* Hidden, not removed, so typed drafts are still there after opening a case. */}
-      {!officer && <div hidden={!!selected}><EmailIntake token={session.token} onDone={submitted} /></div>}
+      {/* Hidden, not removed, so an upload keeps running while a case is open. */}
+      <div className={selected ? "hidden" : "flex flex-wrap items-start justify-between gap-3"}>
+        <div>
+          <h2 className="text-2xl font-semibold">Inbox</h2>
+          <p className="text-sm text-slate-600">
+            {officer ? "Disputes assigned to you." : "All customer emails."}
+          </p>
+        </div>
+        {!officer && <EmailIntake token={session.token} onDone={submitted} />}
+      </div>
 
       {notice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
         {notice}

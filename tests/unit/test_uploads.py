@@ -132,3 +132,16 @@ def test_an_email_marked_as_an_automatic_reply_is_set_aside() -> None:
     assert uploads.create_from_eml("away.eml", message.as_bytes()).status == "SUPPRESSED"
     message.set_content("I am away. This is fraud.")
     assert uploads.create_from_eml("risk.eml", message.as_bytes()).status == "RECEIVED"
+
+
+def test_attachment_text_is_shown_straight_after_upload() -> None:
+    message = mail()
+    message.add_attachment("Account number is 123456789012", filename="note.txt")
+    broken = b"%PDF-broken"
+    message.add_attachment(broken, maintype="application", subtype="pdf", filename="x.pdf")
+    case = uploads.create_from_eml("m.eml", message.as_bytes())
+    saved = get_store().get(case.case_id)
+    assert saved is not None
+    note, broken = saved["extracted_attachments"]
+    assert note["text"].strip() == "Account number is ****" and not note["notice"]
+    assert not broken["text"] and "could not be read" in broken["notice"]

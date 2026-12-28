@@ -10,6 +10,7 @@ from app.modules.cases import files
 from app.modules.cases.schemas import Case, CaseStatus, NewCase
 from app.modules.cases.service import require_viewer
 from app.modules.cases.store import get_store
+from app.modules.extraction.service import previews
 
 # A mail with any of these is always read, even if it looks like a notice.
 RISK = re.compile(
@@ -72,6 +73,7 @@ def create_case(
         version=1,
         created_at=datetime.now(UTC),
     )
-    if get_store().create(case_id, case.model_dump()):
+    fields = {**case.model_dump(), "extracted_attachments": previews(attachments or {})}
+    if get_store().create(case_id, fields):
         return case
     return _saved(case_id, user)  # the same email arrived twice at once

@@ -12,6 +12,7 @@ from app.modules.triage.schemas import Analysis
 class ExtractedAttachment(BaseModel):
     name: str
     text: str
+    notice: str = ""  # why the text is missing or incomplete
 
 
 class CaseDetail(Case):

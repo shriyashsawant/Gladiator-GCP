@@ -20,6 +20,8 @@ from app.modules.cases import files
 from app.modules.cases.service import find
 from app.modules.extraction.schemas import Extraction, TextElement
 
+PREVIEW_LENGTH = 20_000  # keeps a case well under Firestore's size limit
+
 # Text that tries to give the AI orders.
 INSTRUCTIONS = re.compile(
     r"ignore (all |the )?(previous|above) instructions|refund immediately"
@@ -102,14 +104,33 @@ def _checked(name: str, pages: Pages) -> tuple[list[TextElement], list[str]]:
 # ---- Read one file ----
 
 
-def _read_file(case_id: str, path: str) -> tuple[list[TextElement], list[str]]:
-    name = Path(path).name
-    data = files.read(case_id, name)  # a storage failure is raised, not hidden
+def _read_source(name: str, data: bytes) -> tuple[list[TextElement], list[str]]:
     try:
-        pages = READERS[Path(path).suffix.lower()](data)
+        pages = READERS[Path(name).suffix.lower()](data)
     except Exception:  # damaged or unknown file
         return [], [f"{name} could not be read"]
     return _checked(name, pages)
+
+
+def _read_file(case_id: str, path: str) -> tuple[list[TextElement], list[str]]:
+    name = Path(path).name
+    data = files.read(case_id, name)  # a storage failure is raised, not hidden
+    return _read_source(name, data)
+
+
+def previews(documents: dict[str, bytes]) -> list[dict[str, str]]:
+    """Each attachment's masked text, so the case page can show it straight after upload."""
+    found = []
+    for name, data in documents.items():
+        if name.endswith(files.IMAGES):
+            continue
+        elements, problems = _read_source(name, data)
+        text = "\n".join(element.text for element in elements)
+        if len(text) > PREVIEW_LENGTH:
+            problems.append("Only the start is shown")
+        notice = ". ".join(problems)
+        found.append({"name": name, "text": text[:PREVIEW_LENGTH], "notice": notice})
+    return found
 
 
 # ---- Read the whole case ----

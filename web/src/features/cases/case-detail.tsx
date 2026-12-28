@@ -53,13 +53,21 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
           {extractedAttachments.length > 0 && <section className="panel">
             <h3 className="heading">Extracted attachments · private numbers hidden</h3>
             <ol className="mt-4 space-y-3">
-              {extractedAttachments.map((attachment, index) => <li key={attachment.name}
-                className="rounded-lg border border-slate-200 bg-slate-50">
-                <h4 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold">
-                  Attachment {index + 1}
-                  <span className="ml-2 break-all font-normal text-slate-600">{item.file_names?.[attachment.name] ?? attachment.name}</span>
-                </h4>
-                <p className="whitespace-pre-wrap break-words px-4 py-3 leading-7">{attachment.text}</p>
+              {extractedAttachments.map((attachment, index) => <li key={attachment.name}>
+                <details open className="rounded-lg border border-slate-200 bg-slate-50">
+                  <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+                    Attachment {index + 1}
+                    <span className="ml-2 break-all font-normal text-slate-600">
+                      {item.file_names?.[attachment.name] ?? attachment.name}
+                    </span>
+                  </summary>
+                  {attachment.notice && <p className="px-4 pb-2 text-sm text-amber-800">
+                    {withRealNames(attachment.notice, item.file_names)}
+                  </p>}
+                  {attachment.text && <p className="max-h-96 overflow-y-auto whitespace-pre-wrap break-words border-t border-slate-200 bg-white px-4 py-3 leading-7">
+                    {attachment.text}
+                  </p>}
+                </details>
               </li>)}
             </ol>
           </section>}
