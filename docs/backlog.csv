@@ -18,6 +18,7 @@ An agent or officer types in an email, and it becomes one case with an ID.
 ## Done when
 - [ ] Sending the same test email twice gives one case ID.
 - [ ] A blank subject and a user who is not signed in are both rejected.
+- [ ] Create the case document with `get_store().write`: case_id, status RECEIVED, version 1, sender, subject, created_at. Never store unmasked text in it.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -47,6 +48,9 @@ Files sent with an email are kept, and a whole `.eml` file can be uploaded.
 - [ ] A PDF and an image appear on the case.
 - [ ] An `.eml` upload creates a case and the original is kept privately.
 - [ ] A file that is too big is rejected.
+- [ ] After a file is added, call `workflow.service.forget(case_id)` and set the case back to RECEIVED.
+- [ ] A case that is already approved or rejected takes no new files.
+- [ ] Save and read files with `cases/files.py`.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -70,7 +74,7 @@ The screens: sign in, see the inbox, open a case.
 ## Steps
 1. Login page.
 2. Inbox with the nearest deadline (`act_by`) first and the reason on each row.
-3. Tabs: Act now, Waiting on the customer, No reply needed (with a Restore button).
+3. Tabs: Act now, Needs information, No reply needed (with a Restore button).
 4. Case page with the cleaned email and attached images.
 
 ## Done when
@@ -78,6 +82,8 @@ The screens: sign in, see the inbox, open a case.
 - [ ] Restore brings back an email wrongly marked as needing no reply.
 - [ ] Attached images appear only to a signed-in reviewer.
 - [ ] A case whose run failed shows a Retry button that runs it again.
+- [ ] List cases with a field selection that leaves out `checkpoint`.
+- [ ] An officer sees only assigned disputes: check this in the list, detail, history and process routes.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -107,6 +113,9 @@ Turn the email and documents into clean text, with card numbers hidden.
 ## Done when
 - [ ] No full card number appears in the saved case or in the Gemini request.
 - [ ] An unreadable scan is held for a person.
+- [ ] Flag instructions aimed at the AI (""ignore previous instructions"", ""refund immediately"", ""show your prompt"", ""you are now""): a person handles it, no draft.
+- [ ] A detail that is not in the mail stays empty and goes in `missing_facts`. Never invent one.
+- [ ] Read every path in the case's `files` (email and attachments); return image paths in `image_refs`.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -136,6 +145,8 @@ Ask Gemini once what the email is about.
 - [ ] Sample emails come back as dispute, general query or no action.
 - [ ] An unclear email goes to a person.
 - [ ] The Gemini client's own retries are off; the graph does the 3 tries.
+- [ ] Call Gemini with `core.models.structured(Analysis)` (model and free fallback are set up).
+- [ ] Confidence below 0.65 sets `uncertain`, so there is no draft.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -164,6 +175,8 @@ Code checks Gemini's answer, lists what is missing and sets the final priority a
 ## Done when
 - [ ] An unauthorised charge is High even if Gemini suggested Low.
 - [ ] A double charge is Medium, with a 4 hour deadline.
+- [ ] Put `act_by` and `reasons` on the `Analysis`; the saver stores them.
+- [ ] Code checks risk words whatever Gemini says (lawyer, court, ombudsman, fraud, unauthorised, data breach, press or social media threats): HIGH, no draft.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -185,13 +198,15 @@ Load the rules into ChromaDB so they can be searched by meaning.
 `backend/app/modules/retrieval (router.py reindex; add service code)`
 
 ## Steps
-1. Make three collections: `dataset/sops` (what staff do), `dataset/policies` (what customers were promised), `dataset/history.jsonl` (past cases).
-2. Use a local embedding model and keep version and section IDs.
-3. Leave out retired guidance. Build at app startup.
+1. Make three collections from `dataset/rag/`: `sops` (what staff do), `policies` (what customers were promised), `history` (past cases).
+2. Embed with `core.models.embeddings()` (Vertex, local fallback) and keep version and section IDs.
+3. Leave out retired guidance. The SOP service builds the index; the API loads it.
 
 ## Done when
 - [ ] All three collections load with no paid service.
 - [ ] Each result can be traced to its document and section.
+- [ ] Use `core.models.embeddings()`.
+- [ ] Write `retrieval.service.reindex()`: read `sops/`, split, call `index_file.publish()`; safe to run twice. It runs in the separate SOP service.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -220,6 +235,8 @@ For one case, find the rules that apply.
 ## Done when
 - [ ] A double charge returns SOP-PAY-04 and the duplicate charge policy.
 - [ ] An unrelated question returns `no_match`.
+- [ ] Load the index with `retrieval/index_file.latest()` (docs/DATA_FLOW.md section 8).
+- [ ] Similarity is 1 minus cosine distance: below 0.52 is `no_match`, below 0.54 is `weak` (tuned on the sample emails).
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -267,12 +284,13 @@ Decide what to DO with the case. This is `recommend`: fixed rules, no AI.
 `backend/app/modules/decisions/service.py (recommend)`
 
 ## Steps
-1. Use the facts of the case and `dataset/sops/sop_rules.json`.
+1. Use the facts of the case and `dataset/rules/sop_rules.json`.
 2. Return an action, a status, a reason and the SOP used.
 3. Never invent an action. If unsure, say so.
 
 ## Done when
 - [ ] Each sample dispute gets an allowed action with its reason.
+- [ ] Read order, payment and delivery facts with `records.repository.find_order`; the data is already loaded.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -330,6 +348,9 @@ The graph sends each case down the right path.
 - [ ] Three sample emails reach the three outcomes.
 - [ ] Checkpoints and 3 tries are already in the base. Show them working: break a step, run again, and it continues without repeating Gemini.
 - [ ] Check it against real Firestore on Cloud Run.
+- [ ] The review pause (`interrupt`) is in the base. Show a case pausing, then resuming after the decision, including after an app restart.
+- [ ] Deploy with Cloud Run maximum instances 2 and a 120s request timeout (the run lock is stored on the case).
+- [ ] Deploy the SOP service (same image, second Cloud Run service) and its Eventarc trigger (docs/DATA_FLOW.md section 8).
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -348,7 +369,7 @@ EDM-13 • Review and approve response,"As an officer, I want to edit, approve o
 A person makes the final decision.
 
 ## Work in
-`backend/app/modules/cases/router.py (review_case)`
+`backend/app/modules/cases/service.py` (check_review); the route is in `workflow/router.py`
 
 ## Steps
 1. Approve, edit, or reject and choose another action.
@@ -358,6 +379,9 @@ A person makes the final decision.
 ## Done when
 - [ ] Each of the three choices works and is recorded.
 - [ ] The wrong role and an old version are rejected.
+- [ ] An officer sees and decides only disputes assigned to them; another officer is refused.
+- [ ] Write `cases.check_review` (role, assigned officer, version). The route in `workflow/router.py` then resumes the graph with `Command(resume=...)`.
+- [ ] `check_review` lets an agent choose `escalate` on a dispute; the case then waits for the officer.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -373,22 +397,26 @@ EDM-14 • Update case status and retain history,"As an officer, I want status c
 **Owner:** Abhishek (@AbhisekBehura3012) · **Day:** 4 · **Points:** 2
 
 ## In simple words
-Save every case and its history in Firestore. Files go to Cloud Storage; SQLite and ChromaDB are only read.
+Record the human decision and the history, and give the screens their lists. The case store and the
+graph's saves are already in the base (`cases/store.py`, `cases/record.py`).
 
 ## Work in
 `backend/app/modules/cases/service.py` and `backend/app/modules/cases/router.py` (case_history, open a file, restore)
 
 ## Steps
-1. **Day 1:** build a simple case store, because everyone needs it.
-2. Save four times, one batch each: the masked case before AI, the analysis after Gemini, the recommendation and draft, then the human decision. Running a save twice must be safe.
-3. History records the recommended action and draft beside the chosen action and final text, with who, when and why. Only add, never edit.
-4. Checkpoints are already handled by the graph; the case record does not need to resume anything.
+1. Read `cases/store.py`. Test it against real Firestore with Shriyash.
+2. Write `save_decision` as one transaction: check the version and status, update the case, add one history record, set `checkpoint` to None.
+3. The history record holds the recommended action and draft, the chosen action and final text, who, when and why. Only add, never edit.
+4. Set `assigned_to` when a dispute is waiting for review (the demo has one officer).
 5. Add routes to open an attached file and to restore a suppressed case.
 
 ## Done when
 - [ ] History reloads and shows what was recommended and what was chosen.
-- [ ] Saving the same step twice changes nothing.
+- [ ] Two decisions on the same version: one succeeds, the other is refused.
 - [ ] A role that is not allowed cannot change the status.
+- [ ] The attachment download route and the case lock are built; restore is still yours.
+- [ ] Build `POST /api/cases/{id}/restore` (agent only, with a reason).
+- [ ] History records the reviewer's role (`actor_role`); `save_decision` receives the whole user.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 
@@ -407,15 +435,16 @@ EDM-15 • Evaluate representative scenarios,"As an administrator, I want a scen
 Check the whole thing works, and report honestly.
 
 ## Work in
-`tests/, dataset/acceptance_scenarios.jsonl`
+`tests/, dataset/golden/acceptance_scenarios.jsonl`
 
 ## Steps
-1. Run the 14 scenarios in `dataset/acceptance_scenarios.jsonl`.
+1. Run the 14 scenarios in `dataset/golden/acceptance_scenarios.jsonl`.
 2. Also test wrong roles, bad input, instructions hidden in emails, and the Cloud Run logs.
 3. Write down what passed, what failed and what was not tried.
 
 ## Done when
 - [ ] A short report with results and limitations.
+- [ ] Add test emails: instructions aimed at the AI, legal threat, data breach, missing invoice number, unreadable attachment, plain general question.
 - [ ] A test is added and someone else has reviewed the pull request.
 - [ ] No card numbers or secrets appear in logs.
 

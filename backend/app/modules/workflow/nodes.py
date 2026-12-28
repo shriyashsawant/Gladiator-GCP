@@ -1,5 +1,10 @@
+"""One small function for each step of the graph."""
+
+from langgraph.types import interrupt
+
+from app.core.identity import User
 from app.modules.cases import service as cases
-from app.modules.cases.schemas import CaseStatus
+from app.modules.cases.schemas import CaseStatus, Decision, Review
 from app.modules.decisions import service as decisions
 from app.modules.decisions.schemas import Recommendation
 from app.modules.drafts import service as drafts
@@ -13,24 +18,8 @@ def extract(state: CaseState) -> CaseState:
     return {"extraction": extraction.extract(state["case_id"])}
 
 
-def save(state: CaseState) -> CaseState:
-    cases.save_intake(state["case_id"], state["extraction"])
-    return {}
-
-
-def finish(state: CaseState) -> CaseState:
-    analysis, draft = state.get("analysis"), state.get("draft")
-    cases.save_result(state["case_id"], analysis, state["recommendation"], draft)
-    return {}
-
-
 def analyze(state: CaseState) -> CaseState:
     return {"analysis": triage.analyze(state["extraction"])}
-
-
-def record(state: CaseState) -> CaseState:
-    cases.save_analysis(state["case_id"], state["analysis"])
-    return {}
 
 
 def retrieve(state: CaseState) -> CaseState:
@@ -42,9 +31,9 @@ def recommend(state: CaseState) -> CaseState:
 
 
 def draft(state: CaseState) -> CaseState:
-    action = state["recommendation"].action_code
-    assert action is not None
-    return {"draft": drafts.write_draft(action, state["sops"])}
+    text = "\n".join(element.text for element in state["extraction"].elements)
+    reply = drafts.write_draft(state["recommendation"], state["analysis"], state["case_id"], text)
+    return {"draft": reply}
 
 
 def _stop(status: CaseStatus, reason: str) -> CaseState:
@@ -59,3 +48,19 @@ def hold(state: CaseState) -> CaseState:
 
 def suppress(state: CaseState) -> CaseState:
     return _stop(CaseStatus.SUPPRESSED, "Nothing to answer.")
+
+
+def review(state: CaseState) -> CaseState:
+    """Pauses here until a person decides, then records the decision."""
+    decision = interrupt({"case_id": state["case_id"]})
+    cases.save_decision(
+        state["case_id"],
+        Review.model_validate(decision["review"]),
+        User.model_validate(decision["actor"]),
+        state["recommendation"],
+        state.get("draft"),
+    )
+    if decision["review"]["decision"] != Decision.ESCALATE:
+        return {"escalated": False}
+    held = state["recommendation"].model_copy(update={"status": CaseStatus.ESCALATE})
+    return {"escalated": True, "recommendation": held}

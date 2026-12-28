@@ -1,0 +1,30 @@
+From: sana.p@example.com
+To: support@gladiator.example
+Subject: Item arrived damaged
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============7223241730583469079=="
+
+--===============7223241730583469079==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+My order arrived with the glass panel cracked. I have attached a photo. Pleas=
+e arrange a replacement.
+
+--===============7223241730583469079==
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="cracked-panel.png"
+MIME-Version: 1.0
+
+iVBORw0KGgoAAAANSUhEUgAAAPAAAACgCAIAAAC9uXYyAAABxklEQVR4nO3SQQkAIBAAweufwZ8B
+rGgJQVgGJsA+dtY+kDHfC+AhQ5NiaFIMTYqhSTE0KYYmxdCkGJoUQ5NiaFIMTYqhSTE0KYYmxdCk
+GJoUQ5NiaFIMTYqhSTE0KYYmxdCkGJoUQ5NiaFIMTYqhSTE0KYYmxdCkGJoUQ5NiaFIMTYqhSTE0
+KYYmxdCkGJoUQ5NiaFIMTYqhSTE0KYYmxdCkGJoUQ5NiaFIMTYqhSTE0KYYmxdCkGJoUQ5NiaFIM
+TYqhSTE0KYYmxdCkGJoUQ5NiaFIMTYqhSTE0KYYmxdCkGJoUQ5NiaFIMTYqhSTE0KYYmxdCkGJoU
+Q5NiaFIMTYqhSTE0KYYmxdCkGJoUQ5NiaFIMTYqhSTE0KYYmxdCkGJoUQ5NiaFIMTYqhSTE0KYYm
+xdCkGJoUQ5NiaFIMTYqhSTE0KYYmxdCkGJoUQ5NiaFIMTYqhSTE0KYYmxdCkGJoUQ5NiaFIMTYqh
+STE0KYYmxdCkGJoUQ5NiaFIMTYqhSTE0KYYmxdCkGJoUQ5NiaFIMTYqhSTE0KYYmxdCkGJoUQ5Ni
+aFIMTYqhSTE0KYYmxdCkGJoUQ5NiaFIMTYqhSTE0KYYm5QIVI4Twd2erWwAAAABJRU5ErkJggg==
+
+--===============7223241730583469079==--

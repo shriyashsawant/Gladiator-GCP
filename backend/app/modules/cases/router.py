@@ -1,31 +1,50 @@
-from fastapi import APIRouter, Depends
+"""Addresses to list, open, restore and download cases."""
+
+from fastapi import APIRouter, Depends, Response
 
 from app.core.identity import Role, User, require
-from app.errors.domain import not_built
-from app.modules.cases.schemas import Case, HistoryEvent, Review
+from app.modules.cases import files, service
+from app.modules.cases.schemas import Case, HistoryEvent, Restore
+from app.modules.cases.views import CaseDetail
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 
 
 @router.get("", response_model=list[Case])
 def list_cases(user: User = Depends(require(Role.AGENT, Role.OFFICER))) -> list[Case]:
-    raise not_built("EDM-03")
+    return service.list_cases(user)
 
 
-@router.get("/{case_id}", response_model=Case)
-def get_case(case_id: str, user: User = Depends(require(Role.AGENT, Role.OFFICER))) -> Case:
-    raise not_built("EDM-03")
-
-
-@router.post("/{case_id}/reviews", response_model=Case)
-def review_case(
-    case_id: str, review: Review, user: User = Depends(require(Role.AGENT, Role.OFFICER))
-) -> Case:
-    raise not_built("EDM-13")
+@router.get("/{case_id}", response_model=CaseDetail)
+def get_case(
+    case_id: str, user: User = Depends(require(Role.AGENT, Role.OFFICER))
+) -> CaseDetail:
+    return service.open_case(case_id, user)
 
 
 @router.get("/{case_id}/history", response_model=list[HistoryEvent])
 def case_history(
     case_id: str, user: User = Depends(require(Role.AGENT, Role.OFFICER))
 ) -> list[HistoryEvent]:
-    raise not_built("EDM-14")
+    return service.history(case_id, user)
+
+
+@router.post("/{case_id}/restore", response_model=Case)
+def restore_case(
+    case_id: str, restore: Restore, user: User = Depends(require(Role.AGENT))
+) -> Case:
+    """Bring back an email wrongly marked as needing no reply."""
+    return service.restore(case_id, restore, user)
+
+
+@router.get("/{case_id}/files/{name}")
+def download_file(
+    case_id: str, name: str, user: User = Depends(require(Role.AGENT, Role.OFFICER))
+) -> Response:
+    service.require_viewer(service.find(case_id), user)
+    data = files.read(case_id, name)
+    headers = {
+        "Content-Disposition": f'attachment; filename="{name}"',
+        "X-Content-Type-Options": "nosniff",
+    }
+    return Response(data, media_type=files.content_type(name), headers=headers)

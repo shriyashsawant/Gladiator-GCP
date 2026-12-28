@@ -1,0 +1,23 @@
+From: Tapan Paul <tapanpaul@example.org>
+To: GLD Care <care@shop.example.test>
+Date: Mon, 21 Dec 2026 19:16:41 +0530
+Message-ID: <a2885fa84266a66fdf98@example.org>
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="part_a2885fa84266a66fdf98c8623_0"
+
+--part_a2885fa84266a66fdf98c8623_0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+can i pay yearly via upi or is card compulsory? asking for my mum
+
+--part_a2885fa84266a66fdf98c8623_0
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><div>can i pay yearly via upi or is card compulsory? asking for m=
+y mum</div></body></html>
+
+--part_a2885fa84266a66fdf98c8623_0--

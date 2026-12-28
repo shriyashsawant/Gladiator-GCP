@@ -1,3 +1,5 @@
+"""The data passed from one step to the next."""
+
 from typing import TypedDict
 
 from app.modules.decisions.schemas import Recommendation
@@ -9,8 +11,10 @@ from app.modules.triage.schemas import Analysis
 
 class CaseState(TypedDict, total=False):
     case_id: str
+    restored: bool  # a person said this mail needs an answer
     extraction: Extraction
     analysis: Analysis
     sops: SopSearchResult
     recommendation: Recommendation
     draft: Draft
+    escalated: bool

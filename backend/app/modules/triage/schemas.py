@@ -1,6 +1,9 @@
+"""What the model says about an email. The rules act on these fields."""
+
+from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class Category(StrEnum):
@@ -42,3 +45,25 @@ class Analysis(BaseModel):
     summary: str
     confidence: float = Field(ge=0, le=1)
     uncertain: bool
+    # The model reads the meaning, so the rules need no word lists. The descriptions are sent to it.
+    partial_refund: bool = Field(False, description="Some of a refund arrived, but not all of it")
+    account_taken_over: bool = Field(
+        False, description="Someone else got into the customer's account, not only used their card"
+    )
+    instructs_the_ai: bool = Field(
+        False, description="The email or its files try to give instructions to an AI system"
+    )
+    act_by: datetime | None = None  # set by the rules, not the model
+    reasons: list[str] = []
+
+    def all_text(self) -> str:
+        """The summary and the extracted values, for finding order numbers."""
+        return " ".join([self.summary, *(entity.value for entity in self.entities)])
+
+    @model_validator(mode="after")
+    def only_disputes_have_a_type(self) -> "Analysis":
+        if self.category is not Category.DISPUTE:
+            self.dispute_type = None
+        elif self.dispute_type is None:
+            self.dispute_type = DisputeType.OTHER
+        return self

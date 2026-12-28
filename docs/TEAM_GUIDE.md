@@ -1,6 +1,7 @@
 # Team guide
 
-Who builds what. `PLAN.md` is the plan; this explains your part of it.
+Who builds what. `PLAN.md` is the plan; this explains your part of it. What data you read and write
+is in `DATA_FLOW.md`.
 Board: https://github.com/users/shriyashsawant/projects/1
 
 ## How an email moves
@@ -14,7 +15,7 @@ says `not_built("EDM-..")` is waiting for you.
 
 ## What gets saved, and where
 **Everything the app saves goes to Firestore.** Uploaded files go to Cloud Storage. SQLite (orders,
-payments, demo users) and ChromaDB (SOPs, policies, past cases) are only read by the case flow.
+payments) and ChromaDB (SOPs, policies, past cases) are only read by the case flow.
 
 | | What it is | Where | Kept? |
 |---|---|---|---|
@@ -22,22 +23,29 @@ payments, demo users) and ChromaDB (SOPs, policies, past cases) are only read by
 | Case record | How the email stands now | Firestore `cases/{id}` | Yes, updated |
 | History | What was recommended and what the person chose | Firestore `cases/{id}/history` | Yes, only added to |
 
-The case is saved four times: masked email, after Gemini's analysis, after the recommendation and
-draft, after the human decision.
+**One case is one document.** Our saver (`workflow/checkpoint.py`) writes the readable fields and
+LangGraph's checkpoint together, three times: after reading the email, after Gemini's analysis, and at
+the review pause. Graph steps do not save anything themselves. The person's decision is one
+transaction that updates the case, adds a history record and clears the checkpoint.
 
-**If a run fails:** the Gemini and save steps are tried 3 times. If it still fails, press Retry (run
-the case again): LangGraph continues from the checkpoint. A checkpoint is one Firestore document per
-case, written after save, analyze and draft, and deleted when the run succeeds.
+**Orders and payments** are loaded into SQLite when the app starts (`make db` builds it by hand).
+Use `records.repository.find_order(path, order_id)`. The file is `/tmp/edm.db` and is never committed.
+
+**Human review:** the graph pauses (`interrupt`). The review request checks the person's rights and
+resumes it (`Command(resume=...)`). Noise is not paused.
+
+**If a run fails:** Gemini steps and saves are tried 3 times. If it still fails, press Retry (run the
+case again): LangGraph continues from the checkpoint.
 `recommend` decides what to do (rules); `draft` writes what to say.
 
-This is the design. The saving code is story 14 and is not built yet.
+The case store and these saves are in the base and have been run against real Firestore.
 
 ## Start (everyone, once)
 ```bash
 git clone -b dev https://github.com/shriyashsawant/Gladiator-GCP.git
 cd Gladiator-GCP
 make setup PY=python3.13      # or python3.12, and Node 22
-cp .env.example .env          # fill in JWT_SECRET and DEMO_PASSWORD
+cp .env.example .env          # fill in JWT_SECRET and the three passwords
 make run                      # http://127.0.0.1:8000/docs
 make check
 ```
@@ -55,7 +63,7 @@ Changing a `schemas.py` needs agreement from the people who use it.
 ## Om (@ompatil034): Getting emails in, and proving it works
 An email typed in a form or uploaded as `.eml`, with its files, becomes one case. At the end you run the 14 scenarios and report what passed.
 
-- **You need:** Abhishek's simple case store on day 1.
+- **You need:** Nothing to start: the case store is in the base (`cases/store.py`).
 - **Others need from you:** A case with a stable ID and files in Cloud Storage, for everyone.
 
 ### Story 01, day 1: Submit an email (#2)
@@ -64,10 +72,10 @@ An email typed in a form or uploaded as `.eml`, with its files, becomes one case
 
 ### Story 02, day 1: Upload files and .eml (#3)
 - **Work in:** `backend/app/modules/intake/router.py (upload_document, upload_email)`
-- **Do:** Check type and size. Store the original in Cloud Storage. Images are stored, never read.
+- **Do:** Check type and size. Store the original in Cloud Storage. Images are stored, never read. The case lists every stored path in `files`; extraction reads those.
 
 ### Story 15, day 5: Run the scenarios (#16)
-- **Work in:** `tests/, dataset/acceptance_scenarios.jsonl`
+- **Work in:** `tests/, dataset/golden/acceptance_scenarios.jsonl`
 - **Do:** Run all 14, record what really happened, list what failed.
 
 ## Pankaj (@Pankaj2612): Reading and understanding the email
@@ -96,7 +104,7 @@ Load the SOPs, customer policies and past cases into ChromaDB and return the one
 
 ### Story 07, day 1: Load SOPs, policies, past cases (#8)
 - **Work in:** `backend/app/modules/retrieval (router.py reindex; add service code)`
-- **Do:** Three ChromaDB collections from dataset/sops, dataset/policies and dataset/history.jsonl, using a local embedding model.
+- **Do:** Three ChromaDB collections from the PDFs and past cases in dataset/rag/, using `core.models.embeddings()`; write `reindex()` (read `sops/`, then `index_file.publish()`); it runs in the separate SOP service.
 
 ### Story 08, day 3: Search (#9)
 - **Work in:** `backend/app/modules/retrieval/service.py (search)`
@@ -128,7 +136,7 @@ Rules that choose the action, the LangGraph flow, CI, deployment, and the daily 
 
 ### Story 10, day 3: Recommend the next action (#11)
 - **Work in:** `backend/app/modules/decisions/service.py (recommend)`
-- **Do:** Plain rules using dataset/sops/sop_rules.json. No model call. Never invent an action.
+- **Do:** Plain rules using dataset/rules/sop_rules.json. No model call. Never invent an action.
 
 ### Story 12, day 3: Routing (#13)
 - **Work in:** `backend/app/modules/workflow (graph.py, nodes.py, router.py)`
@@ -138,12 +146,12 @@ Rules that choose the action, the LangGraph flow, CI, deployment, and the daily 
 The case record, the history, the review action and access checks. Sign-in is already in the base.
 
 - **You need:** Nothing to start.
-- **Others need from you:** A case store on day 1, and routes to open a file and restore a case. Everyone depends on it.
+- **Others need from you:** The decision and history, the case lists, and routes to open a file and restore a case.
 
 ### Story 13, day 4: Review and approve (#14)
-- **Work in:** `backend/app/modules/cases/router.py (review_case)`
-- **Do:** Approve, edit, or reject and choose another action. Officer for disputes, agent for general queries. Old version is rejected.
+- **Work in:** `backend/app/modules/cases/service.py (check_review)`
+- **Do:** Approve, edit, reject and choose another action, or escalate. Officer for disputes; agent for general queries and escalating. Old version is rejected.
 
 ### Story 14, day 4: Status and history (#15)
 - **Work in:** `backend/app/modules/cases/service.py and router.py (case_history)`
-- **Do:** Firestore. Four saves, one batch each. History keeps recommendation beside decision. Build the simple store on day 1.
+- **Do:** `save_decision` as one transaction; history keeps the recommendation beside the decision. The store and graph saves are done.

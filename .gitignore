@@ -19,12 +19,6 @@ dist/
 *.pem
 *.key
 
-# Terraform
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfplan
-
 # Editors and OS
 .DS_Store
 .vscode/

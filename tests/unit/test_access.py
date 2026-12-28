@@ -13,7 +13,13 @@ NEW_CASE = {"sender": "a@example.test", "subject": "Charged twice", "body": "Two
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    return Settings(jwt_secret="t" * 32, demo_password="pw", sqlite_path=str(tmp_path / "db"))
+    return Settings(
+        jwt_secret="t" * 32,
+        agent_password="pw-a",
+        officer_password="pw",
+        admin_password="pw-x",
+        sqlite_path=str(tmp_path / "db"),
+    )
 
 
 @pytest.fixture
@@ -37,10 +43,9 @@ def test_health(client: TestClient) -> None:
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
-def test_officer_logs_in_and_reaches_the_unbuilt_story(client: TestClient) -> None:
+def test_officer_logs_in(client: TestClient) -> None:
     status, token = login(client, "officer", "pw")
-    assert status == 200
-    assert post_case(client, token) == 501
+    assert status == 200 and token
 
 
 @pytest.mark.parametrize(("username", "password"), [("officer", "no"), ("nobody", "pw")])
@@ -49,10 +54,15 @@ def test_bad_login_is_rejected(client: TestClient, username: str, password: str)
 
 
 def test_admin_cannot_submit_cases(client: TestClient) -> None:
-    assert post_case(client, login(client, "admin", "pw")[1]) == 403
+    assert post_case(client, login(client, "admin", "pw-x")[1]) == 403
 
 
 def test_forged_token_is_rejected(client: TestClient) -> None:
     forged = issue_token(User(user_id="x", role=Role.OFFICER), Settings(jwt_secret="f" * 32))
     assert post_case(client, forged) == 401
     assert post_case(client, "") == 401
+
+
+def test_one_role_password_does_not_open_another(client: TestClient) -> None:
+    assert login(client, "admin", "pw")[0] == 401
+    assert login(client, "agent", "pw")[0] == 401

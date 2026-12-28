@@ -1,3 +1,5 @@
+"""The order of the steps, as a LangGraph graph."""
+
 from typing import Any
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -5,63 +7,73 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import RetryPolicy
 
-from app.errors.domain import AppError
+from app.errors.temporary import is_temporary
 from app.modules.cases.schemas import CaseStatus
-from app.modules.triage.schemas import Category
+from app.modules.triage.schemas import Category, Priority
 from app.modules.workflow import nodes
 from app.modules.workflow.state import CaseState
 
+# ---- Routing: which step comes next ----
 
-def after_save(state: CaseState) -> str:
+
+def after_extract(state: CaseState) -> str:
     return "hold" if state["extraction"].needs_human else "analyze"
 
 
 def after_analyze(state: CaseState) -> str:
-    noise = state["analysis"].category is Category.NON_ACTIONABLE
-    return "suppress" if noise and not state["analysis"].uncertain else "retrieve"
+    found = state["analysis"]
+    noise = found.category is Category.NON_ACTIONABLE
+    sure = not found.uncertain and found.priority is not Priority.HIGH  # a risk is never dropped
+    keep = state.get("restored") or found.instructs_the_ai
+    return "suppress" if noise and sure and not keep else "retrieve"
 
 
 def after_recommend(state: CaseState) -> str:
     result = state["recommendation"]
     ready = result.status is CaseStatus.READY_FOR_REVIEW and result.action_code
-    disputed = state["analysis"].category is Category.DISPUTE
+    analysis = state["analysis"]
+    # The rules already give no action for missing or unclear facts. These two are extra.
+    risky = analysis.priority is Priority.HIGH or analysis.confidence < 0.65
+    disputed = analysis.category is Category.DISPUTE
     unseen_images = disputed and bool(state["extraction"].image_refs)
-    return "draft" if ready and not unseen_images else "finish"
+    return "draft" if ready and not unseen_images and not risky else "review"
 
 
-def is_temporary(error: Exception) -> bool:
-    """Worth trying again: timeouts, dropped connections, server errors. Not our own errors."""
-    if isinstance(error, TimeoutError):
-        return True
-    default = RetryPolicy().retry_on
-    assert callable(default)
-    return not isinstance(error, AppError) and bool(default(error))
+def after_review(state: CaseState) -> str:
+    # An escalated case waits again, for the officer.
+    return "review" if state.get("escalated") else END
 
+
+# ---- The graph ----
 
 # Three tries in all, waiting about 1s and then 2s.
 RETRY = RetryPolicy(max_attempts=3, initial_interval=1.0, retry_on=is_temporary)
-RETRIED = ("save", "analyze", "record", "draft", "finish")
 
 
 def build_graph(
     checkpointer: BaseCheckpointSaver[str] | None = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     graph = StateGraph(CaseState)
-    steps = [
-        "extract", "save", "analyze", "record", "retrieve",
-        "recommend", "draft", "hold", "suppress",
-    ]
-    for name in (*steps, "finish"):
-        retry = RETRY if name in RETRIED else None
-        graph.add_node(name, getattr(nodes, name), retry_policy=retry)
+
+    # The steps. Those that call Gemini or save a decision are retried.
+    graph.add_node("extract", nodes.extract)
+    graph.add_node("analyze", nodes.analyze, retry_policy=RETRY)
+    graph.add_node("retrieve", nodes.retrieve)
+    graph.add_node("recommend", nodes.recommend)
+    graph.add_node("draft", nodes.draft, retry_policy=RETRY)
+    graph.add_node("hold", nodes.hold)
+    graph.add_node("suppress", nodes.suppress)
+    graph.add_node("review", nodes.review, retry_policy=RETRY)
+
+    # The order. The list after a routing function is where it may go.
     graph.add_edge(START, "extract")
-    graph.add_edge("extract", "save")
-    graph.add_conditional_edges("save", after_save, ["analyze", "hold"])
-    graph.add_edge("analyze", "record")
-    graph.add_conditional_edges("record", after_analyze, ["retrieve", "suppress"])
+    graph.add_conditional_edges("extract", after_extract, ["analyze", "hold"])
+    graph.add_conditional_edges("analyze", after_analyze, ["retrieve", "suppress"])
     graph.add_edge("retrieve", "recommend")
-    graph.add_conditional_edges("recommend", after_recommend, ["draft", "finish"])
-    for name in ("draft", "hold", "suppress"):
-        graph.add_edge(name, "finish")
-    graph.add_edge("finish", END)
+    graph.add_conditional_edges("recommend", after_recommend, ["draft", "review"])
+    graph.add_edge("draft", "review")
+    graph.add_edge("hold", "review")
+    graph.add_edge("suppress", END)
+    graph.add_conditional_edges("review", after_review, ["review", END])
+
     return graph.compile(checkpointer=checkpointer)

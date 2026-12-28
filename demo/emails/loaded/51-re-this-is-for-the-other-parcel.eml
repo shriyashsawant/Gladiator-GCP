@@ -1,0 +1,27 @@
+From: Gautam A <gautama@letter.example.test>
+To: GLD Care <care@shop.example.test>
+Subject: Re: this is for the other parcel
+Date: Fri, 25 Dec 2026 12:01:51 +0530
+Message-ID: <a17677968ff63b4a7304@letter.example.test>
+In-Reply-To: <8cce241b772352f30c5d@letter.example.test>
+References: <8cce241b772352f30c5d@letter.example.test>
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="part_a17677968ff63b4a730441d6c_0"
+
+--part_a17677968ff63b4a730441d6c_0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Yes! Found it with the family down the lane. Same surname :) You can close th=
+is.
+
+--part_a17677968ff63b4a730441d6c_0
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><div>Yes! Found it with the family down the lane. Same surname :)=
+ You can close this.</div></body></html>
+
+--part_a17677968ff63b4a730441d6c_0--
