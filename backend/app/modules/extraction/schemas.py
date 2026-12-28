@@ -1,3 +1,5 @@
+"""The text read from a case, and whether a person must look."""
+
 from pydantic import BaseModel, model_validator
 
 

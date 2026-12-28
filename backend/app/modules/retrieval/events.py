@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from app.core.settings import get_settings
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
-from app.modules.retrieval import service
+from app.modules.retrieval import store
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -40,4 +40,4 @@ def verify_caller(authorization: str) -> None:
 def sop_changed(event: StorageObject, authorization: str = Header(default="")) -> None:
     verify_caller(authorization)
     if event.bucket == get_settings().bucket and event.name.startswith("sops/"):
-        service.reindex()
+        store.reindex()

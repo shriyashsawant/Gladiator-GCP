@@ -21,7 +21,6 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from pydantic import BaseModel
 
 from app.errors.temporary import is_temporary
-from app.modules.cases import record
 from app.modules.cases import schemas as cases
 from app.modules.cases.schemas import CaseStatus
 from app.modules.cases.store import Documents, get_store
@@ -30,6 +29,7 @@ from app.modules.drafts import schemas as drafts
 from app.modules.extraction import schemas as extraction
 from app.modules.retrieval import schemas as retrieval
 from app.modules.triage import schemas as triage
+from app.modules.workflow import record
 
 # ---- Settings ----
 

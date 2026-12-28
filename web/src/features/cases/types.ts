@@ -1,15 +1,24 @@
 export type CaseStatus = "RECEIVED" | "NEEDS_INFORMATION" | "ESCALATE" |
   "READY_FOR_REVIEW" | "SUPPRESSED" | "APPROVED" | "REJECTED";
 
+export type SopHit = { sop_id: string; version: string; section: string; excerpt: string; score: number };
+export type Reference = { doc_id: string; excerpt: string; score: number };
+
 // Matches the backend Case response; checkpoint is deliberately not a UI field.
 export type CaseRecord = {
   case_id: string;
+  analysis?: { category: "DISPUTE" | "GENERAL_QUERY" | "NON_ACTIONABLE" } | null;
+  recommendation?: { action_code: string | null; reason: string } | null;
+  draft?: { draft_text: string } | null;
+  file_names?: Record<string, string>;
   sender: string;
   subject: string;
   body: string;
-  extracted_attachments?: { name: string; text: string }[];
+  extracted_attachments?: { name: string; text: string; notice?: string }[];
   status: CaseStatus;
   version: number;
+  processing_failed?: boolean; // Older case records may not have this field yet.
+  sops?: { status: "matched" | "weak" | "no_match"; hits: SopHit[]; policies: Reference[]; history: Reference[] } | null;
   image_refs: string[];
   files: string[];
   skipped_files: string[];
@@ -19,5 +28,12 @@ export type CaseRecord = {
   created_at: string;
 };
 
-export type InboxTab = "Act now" | "Needs information" | "No reply needed";
-export const inboxTabs: InboxTab[] = ["Act now", "Needs information", "No reply needed"];
+export type Review = {
+  decision: "approve" | "edit" | "reject" | "escalate";
+  reason: string;
+  edited_text?: string;
+  chosen_action?: string;
+};
+
+export type InboxTab = "Act now" | "Needs information" | "No reply needed" | "Closed";
+export const inboxTabs: InboxTab[] = ["Act now", "Needs information", "No reply needed", "Closed"];

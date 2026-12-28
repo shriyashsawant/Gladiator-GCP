@@ -1,3 +1,4 @@
+// Every call to the backend goes through here.
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }

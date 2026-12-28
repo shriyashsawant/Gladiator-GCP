@@ -1,3 +1,5 @@
+"""What a case, a review and a history entry look like."""
+
 from datetime import datetime
 from enum import StrEnum
 
@@ -23,23 +25,19 @@ class NewCase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)  # so blanks fail min_length
 
     sender: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    subject: str = Field(min_length=1, max_length=200)
+    subject: str = Field(min_length=1, max_length=200, pattern=r"^[^\r\n]+$")  # one line
     body: str = Field(min_length=1, max_length=20_000)
-
-
-class ExtractedAttachment(BaseModel):
-    name: str
-    text: str
 
 
 class Case(NewCase):
     body: str = ""  # masked text, filled once the email has been read
-    extracted_attachments: list[ExtractedAttachment] = []
     case_id: str
     status: CaseStatus
     version: int
+    processing_failed: bool = False  # safe UI signal; never expose exception text or checkpoints
     image_refs: list[str] = []
     files: list[str] = []  # storage paths, which the extract step reads
+    file_names: dict[str, str] = {}  # stored name -> the name the customer gave it, masked
     skipped_files: list[str] = []  # attachments inside an .eml that were not kept
     act_by: datetime | None = None
     reasons: list[str] = []
@@ -55,9 +53,11 @@ class Decision(StrEnum):
 
 
 class Review(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     decision: Decision
     reason: str = Field(min_length=1, max_length=1_000)
-    expected_version: int
+    expected_version: int = Field(ge=1)
     edited_text: str | None = None
     chosen_action: str | None = None
 
@@ -71,6 +71,8 @@ class Review(BaseModel):
 
 
 class Restore(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     reason: str = Field(min_length=1, max_length=1_000)
 
 

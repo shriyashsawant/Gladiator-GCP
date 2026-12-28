@@ -1,3 +1,5 @@
+"""What a search returns."""
+
 from enum import StrEnum
 
 from pydantic import BaseModel

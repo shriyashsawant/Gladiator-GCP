@@ -1,3 +1,5 @@
+"""The order of the steps, as a LangGraph graph."""
+
 from typing import Any
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -21,17 +23,21 @@ def after_extract(state: CaseState) -> str:
 def after_analyze(state: CaseState) -> str:
     found = state["analysis"]
     noise = found.category is Category.NON_ACTIONABLE
-    sure = not found.uncertain and found.priority is not Priority.HIGH  # a risk is never dropped
-    keep = state.get("restored")
+    # A risk, or doubt, is never dropped.
+    sure = not found.uncertain and found.confidence >= 0.65 and found.priority is not Priority.HIGH
+    keep = state.get("restored") or found.instructs_the_ai
     return "suppress" if noise and sure and not keep else "retrieve"
 
 
 def after_recommend(state: CaseState) -> str:
     result = state["recommendation"]
     ready = result.status is CaseStatus.READY_FOR_REVIEW and result.action_code
-    disputed = state["analysis"].category is Category.DISPUTE
+    analysis = state["analysis"]
+    # The rules already give no action for missing or unclear facts. These two are extra.
+    risky = analysis.priority is Priority.HIGH or analysis.confidence < 0.65
+    disputed = analysis.category is Category.DISPUTE
     unseen_images = disputed and bool(state["extraction"].image_refs)
-    return "draft" if ready and not unseen_images else "review"
+    return "draft" if ready and not unseen_images and not risky else "review"
 
 
 def after_review(state: CaseState) -> str:

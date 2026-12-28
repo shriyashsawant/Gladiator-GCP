@@ -15,10 +15,6 @@ from app.modules.records import repository as records
 from app.modules.retrieval.schemas import MatchStatus, SopSearchResult
 from app.modules.triage.schemas import Analysis, Category, DisputeType
 
-# Search can rank two similar SOPs either way round, so the customer's words decide between them.
-ACCOUNT_TAKEN_OVER = ("login", "log in", "sign in", "password", "account is locked")
-PART_OF_REFUND = ("refund received", "partial", "less than", "short refund")
-
 
 @lru_cache
 def _rules() -> dict[str, dict[str, Any]]:
@@ -31,16 +27,19 @@ def recommend(analysis: Analysis, sops: SopSearchResult) -> Recommendation:
     if analysis.category is Category.NON_ACTIONABLE:  # here only if unsure or high priority
         return _ask_a_person("This may need no reply. A person must check.")
 
-    if analysis.dispute_type is DisputeType.UNAUTHORIZED_PAYMENT:
+    if analysis.dispute_type is DisputeType.UNAUTHORIZED_PAYMENT:  # possible fraud: officer
         return _escalate(analysis)
+
+    if analysis.instructs_the_ai:  # orders aimed at the AI: a person
+        return _ask_a_person("This email tries to give the AI instructions. A person must check.")
 
     if analysis.missing_facts:
         return _ask_a_person("Ask the customer for: " + ", ".join(analysis.missing_facts))
 
-    if analysis.uncertain:
+    if analysis.uncertain:  # facts disagree: a person
         return _ask_a_person("The facts are unclear or disagree. A person must check them.")
 
-    if sops.status is not MatchStatus.MATCHED:
+    if sops.status is not MatchStatus.MATCHED:  # no clear rule: officer decides
         reason = "No rule clearly covers this. The officer decides."
         return _result(CaseStatus.READY_FOR_REVIEW, None, reason, [])
 
@@ -50,7 +49,7 @@ def recommend(analysis: Analysis, sops: SopSearchResult) -> Recommendation:
 
 
 def _choose(sop_id: str, analysis: Analysis) -> tuple[str, str, str]:
-    """(SOP, action, reason). Where records or the customer's words decide, say so."""
+    """(SOP, action, reason). Search can swap two similar SOPs, so records or facts settle it."""
     if sop_id == "SOP-PAY-04":  # duplicate charge
         if _charged_twice(analysis):
             return (
@@ -61,7 +60,7 @@ def _choose(sop_id: str, analysis: Analysis) -> tuple[str, str, str]:
         return sop_id, "route_payments_review", "Our records do not show two settled charges."
 
     if sop_id in ("SOP-REF-03", "SOP-REF-05"):  # refund overdue
-        if _says(analysis, PART_OF_REFUND):
+        if analysis.partial_refund:
             return "SOP-REF-05", "explain_deduction", "Only part of the refund arrived."
         return "SOP-REF-03", "open_trace", "The refund has not arrived, so trace it."
 
@@ -70,10 +69,6 @@ def _choose(sop_id: str, analysis: Analysis) -> tuple[str, str, str]:
 
     first: str = _rules()[sop_id]["allowed_actions"][0]
     return sop_id, first, f"This is the action in {sop_id}."
-
-
-def _says(analysis: Analysis, phrases: tuple[str, ...]) -> bool:
-    return any(phrase in analysis.summary.lower() for phrase in phrases)
 
 
 def _charged_twice(analysis: Analysis) -> bool:
@@ -86,7 +81,7 @@ def _charged_twice(analysis: Analysis) -> bool:
 
 def _escalate(analysis: Analysis) -> Recommendation:
     """Possible fraud goes to the officer with a security action. No reply is drafted."""
-    if _says(analysis, ACCOUNT_TAKEN_OVER):
+    if analysis.account_taken_over:
         sop_id, action = "SOP-SEC-01", "escalate_security"
     else:
         sop_id, action = "SOP-FRAUD-02", "route_fraud_queue"

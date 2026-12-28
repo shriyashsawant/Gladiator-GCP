@@ -1,3 +1,5 @@
+"""Says which failures are worth trying again."""
+
 from langgraph.types import RetryPolicy
 
 from app.errors.domain import AppError

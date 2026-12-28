@@ -4,7 +4,14 @@ import { useEffect, useState } from "react";
 import { LoginForm } from "@/features/auth/login-form";
 import type { Session } from "@/features/auth/session";
 import { Desk } from "@/features/cases/desk";
+import { AdminPanel } from "@/features/admin/admin-panel";
 import { queryClient } from "@/lib/query-client";
+
+const ROLE_NAMES: Record<Session["role"], string> = {
+  customer_support_agent: "Support agent",
+  dispute_resolution_officer: "Dispute officer",
+  administrator: "Administrator",
+};
 
 export default function Home() {
   // Kept in memory: signing out or refreshing removes this session's token.
@@ -16,7 +23,7 @@ export default function Home() {
   }, [session]);
   if (!session) return <LoginForm onLogin={setSession} />;
 
-  const role = session.role === "dispute_resolution_officer" ? "Dispute officer" : "Support agent";
+  const role = ROLE_NAMES[session.role];
   return (
     <>
       <header className="bg-slate-900 text-white">
@@ -30,7 +37,7 @@ export default function Home() {
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8">
-        <Desk session={session} />
+        {session.role === "administrator" ? <AdminPanel session={session} /> : <Desk session={session} />}
       </main>
     </>
   );

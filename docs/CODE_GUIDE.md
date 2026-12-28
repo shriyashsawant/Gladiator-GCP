@@ -1,7 +1,7 @@
 # Code guide: every file in plain words
 
 Read it in this order: **the idea, one email's journey, then the folders.**
-For diagrams you can click, open [`architecture.html`](architecture.html) in a browser.
+For diagrams that show the flow when you hover, open [`architecture.html`](architecture.html) in a browser.
 
 ## The idea
 
@@ -36,7 +36,7 @@ saves it    reads files     EDM-05      finds the      if/else        EDM-11    
 | `masking.py` | `mask(text)`: replaces account, card, OTP, Aadhaar, PAN, phone and email with `****` |
 | `models.py` | Connects to Vertex AI for embeddings and Gemini. Has a free local fallback |
 
-SME line: *"Every request is checked for who you are, and private numbers are hidden by one rule."*
+**In short:** Every request is checked for who you are, and private numbers are hidden by one rule.
 
 ## `errors/`: how failures look
 
@@ -60,30 +60,36 @@ SME line: *"Every request is checked for who you are, and private numbers are hi
 | File | What it does |
 |---|---|
 | `router.py` | Three doors: a typed email, an `.eml` upload, an extra document |
-| `uploads.py` | Checks size and type, splits an `.eml` into text and attachments |
-| `service.py` | Creates the case: saves the files, masks the text, sets aside auto-replies |
+| `eml.py` | Splits an `.eml` into sender, subject, text and attachments (at most 10) |
+| `documents.py` | Adds a file to a case that already exists |
+| `file_checks.py` | Is the file a known type and small enough? |
+| `noreply.py` | Is this an auto-reply or delivery failure? |
+| `service.py` | Creates the case: saves the files and masks the text |
 
-SME line: *"The same email twice gives the same case, because the case ID is made from its content."*
+**In short:** The same email twice gives the same case, because the case ID is made from its content.
 
 ## `modules/cases/`: the case itself
 
+Read them in this order.
+
 | File | What it does |
 |---|---|
-| `schemas.py` | What a case, a review and a history entry look like. Lists the statuses |
-| `service.py` | **Who may see and decide what.** Also restore, list and history |
-| `store.py` | Reads and writes cases: Firestore, or memory for local runs |
-| `files.py` | Saves and reads files: `cases/{id}/email/` and `cases/{id}/attachments/` |
-| `record.py` | Turns the workflow's results into the fields shown on screen |
+| `schemas.py` | **What** a case, a review and a history entry look like. Lists the statuses |
+| `router.py` | The addresses: list, open, history, restore, download a file |
+| `service.py` | **Who** may see a case, and reading it |
+| `review.py` | What a person does: approve, edit, reject, hand over, restore |
 | `views.py` | What the case page receives: the case plus what was found |
-| `router.py` | List, open, history, restore, download a file |
+| `store.py` | Where the record is kept: Firestore, or memory for local runs |
+| `files.py` | Where the files are kept: `cases/{id}/email/` and `cases/{id}/attachments/` |
 
-SME line: *"Two people cannot decide the same case: the save checks the version number."*
+**In short:** Two people cannot decide the same case: the save checks the version number.
 
 ## `modules/extraction/`: reading the files
 
 | File | What it does |
 |---|---|
-| `service.py` | One reader each for text, email, Word and PDF, then masks what it read |
+| `readers.py` | One reader each for text, email, Word and PDF |
+| `service.py` | Masks and checks what was read, for upload previews and for the whole case |
 | `schemas.py` | The result: the pieces of text, and whether a person must look |
 
 A person must look when a file is scanned, damaged, too long, or tries to give the AI orders.
@@ -92,7 +98,7 @@ A person must look when a file is scanned, damaged, too long, or tries to give t
 
 | File | What it does |
 |---|---|
-| `schemas.py` | The agreed answer: category, dispute type, priority, missing facts, summary |
+| `schemas.py` | The agreed answer: category, dispute type, priority, missing facts, summary, and two yes/no facts the rules need |
 | `service.py` | Empty for now. It will ask Gemini for that answer |
 
 ## `modules/retrieval/`: finding the company rule (RAG)
@@ -100,12 +106,13 @@ A person must look when a file is scanned, damaged, too long, or tries to give t
 | File | What it does |
 |---|---|
 | `service.py` | Reads the SOPs, policies and past cases, splits them by heading, and searches them |
+| `dense.py` | Ranks each document by its three best passages |
 | `index_file.py` | Saves the search index as one file and reloads it when it changes |
 | `schemas.py` | The result: matched, weak or no match, with the passages found |
 | `router.py` | Admin only: rebuild the index |
 | `events.py` | Rebuilds the index when Google reports an SOP file changed. Not deployed |
 
-SME line: *"We search by meaning, only within the right dispute type, and say 'no match' rather than guess."*
+**In short:** We search by meaning, only within the right dispute type, and say 'no match' rather than guess.
 
 ## `modules/decisions/`: what to do next
 
@@ -114,7 +121,7 @@ SME line: *"We search by meaning, only within the right dispute type, and say 'n
 | `service.py` | Plain if/else rules. The first that fits wins. No AI |
 | `schemas.py` | The result: status, action, reason, sources |
 
-Order of the rules: unsure that it needs no reply → possible fraud (escalate) → facts missing →
+Order of the rules: unsure that it needs no reply → possible fraud (escalate) → the email gives the AI orders → facts missing →
 facts unclear → no clear SOP → the SOP's action.
 
 ## `modules/records/` and `modules/drafts/`
@@ -134,9 +141,10 @@ facts unclear → no clear SOP → the SOP's action.
 | `service.py` | Start or continue a run, resume after a decision, reset when a file is added |
 | `checkpoint.py` | Saves progress inside the case document, so a failed run continues where it stopped |
 | `state.py` | The data passed from step to step |
+| `record.py` | Turns those results into the fields shown on screen |
 | `router.py` | `POST /process` and `POST /reviews` |
 
-SME line: *"The graph stops and waits for a person. Their decision resumes it."*
+**In short:** The graph stops and waits for a person. Their decision resumes it.
 
 ## `web/src/`: the screens (Next.js)
 
@@ -144,10 +152,18 @@ SME line: *"The graph stops and waits for a person. Their decision resumes it."*
 |---|---|
 | `app/page.tsx` | Sign-in screen or desk, with the top bar |
 | `features/auth/login-form.tsx`, `session.ts` | Sign in, and read the role from the token |
-| `features/cases/desk.tsx` | Loads cases and sends upload, process and restore |
-| `features/cases/inbox.tsx`, `inbox-rules.ts` | The three tabs and which case goes in which |
+| `features/cases/desk.tsx` | The inbox page layout |
+| `features/cases/use-desk.ts` | Loads cases and sends process, restore and decisions |
+| `features/cases/email-intake.tsx` | Upload one or many `.eml` files, or write one in a pop-up |
+| `features/cases/inbox.tsx`, `inbox-rules.ts` | The tabs and which case goes in which |
 | `features/cases/case-detail.tsx` | One case: masked text, next step, files |
-| `features/cases/attachment.tsx`, `status-badge.tsx`, `types.ts` | Download a file, the status label, shared types |
+| `features/cases/decision-panel.tsx`, `history.tsx` | Approve, edit, reject or hand over, and who did what |
+| `features/cases/source-references.tsx` | The SOPs, policy and past cases behind a case |
+| `features/cases/case-actions.ts` | Which buttons a person is offered |
+| `features/admin/admin-panel.tsx` | The administrator's one button: rebuild the search index |
+| `features/cases/attachment.tsx`, `attachment-download.ts` | Show and download a file |
+| `features/cases/status-badge.tsx`, `types.ts` | The status label, shared types |
+| `app/providers.tsx`, `lib/query-client.ts` | Caching of what was loaded |
 | `lib/api-client.ts` | Every call to the backend, with the token |
 
 ## Everything else

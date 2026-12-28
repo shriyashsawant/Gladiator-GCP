@@ -1,3 +1,5 @@
+"""Checks a username and password, and gives back a token."""
+
 from hmac import compare_digest
 
 from app.core.identity import Role, User, issue_token, unauthenticated
