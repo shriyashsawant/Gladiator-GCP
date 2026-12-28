@@ -60,8 +60,11 @@ saves it    reads files     EDM-05      finds the      if/else        EDM-11    
 | File | What it does |
 |---|---|
 | `router.py` | Three doors: a typed email, an `.eml` upload, an extra document |
-| `uploads.py` | Checks size and type, splits an `.eml` into text and attachments (at most 10) |
-| `service.py` | Creates the case: saves the files, masks the text, sets aside auto-replies |
+| `eml.py` | Splits an `.eml` into sender, subject, text and attachments (at most 10) |
+| `documents.py` | Adds a file to a case that already exists |
+| `file_checks.py` | Is the file a known type and small enough? |
+| `noreply.py` | Is this an auto-reply or delivery failure? |
+| `service.py` | Creates the case: saves the files and masks the text |
 
 **In short:** The same email twice gives the same case, because the case ID is made from its content.
 
@@ -73,7 +76,8 @@ Read them in this order.
 |---|---|
 | `schemas.py` | **What** a case, a review and a history entry look like. Lists the statuses |
 | `router.py` | The addresses: list, open, history, restore, download a file |
-| `service.py` | **Who** may see and decide what, in four numbered parts |
+| `service.py` | **Who** may see a case, and reading it |
+| `review.py` | What a person does: approve, edit, reject, hand over, restore |
 | `views.py` | What the case page receives: the case plus what was found |
 | `store.py` | Where the record is kept: Firestore, or memory for local runs |
 | `files.py` | Where the files are kept: `cases/{id}/email/` and `cases/{id}/attachments/` |
@@ -84,7 +88,8 @@ Read them in this order.
 
 | File | What it does |
 |---|---|
-| `service.py` | One reader each for text, email, Word and PDF, then masks what it read. Intake uses the same readers to show attachment text on upload |
+| `readers.py` | One reader each for text, email, Word and PDF |
+| `service.py` | Masks and checks what was read, for upload previews and for the whole case |
 | `schemas.py` | The result: the pieces of text, and whether a person must look |
 
 A person must look when a file is scanned, damaged, too long, or tries to give the AI orders.
@@ -146,7 +151,8 @@ facts unclear → no clear SOP → the SOP's action.
 |---|---|
 | `app/page.tsx` | Sign-in screen or desk, with the top bar |
 | `features/auth/login-form.tsx`, `session.ts` | Sign in, and read the role from the token |
-| `features/cases/desk.tsx` | Loads cases and sends process, restore and decisions |
+| `features/cases/desk.tsx` | The inbox page layout |
+| `features/cases/use-desk.ts` | Loads cases and sends process, restore and decisions |
 | `features/cases/email-intake.tsx` | Upload one or many `.eml` files, or write one in a pop-up |
 | `features/cases/inbox.tsx`, `inbox-rules.ts` | The three tabs and which case goes in which |
 | `features/cases/case-detail.tsx` | One case: masked text, next step, files |

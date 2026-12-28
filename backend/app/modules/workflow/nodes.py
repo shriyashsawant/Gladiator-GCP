@@ -3,7 +3,7 @@
 from langgraph.types import interrupt
 
 from app.core.identity import User
-from app.modules.cases import service as cases
+from app.modules.cases import review as reviews
 from app.modules.cases.schemas import CaseStatus, Decision, Review
 from app.modules.decisions import service as decisions
 from app.modules.decisions.schemas import Recommendation
@@ -53,7 +53,7 @@ def suppress(state: CaseState) -> CaseState:
 def review(state: CaseState) -> CaseState:
     """Pauses here until a person decides, then records the decision."""
     decision = interrupt({"case_id": state["case_id"]})
-    cases.save_decision(
+    reviews.save_decision(
         state["case_id"],
         Review.model_validate(decision["review"]),
         User.model_validate(decision["actor"]),

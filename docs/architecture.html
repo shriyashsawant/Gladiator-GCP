@@ -152,7 +152,7 @@ const ARCH = {
     search: [410, 420, "step", "🔎", "Search SOPs", "RAG", "Finds the company rule by meaning, within the right dispute type.", "modules/retrieval/"],
     decide: [610, 420, "step", "📏", "Decision rules", "if / else", "Fixed rules, no AI. Fraud always goes to the officer.", "modules/decisions/"],
     draft: [810, 420, "step", "📝", "Draft reply", "templates", "Fills an approved wording for a person to check. Nothing is sent automatically.", "modules/drafts/"],
-    review: [1010, 420, "people", "✅", "A person", "approve or reject", "The graph pauses until someone decides, with the Approve, Reject or hand-over buttons on the case page.", "modules/cases/service.py"],
+    review: [1010, 420, "people", "✅", "A person", "approve or reject", "The graph pauses until someone decides, with the Approve, Reject or hand-over buttons on the case page.", "modules/cases/review.py"],
     bucket: [10, 565, "data", "📦", "Cloud Storage", "emails, files", "The originals. Private and not masked.", "modules/cases/files.py"],
     gemini: [195, 565, "todo", "✨", "Gemini", "on Vertex AI", "The connection works. The step that uses it, classification, is not written yet.", "core/models.py", true],
     vertex: [370, 565, "ai", "🧭", "Embeddings", "Vertex AI", "Turns text into numbers, so it can be searched by meaning.", "core/models.py"],

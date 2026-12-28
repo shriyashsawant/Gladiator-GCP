@@ -149,7 +149,7 @@ The case record, the history, the review action and access checks. Sign-in is al
 - **Others need from you:** The decision and history, the case lists, and routes to open a file and restore a case.
 
 ### Story 13, day 4: Review and approve (#14)
-- **Work in:** `backend/app/modules/cases/service.py (check_review)`
+- **Work in:** `backend/app/modules/cases/review.py (check_review)`
 - **Do:** Approve, edit, reject and choose another action, or escalate. Officer for disputes; agent for general queries and escalating. Old version is rejected.
 
 ### Story 14, day 4: Status and history (#15)
