@@ -4,6 +4,7 @@ import type { CaseRecord, InboxTab } from "./types";
 export function inTab(item: CaseRecord, tab: InboxTab): boolean {
   if (tab === "Needs information") return item.status === "NEEDS_INFORMATION";
   if (tab === "No reply needed") return item.status === "SUPPRESSED";
+  if (tab === "Closed") return item.status === "APPROVED" || item.status === "REJECTED";
   return ["RECEIVED", "READY_FOR_REVIEW", "ESCALATE"].includes(item.status);
 }
 

@@ -23,8 +23,8 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
   const facts = [
     ["Case", item.case_id],
     ["Received", deadlineLabel(item.created_at)],
-    ["Act by", deadlineLabel(item.act_by)],
-    ["Why", item.reasons.join(" · ") || "Not sorted yet"],
+    ...(item.act_by ? [["Act by", deadlineLabel(item.act_by)]] : []),
+    ...(item.reasons.length ? [["Why", item.reasons.join(" · ")]] : []),
   ];
   return (
     <section className="space-y-4">

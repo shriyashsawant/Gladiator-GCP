@@ -25,7 +25,7 @@ Call me on +91 90000 00000 or write to test.customer@example.com. My OTP is 0000
 
 def step(title: str) -> None:
     if sys.stdin.isatty():
-        input("\n[Enter]")
+        input("\nPress Enter for the next step...")
     print(f"\n=== {title}")
 
 

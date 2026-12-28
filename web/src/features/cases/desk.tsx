@@ -106,7 +106,7 @@ export function Desk({ session }: { session: Session }) {
       </p>}
       {action.error && (notBuilt
         ? <p role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            {action.error.message} The text read so far is saved, with private numbers hidden.
+            Sorting emails by type is not built yet. The text read so far is saved, with private numbers hidden.
           </p>
         : <p role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800">{action.error.message}</p>)}
 

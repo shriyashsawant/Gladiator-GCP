@@ -35,5 +35,5 @@ export type Review = {
   chosen_action?: string;
 };
 
-export type InboxTab = "Act now" | "Needs information" | "No reply needed";
-export const inboxTabs: InboxTab[] = ["Act now", "Needs information", "No reply needed"];
+export type InboxTab = "Act now" | "Needs information" | "No reply needed" | "Closed";
+export const inboxTabs: InboxTab[] = ["Act now", "Needs information", "No reply needed", "Closed"];

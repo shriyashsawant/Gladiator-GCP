@@ -1,4 +1,4 @@
-// The three tabs and the list of cases.
+// The tabs and the list of cases.
 import { useState } from "react";
 import type { CaseRecord, InboxTab } from "./types";
 import { inboxTabs } from "./types";
@@ -13,7 +13,7 @@ export function Inbox({ cases, tab, onTab, onOpen }: Props) {
   const { page, pages, items } = pageCases(visible, requestedPage);
   return (
     <section aria-label="Case inbox">
-      <div className="grid gap-3 sm:grid-cols-3" aria-label="Inbox views">
+      <div className="grid gap-3 sm:grid-cols-4" aria-label="Inbox views">
         {inboxTabs.map((name) => (
           <button key={name} aria-pressed={tab === name} onClick={() => { setPage(1); onTab(name); }}
             className={`rounded-2xl border p-4 text-left shadow-sm ${tab === name
