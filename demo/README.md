@@ -59,7 +59,7 @@ can appear in a different scenario in the offline dataset.
 
 ## On the screen
 
-- An approved or rejected case is closed, so it leaves all three tabs.
+- An approved or rejected case moves to the **Closed** tab.
 - Attachment text shows, masked, as soon as the email is uploaded.
 - **Process case** reads the email and attachments, then a yellow note says classification is not built.
 - **Get file** on `original.eml` shows the private numbers. That is the protected original for staff.

@@ -106,6 +106,7 @@ A person must look when a file is scanned, damaged, too long, or tries to give t
 | File | What it does |
 |---|---|
 | `service.py` | Reads the SOPs, policies and past cases, splits them by heading, and searches them |
+| `dense.py` | Ranks each document by its three best passages |
 | `index_file.py` | Saves the search index as one file and reloads it when it changes |
 | `schemas.py` | The result: matched, weak or no match, with the passages found |
 | `router.py` | Admin only: rebuild the index |
@@ -154,9 +155,15 @@ facts unclear → no clear SOP → the SOP's action.
 | `features/cases/desk.tsx` | The inbox page layout |
 | `features/cases/use-desk.ts` | Loads cases and sends process, restore and decisions |
 | `features/cases/email-intake.tsx` | Upload one or many `.eml` files, or write one in a pop-up |
-| `features/cases/inbox.tsx`, `inbox-rules.ts` | The three tabs and which case goes in which |
+| `features/cases/inbox.tsx`, `inbox-rules.ts` | The tabs and which case goes in which |
 | `features/cases/case-detail.tsx` | One case: masked text, next step, files |
-| `features/cases/attachment.tsx`, `status-badge.tsx`, `types.ts` | Download a file, the status label, shared types |
+| `features/cases/decision-panel.tsx`, `history.tsx` | Approve, edit, reject or hand over, and who did what |
+| `features/cases/source-references.tsx` | The SOPs, policy and past cases behind a case |
+| `features/cases/case-actions.ts` | Which buttons a person is offered |
+| `features/admin/admin-panel.tsx` | The administrator's one button: rebuild the search index |
+| `features/cases/attachment.tsx`, `attachment-download.ts` | Show and download a file |
+| `features/cases/status-badge.tsx`, `types.ts` | The status label, shared types |
+| `app/providers.tsx`, `lib/query-client.ts` | Caching of what was loaded |
 | `lib/api-client.ts` | Every call to the backend, with the token |
 
 ## Everything else

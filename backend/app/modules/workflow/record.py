@@ -3,9 +3,24 @@
 from pathlib import Path
 from typing import Any
 
+from app.modules.extraction.schemas import TextElement
 from app.modules.triage.schemas import Category
 
 OFFICER = "officer"  # the demo has one officer
+
+
+def _texts(elements: list[TextElement]) -> tuple[str, list[dict[str, str]]]:
+    """What was read, split into the email's own text and one entry for each attachment."""
+    body: list[str] = []
+    attachments: dict[str, list[str]] = {}
+    for element in elements:
+        name = element.source_id
+        if name == "message.txt" or Path(name).suffix.lower() == ".eml":
+            body.append(element.text)
+        elif name != "subject":
+            attachments.setdefault(name, []).append(element.text)
+    found = [{"name": name, "text": "\n".join(parts)} for name, parts in attachments.items()]
+    return "\n".join(body), found
 
 
 def fields(values: dict[str, Any]) -> dict[str, Any]:
@@ -15,33 +30,15 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
     result = values.get("recommendation")
     draft = values.get("draft")
     sops = values.get("sops")
-    email_sources = {"message.txt"}
-    if extraction:
-        email_sources.update(
-            element.source_id
-            for element in extraction.elements
-            if Path(element.source_id).suffix.lower() == ".eml"
-        )
-    attachment_text: dict[str, list[str]] = {}
-    if extraction:
-        for element in extraction.elements:
-            if element.source_id not in email_sources and element.source_id != "subject":
-                attachment_text.setdefault(element.source_id, []).append(element.text)
+    body, attachments = _texts(extraction.elements if extraction else [])
     disputed = analysis is not None and analysis.category is Category.DISPUTE
     reasons = analysis.reasons if analysis else []
     if extraction and extraction.reason:  # why a file needs a person
         reasons = [extraction.reason, *reasons]
     found = {
         "processing_failed": False,
-        "body": "\n".join(
-            element.text
-            for element in extraction.elements
-            if element.source_id in email_sources
-        ) if extraction else "",
-        "extracted_attachments": [
-            {"name": name, "text": "\n".join(parts)}
-            for name, parts in attachment_text.items()
-        ],
+        "body": body,
+        "extracted_attachments": attachments,
         "image_refs": extraction.image_refs if extraction else [],
         "analysis": analysis.model_dump(mode="json") if analysis else None,
         "category": analysis.category.value if analysis else None,
