@@ -12,6 +12,10 @@ import { Attachment } from "./attachment";
 import { StatusBadge } from "./status-badge";
 import { SourceReferences } from "./source-references";
 
+// Reasons mention files by their stored name. Show the name the customer used.
+const withRealNames = (text: string, names: Record<string, string> = {}) =>
+  Object.entries(names).reduce((done, [stored, real]) => done.replaceAll(stored, real), text);
+
 type Props = {
   item: CaseRecord; session: Session; failed: boolean; pending: boolean;
   onBack: () => void; onRestore: (reason: string) => void; onProcess: () => void; onReview: (review: Review) => void;
@@ -25,7 +29,7 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
     ["Case", item.case_id],
     ["Received", deadlineLabel(item.created_at)],
     ...(item.act_by ? [["Act by", deadlineLabel(item.act_by)]] : []),
-    ...(item.reasons.length ? [["Why", item.reasons.join(" · ")]] : []),
+    ...(item.reasons.length ? [["Why", withRealNames(item.reasons.join(" · "), item.file_names)]] : []),
   ];
   return (
     <section className="space-y-4">

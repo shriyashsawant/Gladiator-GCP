@@ -18,6 +18,7 @@ PDF = b"%PDF-1.4 invoice"
 @pytest.fixture(autouse=True)
 def local(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("BUCKET", "")
     monkeypatch.setenv("FILES_DIR", str(tmp_path))
     get_settings.cache_clear()
     get_store.cache_clear()
@@ -104,3 +105,30 @@ def test_the_real_file_names_are_kept(monkeypatch: pytest.MonkeyPatch) -> None:
     saved = get_store().get(case.case_id)
     assert saved is not None
     assert sorted(saved["file_names"].values()) == ["bank.pdf", "receipt.txt"]
+
+
+def with_files(count: int) -> bytes:
+    message = mail()
+    for index in range(count):
+        data = PDF + bytes([index])
+        message.add_attachment(data, maintype="application", subtype="pdf", filename=f"{index}.pdf")
+    return message.as_bytes()
+
+
+def test_ten_attachments_are_kept() -> None:
+    case = uploads.create_from_eml("m.eml", with_files(10))
+    assert len(case.files) == 11  # the email itself plus ten
+
+
+def test_more_than_ten_attachments_are_refused_with_the_reason() -> None:
+    with pytest.raises(AppError, match="at most 10 attachments. This one has 11"):
+        uploads.create_from_eml("m.eml", with_files(11))
+    assert not get_store().cases(["case_id"], None)
+
+
+def test_an_email_marked_as_an_automatic_reply_is_set_aside() -> None:
+    message = mail("I am away until Monday.", "Away")
+    message["Auto-Submitted"] = "auto-replied"
+    assert uploads.create_from_eml("away.eml", message.as_bytes()).status == "SUPPRESSED"
+    message.set_content("I am away. This is fraud.")
+    assert uploads.create_from_eml("risk.eml", message.as_bytes()).status == "RECEIVED"

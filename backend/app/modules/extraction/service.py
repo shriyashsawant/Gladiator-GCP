@@ -8,6 +8,7 @@ from email.parser import BytesParser
 from io import BytesIO
 from pathlib import Path
 from typing import cast
+from zipfile import ZipFile
 
 from pypdf import PdfReader
 from unstructured.partition.docx import partition_docx
@@ -63,14 +64,19 @@ def read_email(data: bytes) -> Pages:
 
 
 def read_word(data: bytes) -> Pages:
-    return [(None, str(e)) for e in partition_docx(file=BytesIO(data))]
+    # A Word file is a zip. Check its real size before reading it.
+    with ZipFile(BytesIO(data)) as document:
+        if sum(part.file_size for part in document.infolist()) > 50 * 1024 * 1024:
+            raise ValueError("Document too large to expand")
+    elements = partition_docx(file=BytesIO(data), infer_table_structure=False)
+    return [(None, str(e)) for e in elements]
 
 
 def read_pdf(data: bytes) -> Pages:
     # pypdf reads the selectable text. A scanned page has none, so a person will read it.
     pages: Pages = []
     for number, page in enumerate(PdfReader(BytesIO(data)).pages, start=1):
-        pages += [(number, str(e)) for e in partition_text(text=page.extract_text())]
+        pages.append((number, page.extract_text().strip()))  # keeps the lines of a statement
     return pages
 
 
@@ -83,11 +89,14 @@ READERS = {".txt": read_text, ".eml": read_email, ".docx": read_word, ".pdf": re
 def _checked(name: str, pages: Pages) -> tuple[list[TextElement], list[str]]:
     """(masked text, reasons a person must look)."""
     problems = []
-    if not pages:
+    if not any(text.strip() for _, text in pages):
         problems.append(f"{name} has no readable text")
-    if any(INSTRUCTIONS.search(text) for _, text in pages):
+    elif any(page and not text.strip() for page, text in pages):
+        problems.append(f"{name} has pages without readable text")
+    if INSTRUCTIONS.search(" ".join(" ".join(text.split()) for _, text in pages)):
         problems.append(f"{name} contains instructions aimed at the AI")
-    return [TextElement(source_id=name, page=n, text=mask(t)) for n, t in pages], problems
+    elements = [TextElement(source_id=name, page=n, text=mask(t)) for n, t in pages if t.strip()]
+    return elements, problems
 
 
 # ---- Read one file ----
