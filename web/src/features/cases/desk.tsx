@@ -7,6 +7,7 @@ import type { Session } from "../auth/session";
 import type { CaseRecord, InboxTab } from "./types";
 import { Inbox } from "./inbox";
 import { CaseDetail } from "./case-detail";
+import { canOpenUploadedCase, needsRetry } from "./case-actions";
 
 type Action = { kind: "upload"; file: File } | { kind: "process" } | { kind: "restore"; reason: string };
 
@@ -14,17 +15,18 @@ export function Desk({ session }: { session: Session }) {
   const client = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<InboxTab>("Act now");
+  const [notice, setNotice] = useState("");
 
   // ---- Reading: the inbox, and the case that is open ----
 
   const list = useQuery({
-    queryKey: ["cases"],
-    queryFn: () => api<CaseRecord[]>("/cases", session.token),
+    queryKey: ["cases", session.userId],
+    queryFn: ({ signal }) => api<CaseRecord[]>("/cases", session.token, { signal }),
     retry: false,
   });
   const detail = useQuery({
-    queryKey: ["cases", selected],
-    queryFn: () => api<CaseRecord>(`/cases/${selected}`, session.token),
+    queryKey: ["cases", session.userId, selected],
+    queryFn: ({ signal }) => api<CaseRecord>(`/cases/${encodeURIComponent(selected!)}`, session.token, { signal }),
     enabled: !!selected,
     retry: false,
   });
@@ -32,6 +34,7 @@ export function Desk({ session }: { session: Session }) {
   // ---- Changing: upload an email, or process or restore the open case ----
 
   const action = useMutation({
+    onMutate: () => setNotice(""),
     mutationFn: (request: Action) => {
       if (request.kind === "upload") {
         const form = new FormData();
@@ -44,18 +47,25 @@ export function Desk({ session }: { session: Session }) {
       });
     },
     onSuccess: (result, request) => {
-      if (request.kind === "upload") setSelected(result.case_id);
+      if (request.kind === "upload") {
+        const canOpen = canOpenUploadedCase(result, session);
+        if (canOpen) setSelected(result.case_id);
+        setNotice(canOpen ? "Email uploaded." : "Email uploaded. It will appear in your inbox when assigned to you.");
+      }
+      if (request.kind === "process") setNotice("Case processed.");
       if (request.kind === "restore") {
+        setNotice("Case restored.");
         setSelected(null);
         setTab("Act now");
       }
     },
     // Read again even after an error: a failed run still saves the text it has read.
-    onSettled: () => client.invalidateQueries({ queryKey: ["cases"] }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["cases", session.userId] }),
   });
 
   function open(id: string | null) {
     action.reset();
+    setNotice("");
     setSelected(id);
   }
 
@@ -83,8 +93,8 @@ export function Desk({ session }: { session: Session }) {
         </label>
       </div>}
 
-      {action.isSuccess && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-        {{ upload: "Email uploaded.", process: "Case processed.", restore: "Case restored." }[action.variables.kind]}
+      {notice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        {notice}
       </p>}
       {action.error && (notBuilt
         ? <p role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -104,7 +114,7 @@ export function Desk({ session }: { session: Session }) {
         key={selected}
         item={detail.data}
         session={session}
-        failed={action.isError && action.variables.kind === "process" && !notBuilt}
+        failed={needsRetry(detail.data)}
         pending={action.isPending}
         onBack={() => open(null)}
         onProcess={() => action.mutate({ kind: "process" })}

@@ -9,7 +9,7 @@ OFFICER = "officer"  # the demo has one officer
 
 
 def fields(values: dict[str, Any]) -> dict[str, Any]:
-    """Every field is always present, so a new run leaves nothing stale behind."""
+    """Refresh results; keep the assigned reviewer until classification finishes."""
     extraction = values.get("extraction")
     analysis = values.get("analysis")
     result = values.get("recommendation")
@@ -29,7 +29,7 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
                 attachment_text.setdefault(element.source_id, []).append(element.text)
     disputed = analysis is not None and analysis.category is Category.DISPUTE
     found = {
-        "assigned_to": OFFICER if disputed else None,
+        "processing_failed": False,
         "body": "\n".join(
             element.text
             for element in extraction.elements
@@ -49,6 +49,8 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
         "draft": draft.model_dump(mode="json") if draft else None,
         "sops": sops.model_dump(mode="json") if sops else None,
     }
+    if analysis is not None:
+        found["assigned_to"] = OFFICER if disputed else None
     if result:
         found["status"] = result.status.value
     return found

@@ -34,6 +34,7 @@ class Case(NewCase):
     case_id: str
     status: CaseStatus
     version: int
+    processing_failed: bool = False  # safe UI signal; never expose exception text or checkpoints
     image_refs: list[str] = []
     files: list[str] = []  # storage paths, which the extract step reads
     skipped_files: list[str] = []  # attachments inside an .eml that were not kept

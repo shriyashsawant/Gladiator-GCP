@@ -16,6 +16,12 @@ export function sortCases(cases: CaseRecord[]): CaseRecord[] {
   return [...cases].sort((a, b) => deadline(a) - deadline(b) || a.case_id.localeCompare(b.case_id));
 }
 
+export function pageCases(cases: CaseRecord[], requestedPage: number) {
+  const pages = Math.max(1, Math.ceil(cases.length / 20));
+  const page = Math.max(1, Math.min(requestedPage, pages));
+  return { page, pages, items: cases.slice((page - 1) * 20, page * 20) };
+}
+
 export function deadlineLabel(value: string | null): string {
   if (!value || !Number.isFinite(Date.parse(value))) return "Deadline not set";
   return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

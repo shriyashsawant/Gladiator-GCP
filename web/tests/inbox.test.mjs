@@ -7,7 +7,7 @@ const source = await readFile(new URL("../src/features/cases/inbox-rules.ts", im
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 });
-const { sortCases, inTab, deadlineLabel } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const { sortCases, inTab, pageCases, deadlineLabel } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
 test("earliest deadline is first and keeps its reason, without changing the source list", () => {
   const cases = [
@@ -35,4 +35,17 @@ test("tabs separate actionable, waiting and suppressed cases and exclude decided
 test("missing or malformed deadlines display a safe fallback", () => {
   assert.equal(deadlineLabel(null), "Deadline not set");
   assert.equal(deadlineLabel("invalid"), "Deadline not set");
+});
+
+test("pages contain at most 20 cases without losing or repeating any", () => {
+  const cases = Array.from({ length: 41 }, (_, id) => ({ case_id: String(id) }));
+  const pages = [1, 2, 3].map((page) => pageCases(cases, page));
+  assert.deepEqual(pages.map((page) => page.items.length), [20, 20, 1]);
+  assert.deepEqual(pages.flatMap((page) => page.items), cases);
+  assert.equal(pages[2].pages, 3);
+});
+
+test("removing cases clamps the current page and empty results stay on page one", () => {
+  assert.equal(pageCases([{ case_id: "remaining" }], 3).page, 1);
+  assert.deepEqual(pageCases([], 2), { page: 1, pages: 1, items: [] });
 });

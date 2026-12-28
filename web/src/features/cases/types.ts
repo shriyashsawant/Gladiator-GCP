@@ -1,6 +1,9 @@
 export type CaseStatus = "RECEIVED" | "NEEDS_INFORMATION" | "ESCALATE" |
   "READY_FOR_REVIEW" | "SUPPRESSED" | "APPROVED" | "REJECTED";
 
+export type SopHit = { sop_id: string; version: string; section: string; excerpt: string; score: number };
+export type Reference = { doc_id: string; excerpt: string; score: number };
+
 // Matches the backend Case response; checkpoint is deliberately not a UI field.
 export type CaseRecord = {
   case_id: string;
@@ -10,6 +13,8 @@ export type CaseRecord = {
   extracted_attachments?: { name: string; text: string }[];
   status: CaseStatus;
   version: number;
+  processing_failed?: boolean; // Older case records may not have this field yet.
+  sops?: { status: "matched" | "weak" | "no_match"; hits: SopHit[]; policies: Reference[]; history: Reference[] } | null;
   image_refs: string[];
   files: string[];
   skipped_files: string[];

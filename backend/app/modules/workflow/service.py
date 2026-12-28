@@ -10,7 +10,7 @@ from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 from app.modules.cases import files
 from app.modules.cases.schemas import DECIDED, CaseStatus, Review
-from app.modules.cases.service import require_owner
+from app.modules.cases.service import require_viewer
 from app.modules.cases.store import Busy
 from app.modules.decisions.schemas import Recommendation
 from app.modules.workflow.checkpoint import CaseCheckpoint, get_checkpointer
@@ -44,7 +44,7 @@ def process(case_id: str, user: User) -> Recommendation:
     saver = get_checkpointer()
     case = _lock(saver, case_id)  # a second click cannot pay Gemini twice
     try:
-        require_owner(case, user)
+        require_viewer(case, user)
         graph = build_graph(saver)
         unfinished = graph.get_state(_thread(case_id)).next  # steps still to run
 
@@ -57,7 +57,15 @@ def process(case_id: str, user: User) -> Recommendation:
         # No input means "continue from the checkpoint".
         new_run = {"case_id": case_id, "restored": bool(case.get("restored"))}
         start = None if unfinished else new_run
-        state = graph.invoke(start, _thread(case_id), durability="sync")
+        try:
+            state = graph.invoke(start, _thread(case_id), durability="sync")
+        except Exception as error:
+            # Rejected requests and unfinished stories are not failed processing runs.
+            failed = not isinstance(error, AppError) or (
+                error.http_status >= 500 and error.http_status != 501
+            )
+            saver.write(case_id, {"processing_failed": failed})
+            raise
         result: Recommendation = state["recommendation"]
         return result
     finally:
@@ -97,7 +105,10 @@ def forget(case_id: str, added: str | None = None) -> None:
         if case["status"] in DECIDED:
             raise AppError(ErrorCode.ALREADY_PROCESSED, "A decided case takes no new files.", 409)
         status = CaseStatus.RECEIVED.value
-        reset: dict[str, Any] = {"checkpoint": None, "status": status, "locked_until": None}
+        reset: dict[str, Any] = {
+            "checkpoint": None, "status": status, "locked_until": None,
+            "processing_failed": False,
+        }
         if added:  # saved with the reset, under the same lock
             reset["files"] = list(dict.fromkeys([*case.get("files", []), added]))
             if added.endswith(files.IMAGES):

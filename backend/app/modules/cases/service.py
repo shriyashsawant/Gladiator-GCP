@@ -33,12 +33,6 @@ def require_viewer(case: dict[str, Any], user: User) -> None:
         raise AppError(ErrorCode.FORBIDDEN, "This case is not assigned to you.", 403)
 
 
-def require_owner(case: dict[str, Any], user: User) -> None:
-    """An officer may not work on a case assigned to another officer."""
-    if case.get("assigned_to"):
-        require_viewer(case, user)
-
-
 # ---- 2. Reading ----
 
 
@@ -142,7 +136,10 @@ def restore(case_id: str, request: Restore, user: User) -> Case:
         at=datetime.now(UTC),
     )
     # `restored` stops the next run from suppressing it again.
-    fields = {"status": CaseStatus.RECEIVED.value, "checkpoint": None, "restored": True}
+    fields = {
+        "status": CaseStatus.RECEIVED.value, "checkpoint": None,
+        "restored": True, "processing_failed": False,
+    }
     _save_with_history(case_id, case["version"], fields, event)
     return Case.model_validate(find(case_id))
 

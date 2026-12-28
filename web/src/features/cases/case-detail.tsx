@@ -7,6 +7,7 @@ import type { CaseRecord } from "./types";
 import { deadlineLabel } from "./inbox-rules";
 import { Attachment } from "./attachment";
 import { StatusBadge } from "./status-badge";
+import { SourceReferences } from "./source-references";
 
 type Props = {
   item: CaseRecord; session: Session; failed: boolean; pending: boolean;
@@ -53,6 +54,7 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
               </li>)}
             </ol>
           </section>}
+          <SourceReferences item={item} />
         </div>
 
         <aside className="space-y-4">
