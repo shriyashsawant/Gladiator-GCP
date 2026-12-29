@@ -1,5 +1,7 @@
 """Dense search by meaning, then documents re-ranked by their best passages (docs/EVALUATION.md)."""
 
+from datetime import date
+
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
 
@@ -31,6 +33,12 @@ def best(
     found = store.similarity_search_by_vector_with_relevance_scores(
         vector, k=EVERY, filter={only: "yes"}
     )
+    today = date.today().isoformat()
+    found = [  # a rule that starts later does not exist yet
+        (passage, distance)
+        for passage, distance in found
+        if passage.metadata.get("effective_from", "") <= today
+    ]
     documents: dict[str, list[tuple[Document, float]]] = {}
     for passage, distance in found:  # closest first, so each list is closest first too
         scored = (passage, round(1 - distance, 3))

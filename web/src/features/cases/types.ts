@@ -19,8 +19,8 @@ export type CaseRecord = {
   dispute_type?: string | null;
   priority?: Priority | null;
   analysis?: Analysis | null;
-  recommendation?: { action_code: string | null; reason: string } | null;
-  draft?: { draft_text: string } | null;
+  recommendation?: { action_code: string | null; reason: string; approver_role?: string | null; evidence?: string[] } | null;
+  draft?: { draft_text: string; written_by?: "template" | "ai" | "fallback" } | null;
   file_names?: Record<string, string>;
   sender: string;
   subject: string;

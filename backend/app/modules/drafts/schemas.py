@@ -8,3 +8,4 @@ class Draft(BaseModel):
     draft_text: str
     source_ids: list[str]
     missing_facts: list[str]
+    written_by: str = "template"  # "template", "ai", or "fallback" for the neutral line

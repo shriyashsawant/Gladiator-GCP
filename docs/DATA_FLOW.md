@@ -244,7 +244,26 @@ is shown as the whole rule. A wrong type or summary therefore gives a wrong sear
 searched for emails that need no reply, or for a delivery problem where our records do not show the
 parcel as delivered.
 
-## 7. GCP setup (console)
+## 6b. Rules and drafts
+
+Each rule in `rules/sop_rules.json` is applied like this:
+
+| Field | What the code does |
+|---|---|
+| `needs_one_of` | The customer must have given one of these, or the case is `NEEDS_INFORMATION` |
+| `required_evidence` | Shown to the officer as a checklist. Most of it lives in systems we do not have |
+| `approver_role` | An officer rule goes to the officer, even for a general query |
+| `reply_allowed` | No draft is written when it is false |
+| `allowed_actions` | The suggested step is one of these |
+
+An order number that is not in our records also needs information. A SOP or policy is searched only
+from its effective date (the index must be rebuilt once after this change).
+
+**Drafts:** a general query uses the template, with no model call. A dispute's filled template is
+personalised by Gemini, and the reply is refused if it claims something or adds a number. A template
+with a detail we do not have gets the neutral line, because the model would invent the detail.
+
+
 | Step | What |
 |---|---|
 | Enable APIs | Cloud Run, Firestore, Cloud Storage, Vertex AI, Secret Manager, Artifact Registry, Cloud Build |

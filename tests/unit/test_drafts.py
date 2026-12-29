@@ -6,7 +6,7 @@ import pytest
 from app.core.settings import get_settings
 from app.modules.cases.schemas import CaseStatus
 from app.modules.decisions.schemas import Recommendation
-from app.modules.drafts import service
+from app.modules.drafts import service, writer
 from app.modules.triage.schemas import Analysis, Category, Entity, Priority
 
 
@@ -15,6 +15,7 @@ def dataset(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("DATA_DIR", str(Path(__file__).resolve().parents[2] / "dataset"))
     get_settings.cache_clear()
     service._templates.cache_clear()
+    monkeypatch.setattr(writer, "write", lambda *_: None)  # no model in tests
     yield
     get_settings.cache_clear()
     service._templates.cache_clear()
@@ -46,3 +47,28 @@ def test_a_detail_the_customer_never_wrote_is_not_used() -> None:
 
 def test_a_sop_without_a_template_gets_the_neutral_line() -> None:
     assert draft("order ORD-123", "SOP-NONE") == (service.NEUTRAL_REPLY, ["SOP-NONE"])
+
+
+@pytest.mark.parametrize(
+    ("category", "text", "written_by", "calls"),
+    [
+        (Category.DISPUTE, "order ORD-123", "ai", 1),
+        (Category.GENERAL_QUERY, "order ORD-123", "template", 0),  # no model needed
+        (Category.DISPUTE, "nothing to fill the gap", "fallback", 0),  # it would invent
+    ],
+)
+def test_gemini_is_asked_only_for_a_dispute_with_a_full_template(
+    category: Category, text: str, written_by: str, calls: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+    monkeypatch.setattr(writer, "write", lambda *a: asked.append(a[0]) or "A checked reply.")
+    analysis = Analysis(
+        category=category, dispute_type=None, priority=Priority.MEDIUM,
+        entities=[Entity(name="order_id", value="ORD-123", source_id="email", quote="ORD-123")],
+        missing_facts=[], summary="s", confidence=1, uncertain=False,
+    )
+    recommendation = Recommendation(
+        status=CaseStatus.READY_FOR_REVIEW, action_code="a", reason="r", source_ids=["SOP-PAY-04"]
+    )
+    reply = service.write_draft(recommendation, analysis, "DSP-1", text)
+    assert (reply.written_by, len(asked)) == (written_by, calls)

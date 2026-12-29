@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from app.core.identity import Role
 from app.modules.extraction.schemas import TextElement
 from app.modules.triage.schemas import Category
 
@@ -51,7 +52,8 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
         "sops": sops.model_dump(mode="json") if sops else None,
     }
     if analysis is not None:
-        found["assigned_to"] = OFFICER if disputed else None
+        needs_officer = disputed or (result is not None and result.approver_role == Role.OFFICER)
+        found["assigned_to"] = OFFICER if needs_officer else None
     if result:
         found["status"] = result.status.value
     return found
