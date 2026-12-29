@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from app.core.identity import Role
 from app.modules.extraction.schemas import TextElement
 from app.modules.triage.schemas import Category
 
@@ -42,6 +43,7 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
         "image_refs": extraction.image_refs if extraction else [],
         "analysis": analysis.model_dump(mode="json") if analysis else None,
         "category": analysis.category.value if analysis else None,
+        "dispute_type": analysis.dispute_type if analysis else None,
         "priority": analysis.priority.value if analysis else None,
         "act_by": analysis.act_by if analysis else None,
         "reasons": reasons,
@@ -50,7 +52,8 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
         "sops": sops.model_dump(mode="json") if sops else None,
     }
     if analysis is not None:
-        found["assigned_to"] = OFFICER if disputed else None
+        needs_officer = disputed or (result is not None and result.approver_role == Role.OFFICER)
+        found["assigned_to"] = OFFICER if needs_officer else None
     if result:
         found["status"] = result.status.value
     return found

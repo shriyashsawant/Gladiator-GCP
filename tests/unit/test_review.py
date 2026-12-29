@@ -181,3 +181,19 @@ def test_admin_reads_history_for_the_selected_case(
     assert events[1]["recommended_text"] == "Dear customer"
     assert client.get(f"{path}/missing/history", headers=admin).status_code == 404
     assert client.get(f"/api/cases/{case_id}", headers=admin).status_code == 403
+
+
+def test_a_held_case_with_no_category_goes_to_the_officer(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    think(monkeypatch, Category.GENERAL_QUERY)
+    unreadable = Extraction(elements=[], needs_human=True, reason="unreadable file")
+    monkeypatch.setattr(extraction, "extract", lambda _: unreadable)
+    case_id = waiting_case(client)
+
+    assert review(client, case_id, "agent", decision="approve").status_code == 403
+    handed = review(client, case_id, "agent", decision="escalate")
+    assert handed.status_code == 200 and handed.json()["assigned_to"] == "officer"
+    version = handed.json()["version"]
+    done = review(client, case_id, "officer", decision="approve", expected_version=version)
+    assert done.status_code == 200 and done.json()["status"] == "APPROVED"

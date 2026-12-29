@@ -1,5 +1,7 @@
 """Dense search by meaning, then documents re-ranked by their best passages (docs/EVALUATION.md)."""
 
+from datetime import date
+
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
 
@@ -10,6 +12,14 @@ BEST_PASSAGES = 3  # a document is ranked by the average of this many
 def _average(passages: list[tuple[Document, float]]) -> float:
     top = passages[:BEST_PASSAGES]
     return sum(score for _, score in top) / len(top)
+
+
+def whole(store: Chroma, doc_id: str) -> str:
+    """Every searched section of one document, in the document's order."""
+    found = store.get(where={"doc_id": doc_id})
+    passages = sorted(zip(found["ids"], found["documents"], strict=True))  # ids end in 1, 2, 3...
+    # The first line of a passage is "Title: Section". Only the section name is kept.
+    return "\n\n".join(text.split(": ", 1)[1] for _, text in passages)
 
 
 def best(
@@ -23,6 +33,12 @@ def best(
     found = store.similarity_search_by_vector_with_relevance_scores(
         vector, k=EVERY, filter={only: "yes"}
     )
+    today = date.today().isoformat()
+    found = [  # a rule that starts later does not exist yet
+        (passage, distance)
+        for passage, distance in found
+        if passage.metadata.get("effective_from", "") <= today
+    ]
     documents: dict[str, list[tuple[Document, float]]] = {}
     for passage, distance in found:  # closest first, so each list is closest first too
         scored = (passage, round(1 - distance, 3))

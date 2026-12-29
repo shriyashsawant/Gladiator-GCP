@@ -16,7 +16,11 @@ export function isWaiting(item: CaseRecord): boolean {
 
 // The same rules the server enforces: officers decide disputes, agents the rest and can hand one over.
 export function reviewOptions(item: CaseRecord, session: Session) {
-  const disputed = item.analysis?.category === "DISPUTE";
+  // No category could be a dispute, so it is treated as one.
+  const category = item.analysis?.category;
+  // Some rules need an officer even when the email is not a dispute.
+  const disputed = (category !== "GENERAL_QUERY" && category !== "NON_ACTIONABLE")
+    || item.recommendation?.approver_role === "dispute_resolution_officer";
   const officer = session.role === "dispute_resolution_officer";
   return {
     waitingFor: disputed ? "the dispute officer" : "a support agent",

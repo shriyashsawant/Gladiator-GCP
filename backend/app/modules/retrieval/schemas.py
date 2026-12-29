@@ -14,8 +14,8 @@ class MatchStatus(StrEnum):
 class SopHit(BaseModel):
     sop_id: str
     version: str
-    section: str
-    excerpt: str
+    section: str  # the section closest to the email
+    excerpt: str  # the whole rule
     score: float
 
 

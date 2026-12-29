@@ -53,6 +53,7 @@ saves it    reads files     asks Gemini finds the      if/else        fills a   
 |---|---|
 | `router.py` | `POST /api/login` |
 | `service.py` | Checks the three demo users and returns a token valid for 8 hours |
+| `throttle.py` | After 20 wrong passwords in a minute, that address must wait |
 | `schemas.py` | The shape of the request and the reply |
 
 ## `modules/intake/`: an email comes in
@@ -107,7 +108,7 @@ A person must look when a file is scanned, damaged, too long, or tries to give t
 | File | What it does |
 |---|---|
 | `service.py` | Reads the SOPs, policies and past cases, splits them by heading, and searches them |
-| `dense.py` | Ranks each document by its three best passages |
+| `dense.py` | Ranks each document by its three best passages, and puts a whole rule back together |
 | `index_file.py` | Saves the search index as one file and reloads it when it changes |
 | `schemas.py` | The result: matched, weak or no match, with the passages found |
 | `router.py` | Admin only: rebuild the index |
@@ -159,6 +160,7 @@ facts unclear → no clear SOP → the SOP's action.
 | `features/cases/inbox.tsx`, `inbox-rules.ts` | The tabs and which case goes in which |
 | `features/cases/case-detail.tsx` | One case: masked text, next step, files |
 | `features/cases/decision-panel.tsx`, `history.tsx` | Approve, edit, reject or hand over, and who did what |
+| `features/cases/classification.tsx`, `progress.tsx`, `case-labels.ts` | What the AI decided, and how far the case has got |
 | `features/cases/source-references.tsx` | The SOPs, policy and past cases behind a case |
 | `features/cases/case-actions.ts` | Which buttons a person is offered |
 | `features/admin/admin-panel.tsx` | The administrator's one button: rebuild the search index |

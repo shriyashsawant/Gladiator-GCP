@@ -35,5 +35,8 @@ test("officers decide disputes; agents decide the rest and can only hand a dispu
   assert.deepEqual(reviewOptions(dispute, officer), { waitingFor: "the dispute officer", canDecide: true, canEscalate: false });
   assert.deepEqual(reviewOptions(dispute, agent), { waitingFor: "the dispute officer", canDecide: false, canEscalate: true });
   assert.equal(reviewOptions({ ...dispute, status: "ESCALATE" }, agent).canEscalate, false);
-  assert.equal(reviewOptions({ status: "NEEDS_INFORMATION" }, agent).canDecide, true);
+  const unclassified = { status: "NEEDS_INFORMATION" };
+  assert.equal(reviewOptions(unclassified, agent).canDecide, false);
+  assert.equal(reviewOptions(unclassified, agent).canEscalate, true);
+  assert.equal(reviewOptions(unclassified, officer).canDecide, true);
 });

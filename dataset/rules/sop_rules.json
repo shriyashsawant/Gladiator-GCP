@@ -15,6 +15,7 @@
         "customer statement excerpt",
         "timestamps"
       ],
+      "needs_one_of": ["order_id", "payment_reference"],
       "allowed_actions": [
         "request_reversal",
         "route_payments_review"
@@ -59,6 +60,7 @@
         "delivery charge",
         "capture record"
       ],
+      "needs_one_of": ["order_id", "payment_reference"],
       "allowed_actions": [
         "request_adjustment",
         "manual_review"
@@ -80,6 +82,7 @@
         "event timeline",
         "refund state"
       ],
+      "needs_one_of": ["order_id", "payment_reference"],
       "allowed_actions": [
         "explain_refund_status",
         "open_trace"
@@ -101,6 +104,7 @@
         "delivery instructions",
         "customer statement"
       ],
+      "needs_one_of": ["order_id", "tracking_id"],
       "allowed_actions": [
         "open_carrier_trace"
       ],
@@ -122,6 +126,7 @@
         "prior claim",
         "inspection outcome"
       ],
+      "needs_one_of": ["order_id"],
       "allowed_actions": [
         "review_claim",
         "request_photos"
@@ -145,6 +150,7 @@
         "amount",
         "plan terms"
       ],
+      "needs_one_of": ["subscription_id", "payment_reference", "order_id", "amount"],
       "allowed_actions": [
         "disable_renewal",
         "request_reversal"
@@ -188,6 +194,7 @@
         "tender split",
         "timestamps"
       ],
+      "needs_one_of": ["order_id", "payment_reference"],
       "allowed_actions": [
         "request_adjustment",
         "explain_deduction"
@@ -210,6 +217,7 @@
         "photos",
         "delivery timestamp"
       ],
+      "needs_one_of": ["order_id"],
       "allowed_actions": [
         "arrange_replacement_or_return"
       ],
@@ -230,6 +238,7 @@
         "order/settlement timestamps",
         "wallet ledger"
       ],
+      "needs_one_of": ["order_id"],
       "allowed_actions": [
         "submit_credit",
         "explain_unmet_criterion"
@@ -251,6 +260,7 @@
         "issuer evidence",
         "timestamps"
       ],
+      "needs_one_of": ["order_id", "payment_reference"],
       "allowed_actions": [
         "route_payments_specialist"
       ],
@@ -289,6 +299,7 @@
         "capture",
         "warehouse state"
       ],
+      "needs_one_of": ["order_id"],
       "allowed_actions": [
         "request_charge_correction",
         "stop_fulfilment"
@@ -545,6 +556,7 @@
         "inventory",
         "payment state"
       ],
+      "needs_one_of": ["order_id"],
       "allowed_actions": [
         "check_order_change",
         "explain_options"

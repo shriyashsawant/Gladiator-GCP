@@ -68,7 +68,7 @@ def _pdf_sections(path: str, headings: tuple[str, ...]) -> list[tuple[str, str]]
 
 
 def _passages(
-    kind: str, doc_id: str, title: str, version: str, path: str, types: list[str]
+    kind: str, doc_id: str, title: str, version: str, effective: str, path: str, types: list[str]
 ) -> list[Passage]:
     """One passage for each section. Each dispute type becomes a field to filter on."""
     headings = SOP_HEADINGS if kind == "sops" else POLICY_HEADINGS
@@ -78,6 +78,7 @@ def _passages(
             "collection": kind,
             "doc_id": doc_id,
             "version": version,
+            "effective_from": effective,  # search skips it before this date
             "section": section,
         }
         metadata.update(dict.fromkeys(types, "yes"))
@@ -101,6 +102,7 @@ def _sops() -> list[Passage]:
                 row["sop_id"],
                 row["title"],
                 about["document_version"],
+                about["effective_date"],
                 "sops/" + row["file"],
                 types[row["sop_id"]],
             )
@@ -115,6 +117,7 @@ def _policies() -> list[Passage]:
             row["policy_id"],
             row["title"],
             row["version"],
+            row["effective_date"],
             "policies/" + row["file"],
             [row["dispute_type"]],
         )

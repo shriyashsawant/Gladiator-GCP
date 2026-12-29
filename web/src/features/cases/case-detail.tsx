@@ -11,6 +11,8 @@ import { deadlineLabel } from "./inbox-rules";
 import { Attachment } from "./attachment";
 import { StatusBadge } from "./status-badge";
 import { SourceReferences } from "./source-references";
+import { ClassificationPanel, ClassificationTags } from "./classification";
+import { Progress } from "./progress";
 
 // Reasons mention files by their stored name. Show the name the customer used.
 const withRealNames = (text: string, names: Record<string, string> = {}) =>
@@ -38,12 +40,16 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
         <div>
           <h2 className="text-xl font-semibold">{item.subject}</h2>
           <p className="mt-1 break-all text-sm text-slate-600">{item.sender}</p>
+          <div className="mt-2"><ClassificationTags item={item} /></div>
         </div>
         <StatusBadge status={item.status} />
       </div>
 
+      <Progress item={item} />
+
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
+          <ClassificationPanel item={item} />
           {!failed && isWaiting(item) && item.recommendation &&
             <DecisionPanel key={item.version} item={item} session={session} pending={pending} onReview={onReview} />}
           <div className="panel">
@@ -71,8 +77,8 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
               </li>)}
             </ol>
           </section>}
-          <SourceReferences item={item} />
           <History caseId={item.case_id} session={session} />
+          <SourceReferences item={item} />
         </div>
 
         <aside className="space-y-4">

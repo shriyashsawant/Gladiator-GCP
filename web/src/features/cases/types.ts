@@ -4,12 +4,23 @@ export type CaseStatus = "RECEIVED" | "NEEDS_INFORMATION" | "ESCALATE" |
 export type SopHit = { sop_id: string; version: string; section: string; excerpt: string; score: number };
 export type Reference = { doc_id: string; excerpt: string; score: number };
 
+export type Category = "DISPUTE" | "GENERAL_QUERY" | "NON_ACTIONABLE";
+export type Priority = "HIGH" | "MEDIUM" | "LOW";
+export type Analysis = {
+  category: Category; dispute_type: string | null; priority: Priority; summary: string;
+  confidence: number; uncertain: boolean; missing_facts: string[];
+  entities: { name: string; value: string }[];
+};
+
 // Matches the backend Case response; checkpoint is deliberately not a UI field.
 export type CaseRecord = {
   case_id: string;
-  analysis?: { category: "DISPUTE" | "GENERAL_QUERY" | "NON_ACTIONABLE" } | null;
-  recommendation?: { action_code: string | null; reason: string } | null;
-  draft?: { draft_text: string } | null;
+  category?: Category | null;
+  dispute_type?: string | null;
+  priority?: Priority | null;
+  analysis?: Analysis | null;
+  recommendation?: { action_code: string | null; reason: string; approver_role?: string | null; evidence?: string[] } | null;
+  draft?: { draft_text: string; written_by?: "template" | "fallback" } | null;
   file_names?: Record<string, string>;
   sender: string;
   subject: string;

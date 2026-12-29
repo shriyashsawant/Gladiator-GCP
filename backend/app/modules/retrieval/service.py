@@ -51,7 +51,7 @@ def search(analysis: Analysis) -> SopSearchResult:
             sop_id=passage.metadata["doc_id"],
             version=passage.metadata["version"],
             section=passage.metadata["section"],
-            excerpt=passage.page_content,
+            excerpt=dense.whole(stores["sops"], passage.metadata["doc_id"]),
             score=score,
         )
         for passage, score in sops
