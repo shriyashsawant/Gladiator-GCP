@@ -9,7 +9,7 @@ from langgraph.types import RetryPolicy
 
 from app.errors.temporary import is_temporary
 from app.modules.cases.schemas import CaseStatus
-from app.modules.triage.schemas import Category, Priority
+from app.modules.triage.schemas import Analysis, Category, Priority
 from app.modules.workflow import nodes
 from app.modules.workflow.state import CaseState
 
@@ -20,12 +20,18 @@ def after_extract(state: CaseState) -> str:
     return "hold" if state["extraction"].needs_human else "analyze"
 
 
+def _flagged(found: Analysis) -> bool:
+    """Did the analysis find something a person should look at?"""
+    flags = (found.instructs_the_ai, found.evidence_disagrees, found.serious_risk)
+    return any(flags) or bool(found.missing_facts)
+
+
 def after_analyze(state: CaseState) -> str:
     found = state["analysis"]
     noise = found.category is Category.NON_ACTIONABLE
     # A risk, or doubt, is never dropped.
     sure = not found.uncertain and found.confidence >= 0.65 and found.priority is not Priority.HIGH
-    keep = state.get("restored") or found.instructs_the_ai
+    keep = state.get("restored") or _flagged(found)
     return "suppress" if noise and sure and not keep else "retrieve"
 
 
@@ -33,8 +39,9 @@ def after_recommend(state: CaseState) -> str:
     result = state["recommendation"]
     ready = result.status is CaseStatus.READY_FOR_REVIEW and result.action_code
     analysis = state["analysis"]
-    # The rules already give no action for missing or unclear facts. These two are extra.
-    risky = analysis.priority is Priority.HIGH or analysis.confidence < 0.65
+    # Check again here so a risky case cannot reach drafting if recommendation rules change.
+    unsure = analysis.uncertain or analysis.confidence < 0.65
+    risky = unsure or analysis.priority is Priority.HIGH or _flagged(analysis)
     disputed = analysis.category is Category.DISPUTE
     unseen_images = disputed and bool(state["extraction"].image_refs)
     return "draft" if ready and not unseen_images and not risky else "review"

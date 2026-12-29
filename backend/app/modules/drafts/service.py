@@ -4,6 +4,7 @@ Nothing is sent. The graph asks for a draft only when a case is safe to answer.
 """
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,21 @@ from app.modules.triage.schemas import Analysis
 
 # Used when there is no template, or a detail it needs is missing. It promises nothing.
 NEUTRAL_REPLY = "Thank you for your message."
+
+# The only values a reply may repeat from the customer's email.
+REFERENCE = r"#?([A-Z]{1,5}-?){0,2}\d[\d-]{0,20}"  # 23504, #23504, ORD-112371, GLD-INV-42
+AMOUNT = r"(INR|Rs\.?|₹)? ?\d[\d,]{0,11}(\.\d{1,2})?( INR)?"  # 799, INR 1,299, ₹1,299.00
+FORMATS = {
+    "order_id": REFERENCE,
+    "invoice_id": REFERENCE,
+    "subscription_id": REFERENCE,
+    "amount": AMOUNT,
+}
+
+
+def _valid_fact(name: str, value: str) -> bool:
+    """Is this value shaped like a reference or an amount, and not like a sentence?"""
+    return name in FORMATS and re.fullmatch(FORMATS[name], value, re.IGNORECASE) is not None
 
 
 @lru_cache
@@ -33,13 +49,13 @@ def write_draft(
     facts: dict[str, str] = {
         entity.name: entity.value
         for entity in analysis.entities
-        if entity.value.strip() and entity.value in source_text
+        if _valid_fact(entity.name, entity.value) and entity.value in source_text
     }
     facts["case_id"] = case_id
 
     text = NEUTRAL_REPLY
     sources = recommendation.source_ids  # the SOP first, then the policies
-    template = _templates().get(sources[0])
+    template = _templates().get(sources[0]) if sources else None
     if template and all(name in facts for name in template["placeholders"]):
         text = template["text"]
         for name in template["placeholders"]:
