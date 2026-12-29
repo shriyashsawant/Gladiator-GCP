@@ -76,10 +76,10 @@ from google.cloud import firestore
 db = firestore.Client()
 cases = db.collection("cases")
 
-# inbox: leave out the checkpoint, nearest deadline first (Firestore will ask for an index)
-query = (cases.where(filter=firestore.FieldFilter("status", "==", "READY_FOR_REVIEW"))
-              .order_by("act_by").limit(20)
-              .select(["case_id", "subject", "priority", "act_by", "reasons", "status"]))
+# inbox: one page of one tab, without the checkpoint, nearest deadline first (unread ones first)
+waiting = cases.where(filter=firestore.FieldFilter("status", "in", ["RECEIVED", "ESCALATE"]))
+page = waiting.order_by("act_by").offset(0).limit(20).select(["case_id", "subject", "act_by"])
+total = waiting.count().get()[0][0].value      # for the number on the tab, about one read
 
 @firestore.transactional
 def decide(transaction, ref, expected_version):
@@ -275,9 +275,17 @@ little to a full template and invented facts to fill a gap.
 | Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 2**, **request timeout 120s** (the case lock lasts longer), 2 GiB memory to start |
 | Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `EVENTS_AUDIENCE`, `EVENTS_SERVICE_ACCOUNT` |
 | Access | Allow public requests; the app's own login protects it |
-| Firestore index | `status` + `act_by`; turn off indexing for the `checkpoint` field |
+| Firestore indexes | `status` + `act_by` (agent inbox) and `assigned_to` + `status` + `act_by` (officer inbox); turn off indexing for the `checkpoint` field |
 
 Also turn off indexing for `body`: it is long and never searched.
+
+The officer's index, once per project:
+```bash
+gcloud firestore indexes composite create --collection-group=cases \
+  --field-config=field-path=assigned_to,order=ascending \
+  --field-config=field-path=status,order=ascending \
+  --field-config=field-path=act_by,order=ascending
+```
 
 No key files: on Cloud Run the clients sign in as the service account. On a laptop, to use real GCP:
 `gcloud auth application-default login`.

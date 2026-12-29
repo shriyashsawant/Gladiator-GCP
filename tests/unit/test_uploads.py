@@ -123,7 +123,7 @@ def test_ten_attachments_are_kept() -> None:
 def test_more_than_ten_attachments_are_refused_with_the_reason() -> None:
     with pytest.raises(AppError, match="at most 10 attachments. This one has 11"):
         eml.create_from_eml("m.eml", with_files(11))
-    assert not get_store().cases(["case_id"], None)
+    assert not get_store().count(None, ["RECEIVED", "SUPPRESSED"])
 
 
 def test_an_email_marked_as_an_automatic_reply_is_set_aside() -> None:

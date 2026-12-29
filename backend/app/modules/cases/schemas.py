@@ -21,6 +21,23 @@ class CaseStatus(StrEnum):
 DECIDED = (CaseStatus.APPROVED, CaseStatus.REJECTED)  # finished: nothing may change them
 
 
+class Tab(StrEnum):
+    ACT_NOW = "act_now"
+    NEEDS_INFORMATION = "needs_information"
+    NO_REPLY = "no_reply"
+    CLOSED = "closed"
+
+
+# Which statuses each inbox tab shows.
+TAB_STATUSES = {
+    Tab.ACT_NOW: (CaseStatus.RECEIVED, CaseStatus.READY_FOR_REVIEW, CaseStatus.ESCALATE),
+    Tab.NEEDS_INFORMATION: (CaseStatus.NEEDS_INFORMATION,),
+    Tab.NO_REPLY: (CaseStatus.SUPPRESSED,),
+    Tab.CLOSED: DECIDED,
+}
+PAGE_SIZE = 20
+
+
 class NewCase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)  # so blanks fail min_length
 
@@ -46,6 +63,12 @@ class Case(NewCase):
     reasons: list[str] = []
     assigned_to: str | None = None
     created_at: datetime
+
+
+class CasePage(BaseModel):
+    items: list[Case]  # at most PAGE_SIZE, nearest deadline first
+    counts: dict[Tab, int]  # how many cases each tab holds
+    page: int
 
 
 class Decision(StrEnum):

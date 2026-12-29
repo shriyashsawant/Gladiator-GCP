@@ -7,7 +7,7 @@
 | LLM (Gemini) calls | **1** |
 | Embedding calls | **1** |
 | Gemini tokens | **1,720 in, 234 out** |
-| Firestore | **19 reads, 10 writes** |
+| Firestore | **13 reads, 10 writes** |
 | Files stored | **38.4 KB** |
 
 Prices are list prices in USD, checked 2026-12-29. ₹ uses an assumed rate of ₹85 to \$1.
@@ -32,18 +32,18 @@ pie title Cost of one email, in millionths of a dollar
     "Gemini" : 1101.0
     "Cloud Run" : 91.0
     "Cloud Storage" : 10.9
-    "Firestore" : 14.7
+    "Firestore" : 12.9
     "Embedding" : 3.3
 ```
 
 | Part | USD per email | Share |
 |---|---:|---:|
-| Gemini (reading the email) | \$0.0011010 | 90.2% |
+| Gemini (reading the email) | \$0.0011010 | 90.3% |
 | Cloud Run (assumed 3 s) | \$0.0000910 | 7.5% |
 | Cloud Storage (upload and read) | \$0.0000109 | 0.9% |
-| Firestore (19 reads, 10 writes) | \$0.0000147 | 1.2% |
+| Firestore (13 reads, 10 writes) | \$0.0000129 | 1.1% |
 | Embedding (search query) | \$0.0000033 | 0.3% |
-| **Total** | **\$0.0012209** | **100%** |
+| **Total** | **\$0.0012191** | **100%** |
 
 ## 3. The LLM call
 
@@ -164,26 +164,28 @@ Counted by running one dispute from upload to approval:
 |---|---:|---:|
 | Upload the email | 1 | 1 |
 | Process it | 2 | 4 |
-| Agent opens it, with history | 3 | 0 |
-| Agent hands it to the officer | 5 | 3 |
+| Agent opens it | 1 | 0 |
+| Agent hands it to the officer | 3 | 3 |
 | Officer opens it, with history | 3 | 0 |
-| Officer approves | 5 | 2 |
-| **One dispute** | **19** | **10** |
+| Officer approves | 3 | 2 |
+| **One dispute** | **13** | **10** |
 
-That costs \$0.0000147. A general email with no hand-over costs less.
+That costs \$0.0000129, about 1% of the email's cost.
 
-### The inbox is the part that grows
+- **Why a case is read more than once:** each request is separate and keeps nothing in memory, so it reads the case again. A decision also re-reads it inside a transaction, so two people cannot both decide.
+- **Why 10 writes:** processing locks the case and saves a checkpoint before the costly steps, so a retry does not pay Gemini twice. A decision saves the case and its history together.
 
-The inbox reads **every case** (an officer: all of their own) each time it loads: there is no page limit. It loads on sign-in, after each action and when the browser tab is opened again.
+### The inbox
 
-| Cases stored | Reads per load | Cost per load | Per month at 50 loads a day |
-|---:|---:|---:|---:|
-| 100 | 100 | \$0.00003 | \$0.00 |
-| 1,000 | 1,000 | \$0.00030 | \$0.00 |
-| 10,000 | 10,000 | \$0.00300 | \$4.05 |
-| 100,000 | 100,000 | \$0.03000 | \$44.55 |
+One load reads **at most 24 documents**: one page of 20 cases and one count for each of the 4 tabs, however many cases are stored. (A count costs one more read for every further 1,000 cases, and page 5 also pays for the 80 cases it skips.)
 
-At 1,000 emails a day there are 30,000 cases after one month. **Showing only open cases, 50 at a time, fixes this** (not built yet).
+| Inbox loads a day | Reads a day | Cost a month |
+|---:|---:|---:|
+| 50 | 1,200 | free |
+| 1,000 | 24,000 | free |
+| 10,000 | 240,000 | \$1.71 |
+
+The screen keeps what it has read. It asks again only after a change made on it, or when **Reload** is pressed. Another person's change shows after Reload.
 
 ## 6. Files (Cloud Storage, asia-south1)
 
@@ -212,17 +214,17 @@ The app is **not deployed yet**, so today the only charges are Gemini, embedding
 
 ## 8. Monthly estimate
 
-30 days, after free tiers, without inbox loads (section 5) and without an always-on instance.
+30 days, after free tiers, without inbox loads (section 5, small) and without an always-on instance.
 
 | | 100 a day | 1,000 a day | 10,000 a day |
 |---|---:|---:|---:|
 | Gemini | \$3.30 | \$33.03 | \$330.30 |
 | Embeddings | \$0.01 | \$0.10 | \$1.00 |
-| Firestore | \$0.00 | \$0.00 | \$3.56 |
+| Firestore | \$0.00 | \$0.00 | \$3.02 |
 | Cloud Storage | \$0.04 | \$0.35 | \$3.50 |
 | Cloud Run | \$0.00 | \$0.00 | \$21.28 |
-| **Total a month** | **\$3.35** | **\$33.48** | **\$359.64** |
-| In rupees | ₹285 | ₹2,846 | ₹30,569 |
+| **Total a month** | **\$3.35** | **\$33.48** | **\$359.10** |
+| In rupees | ₹285 | ₹2,846 | ₹30,523 |
 
 **Development:** one run of the 96-email test set is 96 Gemini calls, about \$0.11.
 
@@ -230,12 +232,15 @@ The app is **not deployed yet**, so today the only charges are Gemini, embedding
 
 | Idea | Effect | Note |
 |---|---|---|
-| Show 50 open cases in the inbox | Stops the database bill growing with history | The most important one |
-| Already done: drafts from templates, rules in code | 1 Gemini call per email, not 2 | |
+| Use Flex or Batch mode for emails that can wait | Gemini at half price: \$0.15 and \$1.25 per 1M tokens | Slower replies, needs code |
 | Shorter answer (fewer quotes and fields) | Output is 53% of the Gemini cost | Check accuracy on the test set |
 | Trim the answer format's descriptions | It is 57% of the input | Check accuracy on the test set |
+| Skip Gemini for more automatic notices | Saves the whole call for those | A wrong skip hides a real complaint |
 | Reindex once after uploading many files | Fewer embeddings, no quota error | |
 | Delete old files after a set period | Caps storage | Needs a retention decision |
+
+**Already done:** one Gemini call per email, drafts from templates, rules in code, 20 cases a page, cached on the screen.
+Fewer database reads would save very little: the database is about 1% of the cost.
 
 **Set a budget alert** in Cloud Billing (for example \$10, at 50%, 80% and 100%). An alert only warns, it does not stop spending.
 

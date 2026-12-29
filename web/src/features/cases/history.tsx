@@ -13,10 +13,11 @@ const DONE: Record<string, string> = {
   escalate: "sent to the dispute officer", restore: "restored",
 };
 
-export function History({ caseId, session }: { caseId: string; session: Session }) {
+export function History({ caseId, session, version }: { caseId: string; session: Session; version: number }) {
   const { data } = useQuery({
     queryKey: ["cases", session.userId, caseId, "history"],
     queryFn: ({ signal }) => api<Event[]>(`/cases/${encodeURIComponent(caseId)}/history`, session.token, { signal }),
+    enabled: version > 1, // a new case has no history, so nothing is read
     retry: false,
   });
   if (!data?.length) return null;

@@ -1,12 +1,19 @@
 """Who may see a case, and reading it."""
 
-from datetime import UTC, datetime
+from math import ceil
 from typing import Any
 
 from app.core.identity import Role, User
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
-from app.modules.cases.schemas import Case, HistoryEvent
+from app.modules.cases.schemas import (
+    PAGE_SIZE,
+    TAB_STATUSES,
+    Case,
+    CasePage,
+    HistoryEvent,
+    Tab,
+)
 from app.modules.cases.store import get_store
 from app.modules.cases.views import CaseDetail
 
@@ -29,12 +36,16 @@ def require_viewer(case: dict[str, Any], user: User) -> None:
 # ---- 2. Reading ----
 
 
-def list_cases(user: User) -> list[Case]:
-    """Nearest deadline first. An officer gets only their own cases."""
+def list_cases(user: User, tab: Tab, page: int) -> CasePage:
+    """One page of one tab. An officer gets only their own cases."""
     owner = user.user_id if user.role is Role.OFFICER else None
-    found = [Case.model_validate(c) for c in get_store().cases(list(Case.model_fields), owner)]
-    later = datetime.max.replace(tzinfo=UTC)  # no deadline goes last
-    return sorted(found, key=lambda case: (case.act_by or later, case.case_id))
+    store = get_store()
+    counts = {t: store.count(owner, [s.value for s in TAB_STATUSES[t]]) for t in Tab}
+    page = min(page, max(1, ceil(counts[tab] / PAGE_SIZE)))  # the last page may have emptied
+    statuses = [s.value for s in TAB_STATUSES[tab]]
+    skip = (page - 1) * PAGE_SIZE
+    found = store.cases(list(Case.model_fields), owner, statuses, skip, PAGE_SIZE)
+    return CasePage(items=[Case.model_validate(c) for c in found], counts=counts, page=page)
 
 
 def open_case(case_id: str, user: User) -> CaseDetail:

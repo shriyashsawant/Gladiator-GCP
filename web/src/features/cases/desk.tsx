@@ -9,7 +9,9 @@ import { EmailIntake } from "./email-intake";
 import { useDesk } from "./use-desk";
 
 export function Desk({ session }: { session: Session }) {
-  const { list, detail, action, selected, tab, setTab, notice, open, submitted } = useDesk(session);
+  const {
+    list, detail, action, selected, tab, showTab, setPage, reload, notice, open, submitted,
+  } = useDesk(session);
 
   // ---- What is on screen ----
 
@@ -43,7 +45,8 @@ export function Desk({ session }: { session: Session }) {
         {selected && <button className="button-secondary ml-2" onClick={() => open(null)}>Back to inbox</button>}
       </div>}
 
-      {!selected && list.data && <Inbox cases={list.data} officer={officer} tab={tab} onTab={setTab} onOpen={open} />}
+      {!selected && list.data && <Inbox data={list.data} officer={officer} tab={tab}
+        onTab={showTab} onPage={setPage} onReload={reload} onOpen={open} />}
       {selected && detail.data && <CaseDetail
         key={selected}
         item={detail.data}
