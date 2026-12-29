@@ -147,3 +147,37 @@ def test_a_restored_case_is_not_suppressed_again(
     assert client.post(restore, json={"reason": "real"}, headers=by("agent")).status_code == 409
     result = client.post(f"/api/cases/{case_id}/process", headers=by("agent"))
     assert result.json()["status"] == "READY_FOR_REVIEW"
+
+
+def test_admin_reads_history_for_the_selected_case(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check that admins can select a case and read only its history."""
+    think(monkeypatch, Category.DISPUTE)
+    token = issue_token(User(user_id="admin", role=Role.ADMIN), get_settings())
+    admin = {"Authorization": f"Bearer {token}"}
+    path = "/api/admin/cases"
+    assert client.get(path, headers=admin).json() == []
+
+    case_id = waiting_case(client)
+    history = f"{path}/{case_id}/history"
+    for endpoint in (path, history):
+        assert client.get(endpoint, headers=by("agent")).status_code == 403
+        assert client.get(endpoint, headers=by("officer")).status_code == 403
+        assert client.get(endpoint).status_code == 401
+    assert client.get(history, headers=admin).json() == []
+    assert review(client, case_id, "agent", decision="escalate").status_code == 200
+    approved = review(client, case_id, "officer", decision="approve", expected_version=2)
+    assert approved.status_code == 200
+
+    mail = {"sender": "a@b.test", "subject": "Automatic reply", "body": "Away"}
+    other_case = client.post("/api/cases", json=mail, headers=by("agent")).json()["case_id"]
+    assert client.get(path, headers=admin).json() == sorted([case_id, other_case])
+    assert client.get(f"{path}/{other_case}/history", headers=admin).json() == []
+
+    events = client.get(history, headers=admin).json()
+    assert [event["action"] for event in events] == ["approve", "escalate"]
+    assert events[1]["reason"] == "checked"
+    assert events[1]["recommended_text"] == "Dear customer"
+    assert client.get(f"{path}/missing/history", headers=admin).status_code == 404
+    assert client.get(f"/api/cases/{case_id}", headers=admin).status_code == 403

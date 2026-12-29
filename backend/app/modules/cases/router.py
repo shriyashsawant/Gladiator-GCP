@@ -1,13 +1,31 @@
 """Addresses to list, open, restore and download cases."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Response
 
 from app.core.identity import Role, User, require
 from app.modules.cases import files, review, service
 from app.modules.cases.schemas import Case, HistoryEvent, Restore
+from app.modules.cases.store import get_store
 from app.modules.cases.views import CaseDetail
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
+admin_router = APIRouter(prefix="/api/admin", tags=["cases"])
+
+
+@admin_router.get("/cases")
+def admin_case_ids(_: Annotated[User, Depends(require(Role.ADMIN))]) -> list[str]:
+    """List case IDs for the admin history selector."""
+    return sorted(case["case_id"] for case in get_store().cases(["case_id"], None))
+
+
+@admin_router.get("/cases/{case_id}/history")
+def admin_history(
+    case_id: str, user: Annotated[User, Depends(require(Role.ADMIN))]
+) -> list[HistoryEvent]:
+    """Show the selected case's history newest first."""
+    return sorted(service.history(case_id, user), key=lambda event: event.at, reverse=True)
 
 
 @router.get("", response_model=list[Case])

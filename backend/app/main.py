@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core.settings import get_settings
 from app.errors.handlers import register_handlers
 from app.modules.auth.router import router as auth_router
+from app.modules.cases.router import admin_router as admin_cases_router
 from app.modules.cases.router import router as cases_router
 from app.modules.intake.router import router as intake_router
 from app.modules.records import repository as records
@@ -33,6 +34,7 @@ def create_app() -> FastAPI:
     register_handlers(app)
     for router in (auth_router, intake_router, cases_router, workflow_router, retrieval_router):
         app.include_router(router)
+    app.include_router(admin_cases_router)
     app.add_api_route("/api/health", health)
     static = Path(get_settings().static_dir)
     if static.is_dir():

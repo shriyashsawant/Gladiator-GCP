@@ -232,6 +232,8 @@ bucket, files are read from `sops/`, `policies/`, `history/history.jsonl` and `r
 
 Also turn off indexing for `body`: it is long and never searched.
 
+The admin Case history view reads `cases/{id}/history` for the selected case.
+
 No key files: on Cloud Run the clients sign in as the service account. On a laptop, to use real GCP:
 `gcloud auth application-default login`.
 
