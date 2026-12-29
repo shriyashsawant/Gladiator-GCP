@@ -159,6 +159,7 @@ facts unclear → no clear SOP → the SOP's action.
 | `features/cases/inbox.tsx`, `inbox-rules.ts` | The tabs and which case goes in which |
 | `features/cases/case-detail.tsx` | One case: masked text, next step, files |
 | `features/cases/decision-panel.tsx`, `history.tsx` | Approve, edit, reject or hand over, and who did what |
+| `features/cases/classification.tsx`, `progress.tsx`, `case-labels.ts` | What the AI decided, and how far the case has got |
 | `features/cases/source-references.tsx` | The SOPs, policy and past cases behind a case |
 | `features/cases/case-actions.ts` | Which buttons a person is offered |
 | `features/admin/admin-panel.tsx` | The administrator's one button: rebuild the search index |

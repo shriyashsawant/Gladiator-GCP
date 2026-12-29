@@ -39,6 +39,9 @@ class Case(NewCase):
     files: list[str] = []  # storage paths, which the extract step reads
     file_names: dict[str, str] = {}  # stored name -> the name the customer gave it, masked
     skipped_files: list[str] = []  # attachments inside an .eml that were not kept
+    category: str | None = None  # these three are what the AI decided, for the list
+    dispute_type: str | None = None
+    priority: str | None = None
     act_by: datetime | None = None
     reasons: list[str] = []
     assigned_to: str | None = None

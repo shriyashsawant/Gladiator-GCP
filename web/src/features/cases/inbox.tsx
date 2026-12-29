@@ -4,6 +4,7 @@ import type { CaseRecord, InboxTab } from "./types";
 import { inboxTabs } from "./types";
 import { deadlineLabel, inTab, pageCases, sortCases } from "./inbox-rules";
 import { StatusBadge } from "./status-badge";
+import { ClassificationTags } from "./classification";
 
 type Props = { cases: CaseRecord[]; officer: boolean; tab: InboxTab; onTab: (tab: InboxTab) => void; onOpen: (id: string) => void };
 
@@ -35,7 +36,8 @@ export function Inbox({ cases, officer, tab, onTab, onOpen }: Props) {
                 <span className="truncate font-semibold">{item.subject}</span>
                 <StatusBadge status={item.status} />
               </span>
-              <span className="mt-1 block truncate text-sm text-slate-600">{item.body.replace(item.subject, "").trim()}</span>
+              <span className="mt-2 block"><ClassificationTags item={item} /></span>
+              <span className="mt-2 block truncate text-sm text-slate-600">{item.body.replace(item.subject, "").trim()}</span>
               <span className="mt-2 flex flex-wrap gap-x-4 text-xs text-slate-500">
                 <span>{item.sender}</span>
                 <span>Received {deadlineLabel(item.created_at)}</span>
