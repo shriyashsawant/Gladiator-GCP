@@ -17,16 +17,20 @@ from app.modules.triage.schemas import Analysis
 # Used when there is no template, or a detail it needs is missing. It promises nothing.
 NEUTRAL_REPLY = "Thank you for your message."
 
+# The only values a reply may repeat from the customer's email.
+REFERENCE = r"#?([A-Z]{1,5}-?){0,2}\d[\d-]{0,20}"  # 23504, #23504, ORD-112371, GLD-INV-42
+AMOUNT = r"(INR|Rs\.?|₹)? ?\d[\d,]{0,11}(\.\d{1,2})?( INR)?"  # 799, INR 1,299, ₹1,299.00
+FORMATS = {
+    "order_id": REFERENCE,
+    "invoice_id": REFERENCE,
+    "subscription_id": REFERENCE,
+    "amount": AMOUNT,
+}
+
 
 def _valid_fact(name: str, value: str) -> bool:
-    """Accept only short reference codes and amounts in supported formats."""
-    if name in ("order_id", "invoice_id", "subscription_id"):
-        pattern = r"(?=[A-Za-z0-9-]{1,40}\Z)(?=.*[0-9])[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"
-        return bool(re.fullmatch(pattern, value))
-    if name == "amount":
-        pattern = r"(?:INR ?|Rs\.? ?|₹)?[0-9]{1,9}(?:\.[0-9]{1,2})?"
-        return bool(re.fullmatch(pattern, value, re.IGNORECASE))
-    return False
+    """Is this value shaped like a reference or an amount, and not like a sentence?"""
+    return name in FORMATS and re.fullmatch(FORMATS[name], value, re.IGNORECASE) is not None
 
 
 @lru_cache
