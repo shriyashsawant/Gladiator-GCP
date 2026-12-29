@@ -147,3 +147,5 @@ Measured on 2026-12-29 with `gemini-3.5-flash-lite`, using the attachment text i
 - Scores move by a few emails between runs, because the model does not always answer the same way.
 - The emails are made up and the expected answers were not reviewed by a person. Real mail will
   score lower.
+- On 2026-12-30 the answer was made smaller to save cost. Old and new were run on the same emails:
+  102 and 103 of 104 held-out, 106 and 107 of 120 others. The details are in [FINOPS.md](FINOPS.md).

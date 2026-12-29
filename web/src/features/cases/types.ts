@@ -48,3 +48,8 @@ export type Review = {
 
 export type InboxTab = "Act now" | "Needs information" | "No reply needed" | "Closed";
 export const inboxTabs: InboxTab[] = ["Act now", "Needs information", "No reply needed", "Closed"];
+export const tabKeys = {
+  "Act now": "act_now", "Needs information": "needs_information",
+  "No reply needed": "no_reply", "Closed": "closed",
+} as const;
+export type CasePage = { items: CaseRecord[]; counts: Record<(typeof tabKeys)[InboxTab], number>; page: number };

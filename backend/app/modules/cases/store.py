@@ -63,12 +63,25 @@ class MemoryDocuments:
             self.data[key].update(_claimed(self.data[key], seconds))
             return dict(self.data[key])
 
-    def cases(self, fields: list[str], assigned_to: str | None) -> list[dict[str, Any]]:
-        """Every case, or one officer's, with only the named fields."""
+    def cases(
+        self, fields: list[str], assigned_to: str | None, statuses: list[str], skip: int, limit: int
+    ) -> list[dict[str, Any]]:
+        """One page of cases with these statuses, nearest deadline first (none comes first)."""
+        found = sorted(
+            self._matching(assigned_to, statuses),
+            key=lambda d: (d.get("act_by") is not None, d.get("act_by") or 0, d.get("case_id", "")),
+        )
+        return [{k: v for k, v in d.items() if k in fields} for d in found[skip : skip + limit]]
+
+    def count(self, assigned_to: str | None, statuses: list[str]) -> int:
+        return len(self._matching(assigned_to, statuses))
+
+    def _matching(self, assigned_to: str | None, statuses: list[str]) -> list[dict[str, Any]]:
         return [
-            {name: value for name, value in document.items() if name in fields}
+            document
             for document in self.data.values()
-            if assigned_to is None or document.get("assigned_to") == assigned_to
+            if document.get("status") in statuses
+            and (assigned_to is None or document.get("assigned_to") == assigned_to)
         ]
 
     def history(self, key: str) -> list[dict[str, Any]]:
@@ -127,13 +140,25 @@ class FirestoreDocuments:
         result: dict[str, Any] | None = lock(self.client.transaction())
         return result
 
-    def cases(self, fields: list[str], assigned_to: str | None) -> list[dict[str, Any]]:
+    def cases(
+        self, fields: list[str], assigned_to: str | None, statuses: list[str], skip: int, limit: int
+    ) -> list[dict[str, Any]]:
+        # Reads only this page (and, for later pages, the cases skipped over).
+        query = self._matching(assigned_to, statuses).order_by("act_by")
+        page = query.select(fields).offset(skip).limit(limit)  # leaves out the large checkpoint
+        return [document.to_dict() or {} for document in page.stream()]
+
+    def count(self, assigned_to: str | None, statuses: list[str]) -> int:
+        # Firestore counts from its index: one read for up to 1,000 cases.
+        return int(self._matching(assigned_to, statuses).count().get()[0][0].value)
+
+    def _matching(self, assigned_to: str | None, statuses: list[str]) -> Any:
         from google.cloud import firestore
 
-        query = self.collection.select(fields)  # leaves out the large checkpoint
+        query = self.collection.where(filter=firestore.FieldFilter("status", "in", statuses))
         if assigned_to:
             query = query.where(filter=firestore.FieldFilter("assigned_to", "==", assigned_to))
-        return [document.to_dict() or {} for document in query.stream()]
+        return query
 
     def history(self, key: str) -> list[dict[str, Any]]:
         events = self.collection.document(key).collection("history").order_by("at")

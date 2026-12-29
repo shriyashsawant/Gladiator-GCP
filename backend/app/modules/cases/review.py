@@ -44,9 +44,8 @@ def _require_reviewer(case: dict[str, Any], decision: Decision, user: User) -> N
         raise AppError(ErrorCode.FORBIDDEN, "Your role cannot make this decision.", 403)
 
 
-def check_review(case_id: str, review: Review, user: User) -> None:
+def check_review(case: dict[str, Any], review: Review, user: User) -> None:
     """Refuse an old version, a case that is not waiting, or the wrong person."""
-    case = find(case_id)
     if case["version"] != review.expected_version:
         message = "The case has changed. Open it again."
         raise AppError(ErrorCode.STALE_REVIEW, message, 409)
@@ -59,9 +58,10 @@ def check_review(case_id: str, review: Review, user: User) -> None:
 def save_decision(
     case_id: str, review: Review, actor: User, recommended: Recommendation, draft: Draft | None
 ) -> None:
-    """Called by the graph when it resumes after the review pause."""
-    check_review(case_id, review, actor)
+    """Called by the graph when it resumes after the review pause.
 
+    The workflow has already checked the person; saving refuses an old version.
+    """
     if review.decision is Decision.ESCALATE:  # still waiting, now for the officer
         fields: dict[str, Any] = {"status": CaseStatus.ESCALATE.value, "assigned_to": OFFICER}
         chosen = None
