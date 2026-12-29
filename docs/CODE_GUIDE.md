@@ -53,6 +53,7 @@ saves it    reads files     asks Gemini finds the      if/else        fills a   
 |---|---|
 | `router.py` | `POST /api/login` |
 | `service.py` | Checks the three demo users and returns a token valid for 8 hours |
+| `throttle.py` | After 20 wrong passwords in a minute, that address must wait |
 | `schemas.py` | The shape of the request and the reply |
 
 ## `modules/intake/`: an email comes in

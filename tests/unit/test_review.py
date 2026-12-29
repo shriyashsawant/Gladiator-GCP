@@ -147,3 +147,19 @@ def test_a_restored_case_is_not_suppressed_again(
     assert client.post(restore, json={"reason": "real"}, headers=by("agent")).status_code == 409
     result = client.post(f"/api/cases/{case_id}/process", headers=by("agent"))
     assert result.json()["status"] == "READY_FOR_REVIEW"
+
+
+def test_a_held_case_with_no_category_goes_to_the_officer(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    think(monkeypatch, Category.GENERAL_QUERY)
+    unreadable = Extraction(elements=[], needs_human=True, reason="unreadable file")
+    monkeypatch.setattr(extraction, "extract", lambda _: unreadable)
+    case_id = waiting_case(client)
+
+    assert review(client, case_id, "agent", decision="approve").status_code == 403
+    handed = review(client, case_id, "agent", decision="escalate")
+    assert handed.status_code == 200 and handed.json()["assigned_to"] == "officer"
+    version = handed.json()["version"]
+    done = review(client, case_id, "officer", decision="approve", expected_version=version)
+    assert done.status_code == 200 and done.json()["status"] == "APPROVED"

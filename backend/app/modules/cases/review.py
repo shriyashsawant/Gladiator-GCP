@@ -13,6 +13,7 @@ from app.modules.cases.store import get_store
 from app.modules.decisions.schemas import Recommendation
 from app.modules.drafts.schemas import Draft
 from app.modules.triage.schemas import Category
+from app.modules.workflow.record import OFFICER
 
 # A case in one of these is waiting for a person.
 WAITING = (CaseStatus.READY_FOR_REVIEW, CaseStatus.NEEDS_INFORMATION, CaseStatus.ESCALATE)
@@ -23,7 +24,8 @@ WAITING = (CaseStatus.READY_FOR_REVIEW, CaseStatus.NEEDS_INFORMATION, CaseStatus
 
 def _require_reviewer(case: dict[str, Any], decision: Decision, user: User) -> None:
     """Officers decide disputes. Agents handle the rest, and can hand a dispute over."""
-    disputed = case.get("category") == Category.DISPUTE
+    # A case with no category could be a dispute, so it is treated as one.
+    disputed = case.get("category") not in (Category.GENERAL_QUERY, Category.NON_ACTIONABLE)
     escalating = decision is Decision.ESCALATE
     allowed = False  # any other role
 
@@ -58,7 +60,7 @@ def save_decision(
     check_review(case_id, review, actor)
 
     if review.decision is Decision.ESCALATE:  # still waiting, now for the officer
-        fields: dict[str, Any] = {"status": CaseStatus.ESCALATE.value}
+        fields: dict[str, Any] = {"status": CaseStatus.ESCALATE.value, "assigned_to": OFFICER}
         chosen = None
     else:
         rejected = review.decision is Decision.REJECT
