@@ -22,14 +22,7 @@ def assigned(category: Category, **found: Any) -> str | None:
     ("category", "found", "holder"),
     [
         (Category.DISPUTE, {}, "officer"),
-        (Category.DISPUTE, {"uncertain": True}, None),
-        # Money or safety at risk: the officer, even when unclear.
-        (Category.DISPUTE, {"uncertain": True, "serious_risk": True}, "officer"),
-        (
-            Category.DISPUTE,
-            {"uncertain": True, "dispute_type": DisputeType.UNAUTHORIZED_PAYMENT},
-            "officer",
-        ),
+        (Category.DISPUTE, {"uncertain": True}, "officer"),  # unclear or not
         (Category.GENERAL_QUERY, {}, None),
         (Category.NON_ACTIONABLE, {}, None),
     ],

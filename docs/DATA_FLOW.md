@@ -140,9 +140,8 @@ graph.invoke(Command(resume=decision), thread)                  # continue after
 The lock is `locked_until` on the case (5 minutes). The last save clears it; a failed run clears it
 on the way out. So a run costs 1 read and 4 writes.
 
-**Who gets a case:** a clear dispute, or a rule that needs the officer, is assigned to the officer
-when it is processed. Unclear ones stay with the agent, unless fraud or a safety risk is involved.
-Whoever holds a case decides it.
+**Who gets a case:** a dispute, clear or not, or a rule that needs the officer, is assigned to the
+officer when it is processed. The rest stay with the agent. Whoever holds a case decides it.
 
 **Passing it on:** `escalate` (agent to officer) and `send_back` (officer to agent) record the reason
 in history and pause again for the other person. An agent cannot close a case nobody could read,

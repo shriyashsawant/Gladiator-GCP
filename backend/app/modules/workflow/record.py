@@ -5,9 +5,8 @@ from typing import Any
 
 from app.core.identity import Role
 from app.modules.cases.schemas import OFFICER
-from app.modules.decisions.schemas import Recommendation
 from app.modules.extraction.schemas import TextElement
-from app.modules.triage.schemas import Analysis, Category, DisputeType
+from app.modules.triage.schemas import Category
 
 
 def _texts(elements: list[TextElement]) -> tuple[str, list[dict[str, str]]]:
@@ -22,17 +21,6 @@ def _texts(elements: list[TextElement]) -> tuple[str, list[dict[str, str]]]:
             attachments.setdefault(name, []).append(element.text)
     found = [{"name": name, "text": "\n".join(parts)} for name, parts in attachments.items()]
     return "\n".join(body), found
-
-
-def _for_officer(analysis: Analysis, result: Recommendation | None) -> bool:
-    """Clear disputes go straight to the officer. Unclear ones stay with the agent,
-    unless money or safety could be at risk."""
-    if result is not None and result.approver_role == Role.OFFICER:
-        return True
-    if analysis.category is not Category.DISPUTE:
-        return False
-    fraud = analysis.dispute_type is DisputeType.UNAUTHORIZED_PAYMENT
-    return not analysis.uncertain or fraud or analysis.serious_risk
 
 
 def fields(values: dict[str, Any]) -> dict[str, Any]:
@@ -64,7 +52,9 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
     if holder := values.get("holder"):  # a person passed it on: their choice wins
         found["assigned_to"] = OFFICER if holder == OFFICER else None
     elif analysis is not None:
-        found["assigned_to"] = OFFICER if _for_officer(analysis, result) else None
+        disputed = analysis.category is Category.DISPUTE
+        needs_officer = disputed or (result is not None and result.approver_role == Role.OFFICER)
+        found["assigned_to"] = OFFICER if needs_officer else None
     if result:
         found["status"] = result.status.value
     return found

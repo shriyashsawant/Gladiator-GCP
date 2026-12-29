@@ -35,8 +35,8 @@ pauses with LangGraph `interrupt()`; the review request resumes it with `Command
 ## Roles
 | Role | Can | Cannot |
 |---|---|---|
-| Support agent | Submit and process (also in a batch), restore suppressed items, decide general and unclear cases, escalate | Decide a case the officer holds |
-| Dispute officer | Gets clear disputes automatically; check evidence, approve, reject or send back to the agent | Manage roles or SOPs |
+| Support agent | Submit and process (also in a batch), restore suppressed items, decide cases that are not disputes, escalate | Decide a case the officer holds |
+| Dispute officer | Gets disputes automatically; check evidence, approve, reject or send back to the agent | Manage roles or SOPs |
 | Administrator | Manage access, publish SOPs, read audit metadata | Read email bodies, approve replies |
 
 ## Inbox order: the act-by clock

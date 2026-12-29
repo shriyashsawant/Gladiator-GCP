@@ -133,7 +133,7 @@ def test_the_officer_sends_a_case_back_and_the_agent_decides(
     assert events[0]["reason"] == "Only a question"
 
 
-def test_an_unclear_case_stays_with_the_agent_who_can_pass_it_on(
+def test_the_agent_can_pass_their_case_to_the_officer(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     think(monkeypatch, Category.GENERAL_QUERY)
