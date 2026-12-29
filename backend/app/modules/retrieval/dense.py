@@ -12,6 +12,14 @@ def _average(passages: list[tuple[Document, float]]) -> float:
     return sum(score for _, score in top) / len(top)
 
 
+def whole(store: Chroma, doc_id: str) -> str:
+    """Every searched section of one document, in the document's order."""
+    found = store.get(where={"doc_id": doc_id})
+    passages = sorted(zip(found["ids"], found["documents"], strict=True))  # ids end in 1, 2, 3...
+    # The first line of a passage is "Title: Section". Only the section name is kept.
+    return "\n\n".join(text.split(": ", 1)[1] for _, text in passages)
+
+
 def best(
     store: Chroma, vector: list[float], only: str, limit: int
 ) -> tuple[float, list[tuple[Document, float]]]:

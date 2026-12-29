@@ -107,7 +107,7 @@ A person must look when a file is scanned, damaged, too long, or tries to give t
 | File | What it does |
 |---|---|
 | `service.py` | Reads the SOPs, policies and past cases, splits them by heading, and searches them |
-| `dense.py` | Ranks each document by its three best passages |
+| `dense.py` | Ranks each document by its three best passages, and puts a whole rule back together |
 | `index_file.py` | Saves the search index as one file and reloads it when it changes |
 | `schemas.py` | The result: matched, weak or no match, with the passages found |
 | `router.py` | Admin only: rebuild the index |
