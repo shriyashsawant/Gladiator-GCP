@@ -19,7 +19,8 @@ test("codes are shown as words", () => {
 test("the progress bar follows the case status", () => {
   assert.deepEqual(states({ status: "RECEIVED" }), ["done", "now", "later", "later"]);
   assert.deepEqual(states({ status: "RECEIVED", processing_failed: true }), ["done", "problem", "later", "later"]);
-  assert.deepEqual(states({ status: "NEEDS_INFORMATION" }), ["done", "done", "problem", "later"]);
+  assert.deepEqual(states({ status: "NEEDS_INFORMATION", category: "DISPUTE" }), ["done", "done", "problem", "later"]);
+  assert.deepEqual(states({ status: "NEEDS_INFORMATION" }), ["done", "problem", "later", "later"]);
   assert.deepEqual(states({ status: "ESCALATE" }), ["done", "done", "now", "later"]);
   assert.deepEqual(states({ status: "APPROVED" }), ["done", "done", "done", "done"]);
 });

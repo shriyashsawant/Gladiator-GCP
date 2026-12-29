@@ -17,7 +17,9 @@ export function progressSteps(item: CaseRecord): Step[] {
   const reviewing = item.status === "READY_FOR_REVIEW" || item.status === "ESCALATE";
   const names = ["Received", "Read and classified", "Review", "Closed"];
   // The step the case is on now. A closed case has finished all of them.
-  const now = closed ? names.length : reviewing || item.status === "NEEDS_INFORMATION" ? 2 : 1;
+  // A case that needs information may have stopped before it could be classified.
+  const stuck = item.status === "NEEDS_INFORMATION";
+  const now = closed ? names.length : reviewing || (stuck && item.category) ? 2 : 1;
   const problem = item.processing_failed === true || item.status === "NEEDS_INFORMATION";
   return names.map((name, index) => ({
     name,
