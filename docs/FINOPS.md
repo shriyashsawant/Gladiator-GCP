@@ -1,24 +1,62 @@
 # FinOps: what the Email Dispute Desk costs
 
-**One email costs about \$0.0012 (about ₹0.10), and 90% of that is the one Gemini call.**
+**One email costs about \$0.0010 (about ₹0.08), and 88% of that is the one Gemini call.**
 
 | Per email | |
 |---|---:|
 | LLM (Gemini) calls | **1** |
 | Embedding calls | **1** |
-| Gemini tokens | **1,720 in, 234 out** |
+| Gemini tokens | **1,638 in, 144 out** |
 | Firestore | **13 reads, 10 writes** |
 | Files stored | **38.4 KB** |
 
-Prices are list prices in USD, checked 2026-12-29. ₹ uses an assumed rate of ₹85 to \$1.
+Prices are list prices in USD, checked 2026-12-29 and measured 2026-12-30. ₹ uses an assumed rate of ₹85 to \$1.
+
+## How we reduced the cost
+
+**Gemini for one dispute went from \$0.00141 to \$0.00085: 39% less.**
+
+```mermaid
+flowchart LR
+    A[At the start<br/>2 Gemini calls<br/>$0.00141] -->|drafts from templates| B[1 call<br/>$0.00110]
+    B -->|smaller answer| C[1 call<br/>$0.00085]
+```
+
+| What changed | Before | After |
+|---|---:|---:|
+| Gemini calls for a dispute that got an AI draft | 2 | **1** |
+| Input tokens of the reading call | 1,720 | **1,638** |
+| Output tokens of the reading call | 234 | **144** (38% less) |
+| Gemini cost of the reading call | \$0.001101 | **\$0.000851** (23% less) |
+| Whole cost of one email | \$0.00122 | **\$0.00097** |
+| Gemini for 1,000 emails a day, per month | \$33.03 | **\$25.54** |
+| Database reads for one dispute | 19 | **13** |
+| Reads to load the inbox with 10,000 cases | 10,000 | **24** |
+
+**The changes to the reading call** (measured on the same 60 emails):
+
+1. Gemini is no longer asked for `act_by` and `reasons`. Our rules set them, so its values were thrown away.
+2. It returns the JSON on one line, without indentation.
+3. Each quote is only the words that contain the value, not the whole sentence.
+
+**Accuracy did not drop** (measured on 2026-12-30):
+
+| Check | Before | After |
+|---|---:|---:|
+| Dispute type right, 104 held-out emails | 102 | 103 |
+| Dispute type right, 120 other emails | 106 | 107 |
+| Right SOP first in search, 190 emails | 181, and 177 on a second run | 177 |
+
+Search differs no more than two runs of the old version differ from each other. A shorter summary was
+also tried and **rejected**: it saved little and search found the right SOP less often.
 
 ## 1. One email, step by step
 
 ```mermaid
 flowchart LR
     A[Upload<br/>1 read, 1 write<br/>1 file] --> B[Read files<br/>and mask<br/>free, local]
-    B --> C[Gemini<br/>1,720 in / 234 out<br/>$0.00110]
-    C --> D[Search<br/>1 embedding, 133 chars<br/>$0.0000033]
+    B --> C[Gemini<br/>1,638 in / 144 out<br/>$0.00085]
+    C --> D[Search<br/>1 embedding, 124 chars<br/>$0.0000031]
     D --> E[Rules and draft<br/>no model call<br/>free]
     E --> F[Person decides<br/>Firestore only]
     classDef paid fill:#fde68a,stroke:#b45309,color:#111
@@ -29,21 +67,21 @@ flowchart LR
 
 ```mermaid
 pie title Cost of one email, in millionths of a dollar
-    "Gemini" : 1101.0
+    "Gemini" : 851.4
     "Cloud Run" : 91.0
     "Cloud Storage" : 10.9
     "Firestore" : 12.9
-    "Embedding" : 3.3
+    "Embedding" : 3.1
 ```
 
 | Part | USD per email | Share |
 |---|---:|---:|
-| Gemini (reading the email) | \$0.0011010 | 90.3% |
-| Cloud Run (assumed 3 s) | \$0.0000910 | 7.5% |
-| Cloud Storage (upload and read) | \$0.0000109 | 0.9% |
-| Firestore (13 reads, 10 writes) | \$0.0000129 | 1.1% |
-| Embedding (search query) | \$0.0000033 | 0.3% |
-| **Total** | **\$0.0012191** | **100%** |
+| Gemini (reading the email) | \$0.0008514 | 87.8% |
+| Cloud Run (assumed 3 s) | \$0.0000910 | 9.4% |
+| Cloud Storage (upload and read) | \$0.0000109 | 1.1% |
+| Firestore (13 reads, 10 writes) | \$0.0000129 | 1.3% |
+| Embedding (search query) | \$0.0000031 | 0.3% |
+| **Total** | **\$0.0009693** | **100%** |
 
 ## 3. The LLM call
 
@@ -53,14 +91,14 @@ pie title Cost of one email, in millionths of a dollar
 
 | Input part | Tokens | Share of input |
 |---|---:|---:|
-| Our instructions (the prompt below) | 632 | 37% |
-| The answer format (the `Analysis` schema) and message framing, by subtraction | 974 | 57% |
+| Our instructions (the prompt below) | 644 | 39% |
+| The answer format (the `Answer` schema) and message framing, by subtraction | 880 | 54% |
 | The email and attachment text | 114 | 7% |
-| **Total input** | **1,720** (largest 1,781) | |
-| **Output** | **234** (largest 475) | thinking tokens: 0 |
+| **Total input** | **1,638** (largest 1,699) | |
+| **Output** | **144** (largest 317) | thinking tokens: 0 |
 
-- **Money:** input \$0.000516 + output \$0.000585 = **\$0.001101**. Output is 12% of the tokens but 53% of the cost.
-- **Time:** 1.6 s on average.
+- **Money:** input \$0.000491 + output \$0.000360 = **\$0.000851**. Output is 8% of the tokens but 42% of the cost.
+- **Time:** 1.4 s on average.
 - The sample attachments are short. A long PDF adds roughly 1 token for every 4 characters.
 
 ### Calls in every situation
@@ -78,7 +116,7 @@ pie title Cost of one email, in millionths of a dollar
 | A person opens, approves or rejects | 0 | 0 |
 
 <details>
-<summary>The prompt (632 tokens, from <code>triage/service.py</code>)</summary>
+<summary>The prompt (644 tokens, from <code>triage/service.py</code>)</summary>
 
 ```text
 Classify the customer support case using the supplied excerpts as evidence.
@@ -135,8 +173,11 @@ there is no way to tell which order or charge they mean. Never ask for card,
 bank or password details.
 
 Set uncertain if the evidence is ambiguous, conflicting or insufficient to
-classify. Return a confidence between 0 and 1. Set act_by to null and reasons
-to an empty list. Do not recommend actions or write a customer reply.
+classify. Return a confidence between 0 and 1. Do not recommend actions or write a
+customer reply.
+
+Return the JSON on one line with no extra spaces. Make each quote the fewest exact words that
+contain the value.
 ```
 
 </details>
@@ -147,7 +188,7 @@ to an empty list. Do not recommend actions or write a customer reply.
 
 | When | Characters | Cost |
 |---|---:|---:|
-| One email (the short summary is embedded, not the email) | 133 | \$0.0000033 |
+| One email (the short summary is embedded, not the email) | 124 | \$0.0000031 |
 | One reindex (all 283 passages: rules 31,248, policies 8,187, past cases 3,039) | 42,474 | \$0.0011 |
 | App start (a one-word check) | 5 | about \$0 |
 
@@ -218,28 +259,27 @@ The app is **not deployed yet**, so today the only charges are Gemini, embedding
 
 | | 100 a day | 1,000 a day | 10,000 a day |
 |---|---:|---:|---:|
-| Gemini | \$3.30 | \$33.03 | \$330.30 |
-| Embeddings | \$0.01 | \$0.10 | \$1.00 |
+| Gemini | \$2.55 | \$25.54 | \$255.42 |
+| Embeddings | \$0.01 | \$0.09 | \$0.93 |
 | Firestore | \$0.00 | \$0.00 | \$3.02 |
 | Cloud Storage | \$0.04 | \$0.35 | \$3.50 |
 | Cloud Run | \$0.00 | \$0.00 | \$21.28 |
-| **Total a month** | **\$3.35** | **\$33.48** | **\$359.10** |
-| In rupees | ₹285 | ₹2,846 | ₹30,523 |
+| **Total a month** | **\$2.60** | **\$25.99** | **\$284.15** |
+| In rupees | ₹221 | ₹2,209 | ₹24,153 |
 
-**Development:** one run of the 96-email test set is 96 Gemini calls, about \$0.11.
+**Development:** one run of the 96-email test set is 96 Gemini calls, about \$0.08.
 
 ## 9. How to spend less
 
 | Idea | Effect | Note |
 |---|---|---|
 | Use Flex or Batch mode for emails that can wait | Gemini at half price: \$0.15 and \$1.25 per 1M tokens | Slower replies, needs code |
-| Shorter answer (fewer quotes and fields) | Output is 53% of the Gemini cost | Check accuracy on the test set |
-| Trim the answer format's descriptions | It is 57% of the input | Check accuracy on the test set |
+| Trim the answer format's descriptions | It is 54% of the input | Check accuracy on the test set |
 | Skip Gemini for more automatic notices | Saves the whole call for those | A wrong skip hides a real complaint |
 | Reindex once after uploading many files | Fewer embeddings, no quota error | |
 | Delete old files after a set period | Caps storage | Needs a retention decision |
 
-**Already done:** one Gemini call per email, drafts from templates, rules in code, 20 cases a page, cached on the screen.
+**Already done** (see the top): one Gemini call per email, a smaller answer, drafts from templates, rules in code, 20 cases a page, cached on the screen.
 Fewer database reads would save very little: the database is about 1% of the cost.
 
 **Set a budget alert** in Cloud Billing (for example \$10, at 50%, 80% and 100%). An alert only warns, it does not stop spending.

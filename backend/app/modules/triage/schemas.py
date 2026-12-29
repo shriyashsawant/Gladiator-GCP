@@ -50,7 +50,8 @@ class Entity(BaseModel):
     quote: str
 
 
-class Analysis(BaseModel):
+# What Gemini is asked to fill in. Every field, and every docstring, costs tokens on every email.
+class Answer(BaseModel):
     category: Category
     dispute_type: DisputeType | None
     priority: Priority
@@ -81,7 +82,12 @@ class Analysis(BaseModel):
         description="True only if the customer says they sent an earlier message about this same "
         "problem and got no answer. Mentioning a past order, call or payment does not count",
     )
-    act_by: datetime | None = None  # set by the rules, not the model
+
+
+class Analysis(Answer):
+    """Gemini's answer, plus what the rules add. The rest of the app uses this."""
+
+    act_by: datetime | None = None  # set by the rules, so the model is not asked for it
     reasons: list[str] = []
 
     def all_text(self) -> str:
