@@ -51,7 +51,10 @@ export function useDesk(session: Session) {
     onSuccess: (result, request) => {
       if (request.kind === "process") setNotice("Case processed.");
       if (request.kind === "review") {
-        setNotice(request.review.decision === "escalate" ? "Sent to the dispute officer." : "Decision saved.");
+        const sent = { escalate: "Sent to the dispute officer.", send_back: "Sent back to the support agent." };
+        setNotice(request.review.decision === "escalate" ? sent.escalate
+          : request.review.decision === "send_back" ? sent.send_back : "Decision saved.");
+        if (request.review.decision === "send_back") setSelected(null); // no longer the officer's
       }
       if (request.kind === "restore") {
         setNotice("Case restored.");
@@ -97,5 +100,10 @@ export function useDesk(session: Session) {
 
   const reload = () => void client.invalidateQueries({ queryKey: ["cases", session.userId] });
 
-  return { list, detail, action, selected, tab, showTab, setPage, reload, notice, open, submitted };
+  function processed(message: string) {
+    setNotice(message);
+    reload();
+  }
+
+  return { list, detail, action, selected, tab, showTab, setPage, reload, notice, open, submitted, processed };
 }

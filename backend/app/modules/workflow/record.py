@@ -4,10 +4,10 @@ from pathlib import Path
 from typing import Any
 
 from app.core.identity import Role
+from app.modules.cases.schemas import OFFICER
+from app.modules.decisions.schemas import Recommendation
 from app.modules.extraction.schemas import TextElement
-from app.modules.triage.schemas import Category
-
-OFFICER = "officer"  # the demo has one officer
+from app.modules.triage.schemas import Analysis, Category, DisputeType
 
 
 def _texts(elements: list[TextElement]) -> tuple[str, list[dict[str, str]]]:
@@ -24,6 +24,17 @@ def _texts(elements: list[TextElement]) -> tuple[str, list[dict[str, str]]]:
     return "\n".join(body), found
 
 
+def _for_officer(analysis: Analysis, result: Recommendation | None) -> bool:
+    """Clear disputes go straight to the officer. Unclear ones stay with the agent,
+    unless money or safety could be at risk."""
+    if result is not None and result.approver_role == Role.OFFICER:
+        return True
+    if analysis.category is not Category.DISPUTE:
+        return False
+    fraud = analysis.dispute_type is DisputeType.UNAUTHORIZED_PAYMENT
+    return not analysis.uncertain or fraud or analysis.serious_risk
+
+
 def fields(values: dict[str, Any]) -> dict[str, Any]:
     """Refresh results; keep the assigned reviewer until classification finishes."""
     extraction = values.get("extraction")
@@ -32,7 +43,6 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
     draft = values.get("draft")
     sops = values.get("sops")
     body, attachments = _texts(extraction.elements if extraction else [])
-    disputed = analysis is not None and analysis.category is Category.DISPUTE
     reasons = analysis.reasons if analysis else []
     if extraction and extraction.reason:  # why a file needs a person
         reasons = [extraction.reason, *reasons]
@@ -51,9 +61,10 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
         "draft": draft.model_dump(mode="json") if draft else None,
         "sops": sops.model_dump(mode="json") if sops else None,
     }
-    if analysis is not None:
-        needs_officer = disputed or (result is not None and result.approver_role == Role.OFFICER)
-        found["assigned_to"] = OFFICER if needs_officer else None
+    if holder := values.get("holder"):  # a person passed it on: their choice wins
+        found["assigned_to"] = OFFICER if holder == OFFICER else None
+    elif analysis is not None:
+        found["assigned_to"] = OFFICER if _for_officer(analysis, result) else None
     if result:
         found["status"] = result.status.value
     return found

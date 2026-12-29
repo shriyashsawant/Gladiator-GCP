@@ -18,4 +18,5 @@ class CaseState(TypedDict, total=False):
     sops: SopSearchResult
     recommendation: Recommendation
     draft: Draft
-    escalated: bool
+    escalated: bool  # passed to the other person, so it waits again
+    holder: str  # who a person passed it to

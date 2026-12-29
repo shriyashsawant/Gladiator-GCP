@@ -35,16 +35,16 @@ def by(name: str, role: Role) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_the_list_has_unread_cases_first_and_no_checkpoints(client: TestClient) -> None:
+def test_the_agent_list_has_no_officer_cases_and_no_checkpoints(client: TestClient) -> None:
     found = client.get("/api/cases", headers=by("agent", Role.AGENT)).json()
-    assert [case["case_id"] for case in found["items"]] == ["no-deadline", "urgent"]
+    assert [case["case_id"] for case in found["items"]] == ["no-deadline"]
     assert all("checkpoint" not in case for case in found["items"])
 
 
 def test_a_page_holds_20_cases_and_each_tab_has_a_count(client: TestClient) -> None:
     case = get_store().get("urgent") or {}
     for i in range(43):
-        get_store().write(f"c{i:02}", {**case, "case_id": f"c{i:02}"})
+        get_store().write(f"c{i:02}", {**case, "case_id": f"c{i:02}", "assigned_to": None})
     get_store().write("done", {**case, "case_id": "done", "status": "APPROVED"})
 
     def page(number: int, tab: str = "act_now") -> dict:  # type: ignore[type-arg]
@@ -52,12 +52,13 @@ def test_a_page_holds_20_cases_and_each_tab_has_a_count(client: TestClient) -> N
         return client.get(url, headers=by("agent", Role.AGENT)).json()  # type: ignore[no-any-return]
 
     pages = [page(n)["items"] for n in (1, 2, 3)]
-    assert [len(items) for items in pages] == [20, 20, 5]
-    assert len({c["case_id"] for items in pages for c in items}) == 45
+    assert [len(items) for items in pages] == [20, 20, 4]
+    assert len({c["case_id"] for items in pages for c in items}) == 44
     assert page(9)["page"] == 3  # past the end shows the last page
     assert page(1, "closed")["counts"] == {
-        "act_now": 45, "needs_information": 0, "no_reply": 0, "closed": 1,
+        "act_now": 44, "needs_information": 0, "no_reply": 0, "with_officer": 1, "closed": 1,
     }
+    assert [c["case_id"] for c in page(1, "with_officer")["items"]] == ["urgent"]
 
 
 def test_an_officer_sees_only_assigned_cases(client: TestClient) -> None:

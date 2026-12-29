@@ -1,4 +1,4 @@
-"""What a person does to a case: approve, edit, reject, hand over, or restore."""
+"""What a person does to a case: approve, edit, reject, pass it on, or restore."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -7,38 +7,46 @@ from app.core.identity import Role, User
 from app.core.masking import mask
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
-from app.modules.cases.schemas import Case, CaseStatus, Decision, HistoryEvent, Restore, Review
+from app.modules.cases.schemas import (
+    OFFICER,
+    Case,
+    CaseStatus,
+    Decision,
+    HistoryEvent,
+    Restore,
+    Review,
+)
 from app.modules.cases.service import find, require_viewer
 from app.modules.cases.store import get_store
 from app.modules.decisions.schemas import Recommendation
 from app.modules.drafts.schemas import Draft
-from app.modules.triage.schemas import Category
-from app.modules.workflow.record import OFFICER
 
 # A case in one of these is waiting for a person.
 WAITING = (CaseStatus.READY_FOR_REVIEW, CaseStatus.NEEDS_INFORMATION, CaseStatus.ESCALATE)
+
+
+# Passing a case on: who gets it, and the status it waits in.
+HANDOVER = {
+    Decision.ESCALATE: (OFFICER, CaseStatus.ESCALATE),
+    Decision.SEND_BACK: (None, CaseStatus.READY_FOR_REVIEW),
+}
 
 
 # ---- 1. A person decides ----
 
 
 def _require_reviewer(case: dict[str, Any], decision: Decision, user: User) -> None:
-    """Officers decide disputes. Agents handle the rest, and can hand a dispute over."""
-    # A case with no category could be a dispute, so it is treated as one.
-    disputed = case.get("category") not in (Category.GENERAL_QUERY, Category.NON_ACTIONABLE)
-    # Some rules need an officer even when the email is not a dispute.
-    rule = case.get("recommendation") or {}
-    disputed = disputed or rule.get("approver_role") == Role.OFFICER
-    escalating = decision is Decision.ESCALATE
+    """Whoever has the case decides it. Each role can also pass it to the other."""
+    with_officer = case.get("assigned_to") is not None
     allowed = False  # any other role
 
     if user.role is Role.OFFICER:
-        require_viewer(case, user)
-        allowed = disputed and not escalating  # it is already with the officer
-    elif user.role is Role.AGENT and disputed:
-        allowed = escalating  # an agent can only hand a dispute over
-    elif user.role is Role.AGENT:
-        allowed = not escalating  # only a dispute is handed over
+        require_viewer(case, user)  # only a case assigned to them
+        allowed = decision is not Decision.ESCALATE  # it is already with the officer
+    elif user.role is Role.AGENT and not with_officer:
+        # A case nobody could read may be a dispute: pass it on, unless the officer returned it.
+        read = case.get("category") is not None or bool(case.get("returned"))
+        allowed = decision is Decision.ESCALATE or (read and decision is not Decision.SEND_BACK)
 
     if not allowed:
         raise AppError(ErrorCode.FORBIDDEN, "Your role cannot make this decision.", 403)
@@ -62,8 +70,11 @@ def save_decision(
 
     The workflow has already checked the person; saving refuses an old version.
     """
-    if review.decision is Decision.ESCALATE:  # still waiting, now for the officer
-        fields: dict[str, Any] = {"status": CaseStatus.ESCALATE.value, "assigned_to": OFFICER}
+    if review.decision in HANDOVER:  # still waiting, now for the other person
+        holder, status = HANDOVER[review.decision]
+        fields: dict[str, Any] = {"status": status.value, "assigned_to": holder}
+        if review.decision is Decision.SEND_BACK:
+            fields["returned"] = True
         chosen = None
     else:
         rejected = review.decision is Decision.REJECT

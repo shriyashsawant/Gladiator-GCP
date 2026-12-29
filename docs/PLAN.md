@@ -35,8 +35,8 @@ pauses with LangGraph `interrupt()`; the review request resumes it with `Command
 ## Roles
 | Role | Can | Cannot |
 |---|---|---|
-| Support agent | Submit, search, triage, restore suppressed items, answer general queries, escalate | Approve disputes |
-| Dispute officer | Work assigned disputes, check evidence, approve, reject or escalate | Manage roles or SOPs |
+| Support agent | Submit and process (also in a batch), restore suppressed items, decide general and unclear cases, escalate | Decide a case the officer holds |
+| Dispute officer | Gets clear disputes automatically; check evidence, approve, reject or send back to the agent | Manage roles or SOPs |
 | Administrator | Manage access, publish SOPs, read audit metadata | Read email bodies, approve replies |
 
 ## Inbox order: the act-by clock
@@ -96,7 +96,7 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> review
 - The Gemini and Firestore steps get 3 tries (waits of about 1s and 2s). Our own errors are not
   retried. Turn off the Gemini client's own retries, or the tries multiply.
 - One run per case at a time: a 5 minute lock on the case document. An agent can `escalate` a
-  dispute; the graph then waits again for the officer.
+  case and the officer can `send_back`; the graph then waits again for the other person.
 - A changed file in the bucket's `sops/` folder reaches the SOP service through Eventarc. It writes
   `sop-index/index.json`; the API looks for a newer one at most once a minute.
 - Orders and payments load into SQLite at startup (`modules/records`); `make db` builds it by hand.

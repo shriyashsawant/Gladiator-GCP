@@ -27,16 +27,21 @@ test("officers only open uploaded cases assigned to them; agents may open new ca
   assert.equal(canOpenUploadedCase({ assigned_to: null }, { role: "customer_support_agent" }), true);
 });
 
-test("officers decide disputes; agents decide the rest and can only hand a dispute over", async () => {
+test("whoever has the case decides it, and each role can pass it to the other", async () => {
   const { reviewOptions } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
   const officer = { userId: "officer", role: "dispute_resolution_officer" };
   const agent = { userId: "agent", role: "customer_support_agent" };
-  const dispute = { status: "READY_FOR_REVIEW", analysis: { category: "DISPUTE" } };
-  assert.deepEqual(reviewOptions(dispute, officer), { waitingFor: "the dispute officer", canDecide: true, canEscalate: false });
-  assert.deepEqual(reviewOptions(dispute, agent), { waitingFor: "the dispute officer", canDecide: false, canEscalate: true });
-  assert.equal(reviewOptions({ ...dispute, status: "ESCALATE" }, agent).canEscalate, false);
-  const unclassified = { status: "NEEDS_INFORMATION" };
-  assert.equal(reviewOptions(unclassified, agent).canDecide, false);
-  assert.equal(reviewOptions(unclassified, agent).canEscalate, true);
-  assert.equal(reviewOptions(unclassified, officer).canDecide, true);
+  const options = (item, who) => {
+    const { canDecide, canEscalate, canSendBack } = reviewOptions(item, who);
+    return [canDecide, canEscalate, canSendBack];
+  };
+  const theirs = { category: "DISPUTE", assigned_to: "officer" };
+  assert.deepEqual(options(theirs, officer), [true, false, true]);
+  assert.deepEqual(options(theirs, agent), [false, false, false]);
+  const mine = { category: "GENERAL_QUERY", assigned_to: null };
+  assert.deepEqual(options(mine, agent), [true, true, false]);
+  assert.deepEqual(options(mine, officer), [false, false, false]);
+  const unread = { assigned_to: null };
+  assert.deepEqual(options(unread, agent), [false, true, false]);
+  assert.deepEqual(options({ ...unread, returned: true }, agent), [true, true, false]);
 });

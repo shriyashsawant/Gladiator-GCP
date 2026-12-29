@@ -151,7 +151,7 @@ The case record, the history, the review action and access checks. Sign-in is al
 
 ### Story 13, day 4: Review and approve (#14)
 - **Work in:** `backend/app/modules/cases/review.py (check_review)`
-- **Do:** Approve, edit, reject and choose another action, or escalate. Officer for disputes; agent for general queries and escalating. Old version is rejected.
+- **Do:** Approve, edit, reject and choose another action, escalate or send back. Clear disputes go to the officer; general and unclear cases stay with the agent. Old version is rejected.
 
 ### Story 14, day 4: Status and history (#15)
 - **Work in:** `backend/app/modules/cases/service.py and router.py (case_history)`

@@ -7,7 +7,7 @@ const source = await readFile(new URL("../src/features/cases/inbox-rules.ts", im
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 });
-const { pageCount, deadlineLabel } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const { pageCount, processEach, deadlineLabel } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
 test("missing or malformed deadlines display a safe fallback", () => {
   assert.equal(deadlineLabel(null), "Deadline not set");
@@ -16,4 +16,15 @@ test("missing or malformed deadlines display a safe fallback", () => {
 
 test("20 cases fill one page, and an empty tab still shows page one", () => {
   assert.deepEqual([0, 20, 21, 41].map(pageCount), [1, 1, 2, 3]);
+});
+
+test("emails are processed one by one, and three failures in a row stop it", async () => {
+  const seen = [];
+  const run = (bad) => processEach(["a", "b", "c", "d", "e"], async (id) => {
+    seen.push(id);
+    if (bad.includes(id)) throw new Error("busy");
+  }, () => {});
+  assert.deepEqual(await run(["b"]), { done: 4, failed: 1, left: 0 });
+  assert.deepEqual(seen, ["a", "b", "c", "d", "e"]);
+  assert.deepEqual(await run(["a", "b", "c"]), { done: 0, failed: 3, left: 2 });
 });
