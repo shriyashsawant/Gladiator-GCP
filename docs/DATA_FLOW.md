@@ -39,6 +39,26 @@ The rule: what the app cannot rebuild from files in the repository goes to Fires
 `actor_id`, `action`, `reason`, `at`, `recommended_action`, `recommended_text`, `chosen_action`,
 `final_text`. Only added to, never edited.
 
+### Status, progress bar and history
+
+The progress bar is not saved. The screen works it out from `status` each time it loads the case
+(`web/src/features/cases/case-labels.ts`).
+
+| On the case | Progress bar |
+|---|---|
+| `RECEIVED` | "Read and classified" is the current step |
+| `RECEIVED` and `processing_failed` | That step in red |
+| `NEEDS_INFORMATION`, no `category` | That step in red |
+| `NEEDS_INFORMATION` with a `category` | "Review" in red |
+| `READY_FOR_REVIEW`, `ESCALATE` | "Review" is the current step |
+| `APPROVED`, `REJECTED`, `SUPPRESSED` | All steps done |
+
+It is not live: it changes when the screen reads the case again, for example after an action.
+
+`history` records only what people do: approve, edit, reject, hand to the officer and restore. It
+does not record that an email arrived, was processed, failed or got a new file. A full audit trail
+is not built yet.
+
 ### Read and write
 ```python
 from app.modules.cases.store import get_store
@@ -216,6 +236,13 @@ backup, because a model can be fooled.
 
 **Paths:** `DATA_DIR` is the dataset folder (`../dataset` locally, `/app/data` in the image). With a
 bucket, files are read from `sops/`, `policies/`, `history/history.jsonl` and `rules/sop_rules.json`.
+
+**What the search is based on:** not the email text. The query is the short `summary` Gemini
+wrote from the email and attachments, and only documents of the case's `dispute_type` are searched
+(general queries search the general ones). SOPs are ranked by their best 3 sections, and each match
+is shown as the whole rule. A wrong type or summary therefore gives a wrong search. Nothing is
+searched for emails that need no reply, or for a delivery problem where our records do not show the
+parcel as delivered.
 
 ## 7. GCP setup (console)
 | Step | What |
