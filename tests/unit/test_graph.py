@@ -5,7 +5,7 @@ import pytest
 
 from app.core.identity import Role, User
 from app.errors.domain import AppError, not_built
-from app.modules.cases import service as cases
+from app.modules.cases import review as cases
 from app.modules.cases.schemas import CaseStatus, Decision, Review
 from app.modules.cases.store import MemoryDocuments
 from app.modules.cases.views import CaseDetail
@@ -36,7 +36,7 @@ def fake(
     reply = Draft(action_code="share", draft_text="t", source_ids=[], missing_facts=[])
     monkeypatch.setattr(cases, "save_decision", lambda *_: None)
     monkeypatch.setattr(extraction, "extract", lambda _: found)
-    monkeypatch.setattr(triage, "analyze", lambda _: analysis)
+    monkeypatch.setattr(triage, "analyze", lambda *_, **__: analysis)
     empty = SopSearchResult(status=MatchStatus.MATCHED, hits=[])
     monkeypatch.setattr(retrieval, "search", lambda _: empty)
     monkeypatch.setattr(decisions, "recommend", lambda *_: result)
@@ -113,7 +113,7 @@ def general(monkeypatch: pytest.MonkeyPatch) -> Counting:
     return use(monkeypatch)
 
 
-def fail(*_: object) -> None:
+def fail(*_: object, **__: object) -> None:
     raise ValueError("down")
 
 
@@ -183,7 +183,7 @@ def test_a_failed_draft_resumes_without_repeating_gemini(monkeypatch: pytest.Mon
         service.process("c1", AGENT)
     assert documents.data["c1"]["processing_failed"] is True
     monkeypatch.setattr(drafts, "write_draft", working)
-    monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini again"))
+    monkeypatch.setattr(triage, "analyze", lambda *_, **__: pytest.fail("called Gemini again"))
     monkeypatch.setattr(extraction, "extract", lambda _: pytest.fail("read the email again"))
     assert service.process("c1", AGENT).status == CaseStatus.READY_FOR_REVIEW
     assert documents.data["c1"]["processing_failed"] is False
@@ -202,7 +202,7 @@ def test_a_failed_last_save_keeps_the_analysis(monkeypatch: pytest.MonkeyPatch) 
     with pytest.raises(ValueError):
         service.process("c1", AGENT)
     monkeypatch.setattr(documents, "write", real)
-    monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini again"))
+    monkeypatch.setattr(triage, "analyze", lambda *_, **__: pytest.fail("called Gemini again"))
     service.process("c1", AGENT)
     assert documents.data["c1"]["status"] == "READY_FOR_REVIEW"
 
@@ -226,7 +226,7 @@ def test_a_dropped_connection_while_saving_is_retried(monkeypatch: pytest.Monkey
 def test_a_processed_or_unknown_case_is_not_run(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
     documents.data["c1"]["status"] = "APPROVED"
-    monkeypatch.setattr(triage, "analyze", lambda _: pytest.fail("called Gemini"))
+    monkeypatch.setattr(triage, "analyze", lambda *_, **__: pytest.fail("called Gemini"))
     for case_id, status in (("c1", 409), ("missing", 404)):
         with pytest.raises(AppError) as refused:
             service.process(case_id, AGENT)
@@ -253,7 +253,7 @@ def test_temporary_errors_are_tried_three_times(
     monkeypatch.setattr(time, "sleep", lambda _: None)
     calls: list[int] = []
 
-    def broken(_: object) -> None:
+    def broken(*_: object, **__: object) -> None:
         calls.append(1)
         raise error("busy")
 
@@ -272,7 +272,7 @@ def test_a_second_run_of_the_same_case_is_refused(monkeypatch: pytest.MonkeyPatc
     analyze = triage.analyze
     refused: list[int] = []
 
-    def click_again(found: Extraction) -> Analysis:
+    def click_again(found: Extraction, **_: object) -> Analysis:
         with pytest.raises(AppError) as busy:
             service.process("c1", AGENT)
         refused.append(busy.value.http_status)
@@ -330,10 +330,16 @@ def test_a_file_added_during_a_run_waits(monkeypatch: pytest.MonkeyPatch) -> Non
     assert documents.data["c1"]["locked_until"]  # still the other run's lock
 
 
-def test_a_risky_mail_is_never_suppressed(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("signal", [
+    {"priority": Priority.HIGH}, {"confidence": 0.4}, {"uncertain": True},
+    {"instructs_the_ai": True},
+])
+def test_a_risky_mail_is_never_suppressed(
+    monkeypatch: pytest.MonkeyPatch, signal: dict[str, object],
+) -> None:
     fake(monkeypatch, Category.NON_ACTIONABLE, CaseStatus.ESCALATE, False)
-    risky = triage.analyze(None).model_copy(update={"priority": Priority.HIGH})  # type: ignore[arg-type]
-    monkeypatch.setattr(triage, "analyze", lambda _: risky)
+    risky = triage.analyze(Extraction(elements=[], needs_human=False)).model_copy(update=signal)
+    monkeypatch.setattr(triage, "analyze", lambda *_, **__: risky)
     state = build_graph().invoke({"case_id": "c1"})
     assert state["recommendation"].status == CaseStatus.ESCALATE
 
@@ -367,7 +373,7 @@ def test_an_assigned_officer_can_process_their_dispute(monkeypatch: pytest.Monke
 def test_an_unfinished_story_is_not_a_processing_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
 
-    def not_ready(_: object) -> None:
+    def not_ready(*_: object, **__: object) -> None:
         raise not_built("EDM-05")
 
     monkeypatch.setattr(triage, "analyze", not_ready)

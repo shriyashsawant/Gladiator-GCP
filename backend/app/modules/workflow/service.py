@@ -56,6 +56,8 @@ def process(case_id: str, user: User) -> Recommendation:
 
         # No input means "continue from the checkpoint".
         new_run = {"case_id": case_id, "restored": bool(case.get("restored"))}
+        if case.get("created_at"):
+            new_run["received_at"] = str(case["created_at"])
         start = None if unfinished else new_run
         try:
             state = graph.invoke(start, _thread(case_id), durability="sync")

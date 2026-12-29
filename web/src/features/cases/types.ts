@@ -14,7 +14,7 @@ export type CaseRecord = {
   sender: string;
   subject: string;
   body: string;
-  extracted_attachments?: { name: string; text: string }[];
+  extracted_attachments?: { name: string; text: string; notice?: string }[];
   status: CaseStatus;
   version: number;
   processing_failed?: boolean; // Older case records may not have this field yet.

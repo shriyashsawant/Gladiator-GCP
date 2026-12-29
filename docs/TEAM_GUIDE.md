@@ -44,7 +44,8 @@ The case store and these saves are in the base and have been run against real Fi
 ```bash
 git clone -b dev https://github.com/shriyashsawant/Gladiator-GCP.git
 cd Gladiator-GCP
-make setup PY=python3.13      # or python3.12, and Node 22
+make setup PY=python3.13      # or python3.12; needs uv (brew install uv) and Node 22
+# after changing a dependency in backend/pyproject.toml: cd backend && uv lock
 cp .env.example .env          # fill in JWT_SECRET and the three passwords
 make run                      # http://127.0.0.1:8000/docs
 make check
@@ -149,7 +150,7 @@ The case record, the history, the review action and access checks. Sign-in is al
 - **Others need from you:** The decision and history, the case lists, and routes to open a file and restore a case.
 
 ### Story 13, day 4: Review and approve (#14)
-- **Work in:** `backend/app/modules/cases/service.py (check_review)`
+- **Work in:** `backend/app/modules/cases/review.py (check_review)`
 - **Do:** Approve, edit, reject and choose another action, or escalate. Officer for disputes; agent for general queries and escalating. Old version is rejected.
 
 ### Story 14, day 4: Status and history (#15)

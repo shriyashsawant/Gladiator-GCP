@@ -34,7 +34,7 @@ export function LoginForm({ onLogin }: Props) {
       <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-2xl">
         <p className="text-sm font-semibold text-indigo-600">✉ Email Dispute Desk</p>
         <h1 className="mt-2 text-2xl font-semibold">Sign in</h1>
-        <p className="mt-1 text-sm text-slate-600">Open your inbox and review customer emails.</p>
+        <p className="mt-1 text-sm text-slate-600">Use your staff username and password.</p>
         <form onSubmit={submit} className="mt-6 space-y-4">
           <label className="block text-sm font-medium">Username
             <input name="username" autoComplete="username" required maxLength={50} className="field" />

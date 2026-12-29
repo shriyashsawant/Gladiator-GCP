@@ -25,7 +25,7 @@ class NewCase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)  # so blanks fail min_length
 
     sender: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    subject: str = Field(min_length=1, max_length=200)
+    subject: str = Field(min_length=1, max_length=200, pattern=r"^[^\r\n]+$")  # one line
     body: str = Field(min_length=1, max_length=20_000)
 
 
@@ -53,9 +53,11 @@ class Decision(StrEnum):
 
 
 class Review(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     decision: Decision
     reason: str = Field(min_length=1, max_length=1_000)
-    expected_version: int
+    expected_version: int = Field(ge=1)
     edited_text: str | None = None
     chosen_action: str | None = None
 
@@ -69,6 +71,8 @@ class Review(BaseModel):
 
 
 class Restore(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     reason: str = Field(min_length=1, max_length=1_000)
 
 

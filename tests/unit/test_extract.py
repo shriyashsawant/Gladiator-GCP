@@ -11,6 +11,7 @@ from app.core.masking import mask
 from app.core.settings import get_settings
 from app.modules.cases import files
 from app.modules.cases.store import get_store
+from app.modules.extraction import service
 from app.modules.extraction.schemas import Extraction
 from app.modules.extraction.service import extract
 
@@ -110,3 +111,46 @@ def test_the_subject_is_read_and_masked() -> None:
     paths = [files.save("c1", "message.txt", b"please help")]
     get_store().write("c1", {"files": paths, "subject": "Charged twice, PAN ABCDE1234F"})
     assert [e.text for e in extract("c1").elements] == ["Charged twice, PAN ****", "please help"]
+
+
+STATEMENT = "14 Nov GLD*ONLINE INR 4,899.00 settled, order ORD-900001, ref 70234"
+
+
+def pdf_with(line: str) -> bytes:
+    """A real one-page PDF with selectable text."""
+    stream = f"BT /F1 11 Tf 40 750 Td ({line}) Tj ET".encode()
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    table = b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    end = b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % len(out)
+    return out + b"xref\n0 6\n0000000000 65535 f \n" + table + end
+
+
+def word_table_with(line: str) -> bytes:
+    """A real Word file with the words in a table, as statements often are."""
+    document = Document()
+    cells = document.add_table(rows=1, cols=2).rows[0].cells
+    cells[0].text, cells[1].text = "Statement", line
+    saved = BytesIO()
+    document.save(saved)
+    return saved.getvalue()
+
+
+@pytest.mark.parametrize(
+    "name, data", [("s.pdf", pdf_with(STATEMENT)), ("s.docx", word_table_with(STATEMENT))]
+)
+def test_amounts_and_order_numbers_survive_reading_a_real_file(name: str, data: bytes) -> None:
+    elements, problems = service.read_source(name, data)
+    text = " ".join(element.text for element in elements)
+    assert not problems
+    assert all(part in text for part in ("4,899.00", "ORD-900001", "70234"))

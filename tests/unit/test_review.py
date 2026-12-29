@@ -58,7 +58,7 @@ def think(monkeypatch: pytest.MonkeyPatch, category: Category) -> None:
     reply = Draft(action_code="share", draft_text="Dear customer", source_ids=[], missing_facts=[])
     read = Extraction(elements=[], needs_human=False)
     monkeypatch.setattr(extraction, "extract", lambda _: read)
-    monkeypatch.setattr(triage, "analyze", lambda _: analysis)
+    monkeypatch.setattr(triage, "analyze", lambda *_, **__: analysis)
     monkeypatch.setattr(retrieval, "search", lambda _: found)
     monkeypatch.setattr(decisions, "recommend", lambda *_: result)
     monkeypatch.setattr(drafts, "write_draft", lambda *_: reply)
@@ -140,6 +140,9 @@ def test_a_restored_case_is_not_suppressed_again(
     get_store().write(case_id, {"processing_failed": True})
     assert client.post(restore, json={"reason": "x"}, headers=by("officer")).status_code == 403
     assert client.post(restore, json={"reason": "real"}, headers=by("agent")).status_code == 200
+    replay = client.post("/api/cases", json=mail, headers=by("agent")).json()
+    assert replay["case_id"] == case_id and replay["status"] == "RECEIVED"
+    assert replay["reasons"] == [] and replay["version"] == 2
     assert get_store().get(case_id)["processing_failed"] is False  # type: ignore[index]
     assert client.post(restore, json={"reason": "real"}, headers=by("agent")).status_code == 409
     result = client.post(f"/api/cases/{case_id}/process", headers=by("agent"))

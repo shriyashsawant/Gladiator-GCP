@@ -41,7 +41,12 @@ def embeddings() -> Embeddings:
                 project=settings.gcp_project_id,
                 location=settings.embedding_location,
             )
-            vertex.embed_query("ready")
+            try:
+                vertex.embed_query("ready")
+            except Exception as error:
+                # A full quota passes in a minute. Switching models would break the saved index.
+                if "RESOURCE_EXHAUSTED" not in str(error):
+                    raise
             return vertex
         except Exception:
             log.warning("Vertex embeddings unavailable; using the local model", exc_info=True)

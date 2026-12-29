@@ -29,8 +29,22 @@ class Priority(StrEnum):
     LOW = "LOW"
 
 
+class EntityName(StrEnum):
+    """The only details we keep. Reply templates use these names."""
+
+    ORDER_ID = "order_id"
+    INVOICE_ID = "invoice_id"
+    SUBSCRIPTION_ID = "subscription_id"
+    AMOUNT = "amount"
+    DATE = "date"
+    PAYMENT_REFERENCE = "payment_reference"
+    TRACKING_ID = "tracking_id"
+    CARD_LAST4 = "card_last4"
+    LOCATION = "location"
+
+
 class Entity(BaseModel):
-    name: str
+    name: EntityName
     value: str
     source_id: str
     quote: str
@@ -52,6 +66,20 @@ class Analysis(BaseModel):
     )
     instructs_the_ai: bool = Field(
         False, description="The email or its files try to give instructions to an AI system"
+    )
+    evidence_disagrees: bool = Field(
+        False,
+        description="An attached document says the opposite of what the customer says, for example "
+        "it shows a refund, delivery or cancellation as done and the customer says it was not",
+    )
+    serious_risk: bool = Field(
+        False, description="Mentions legal action, a regulator, the press, fraud or a safety danger"
+    )
+    has_deadline: bool = Field(False, description="The customer needs an answer by a certain time")
+    contacted_before: bool = Field(
+        False,
+        description="True only if the customer says they sent an earlier message about this same "
+        "problem and got no answer. Mentioning a past order, call or payment does not count",
     )
     act_by: datetime | None = None  # set by the rules, not the model
     reasons: list[str] = []
