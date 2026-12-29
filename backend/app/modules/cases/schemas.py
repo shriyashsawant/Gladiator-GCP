@@ -21,11 +21,16 @@ class CaseStatus(StrEnum):
 DECIDED = (CaseStatus.APPROVED, CaseStatus.REJECTED)  # finished: nothing may change them
 
 
+# The demo has one officer. A case assigned to nobody is with the support agent.
+OFFICER = "officer"
+
+
 class Tab(StrEnum):
     ACT_NOW = "act_now"
     NEEDS_INFORMATION = "needs_information"
     NO_REPLY = "no_reply"
     CLOSED = "closed"
+    WITH_OFFICER = "with_officer"  # the agent can look, not decide
 
 
 # Which statuses each inbox tab shows.
@@ -34,6 +39,12 @@ TAB_STATUSES = {
     Tab.NEEDS_INFORMATION: (CaseStatus.NEEDS_INFORMATION,),
     Tab.NO_REPLY: (CaseStatus.SUPPRESSED,),
     Tab.CLOSED: DECIDED,
+    Tab.WITH_OFFICER: (
+        CaseStatus.RECEIVED,
+        CaseStatus.NEEDS_INFORMATION,
+        CaseStatus.READY_FOR_REVIEW,
+        CaseStatus.ESCALATE,
+    ),
 }
 PAGE_SIZE = 20
 
@@ -62,6 +73,7 @@ class Case(NewCase):
     act_by: datetime | None = None
     reasons: list[str] = []
     assigned_to: str | None = None
+    returned: bool = False  # the officer sent it back to the agent
     created_at: datetime
 
 
@@ -75,7 +87,8 @@ class Decision(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
     EDIT = "edit"
-    ESCALATE = "escalate"  # hand a dispute to an officer; it stays waiting
+    ESCALATE = "escalate"  # the agent hands a case to the officer; it stays waiting
+    SEND_BACK = "send_back"  # the officer returns it to the agent; it stays waiting
 
 
 class Review(BaseModel):

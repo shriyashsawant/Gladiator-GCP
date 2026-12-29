@@ -14,17 +14,17 @@ export function isWaiting(item: CaseRecord): boolean {
   return ["READY_FOR_REVIEW", "NEEDS_INFORMATION", "ESCALATE"].includes(item.status);
 }
 
-// The same rules the server enforces: officers decide disputes, agents the rest and can hand one over.
+// The same rules the server enforces: whoever has the case decides it, and each can pass it on.
 export function reviewOptions(item: CaseRecord, session: Session) {
-  // No category could be a dispute, so it is treated as one.
-  const category = item.analysis?.category;
-  // Some rules need an officer even when the email is not a dispute.
-  const disputed = (category !== "GENERAL_QUERY" && category !== "NON_ACTIONABLE")
-    || item.recommendation?.approver_role === "dispute_resolution_officer";
+  const withOfficer = Boolean(item.assigned_to);
   const officer = session.role === "dispute_resolution_officer";
+  const mine = officer ? item.assigned_to === session.userId : !withOfficer;
+  // A case nobody could read may be a dispute: the agent passes it on.
+  const read = Boolean(item.category ?? item.analysis?.category) || Boolean(item.returned);
   return {
-    waitingFor: disputed ? "the dispute officer" : "a support agent",
-    canDecide: officer ? disputed : !disputed,
-    canEscalate: !officer && disputed && item.status !== "ESCALATE",
+    waitingFor: withOfficer ? "the dispute officer" : "a support agent",
+    canDecide: mine && (officer || read),
+    canEscalate: !officer && mine,
+    canSendBack: officer && mine,
   };
 }

@@ -10,7 +10,8 @@ type Event = { actor_id: string; action: string; reason: string; at: string; cho
 
 const DONE: Record<string, string> = {
   approve: "approved", edit: "edited and approved", reject: "rejected",
-  escalate: "sent to the dispute officer", restore: "restored",
+  escalate: "sent to the dispute officer", send_back: "sent back to the support agent",
+  restore: "restored",
 };
 
 export function History({ caseId, session, version }: { caseId: string; session: Session; version: number }) {

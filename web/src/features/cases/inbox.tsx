@@ -6,15 +6,15 @@ import { StatusBadge } from "./status-badge";
 import { ClassificationTags } from "./classification";
 
 type Props = {
-  data: CasePage; officer: boolean; tab: InboxTab;
+  data: CasePage; tab: InboxTab;
   onTab: (tab: InboxTab) => void; onPage: (page: number) => void;
   onReload: () => void; onOpen: (id: string) => void;
 };
 
-export function Inbox({ data, officer, tab, onTab, onPage, onReload, onOpen }: Props) {
-  // Emails needing no reply are never assigned to an officer.
-  const tabs = officer ? inboxTabs.filter((name) => name !== "No reply needed") : inboxTabs;
-  const total = data.counts[tabKeys[tab]];
+export function Inbox({ data, tab, onTab, onPage, onReload, onOpen }: Props) {
+  // The server sends a count only for the tabs this person has.
+  const tabs = inboxTabs.filter((name) => tabKeys[name] in data.counts);
+  const total = data.counts[tabKeys[tab]] ?? 0;
   const pages = pageCount(total);
   const { page, items } = data;
   return (

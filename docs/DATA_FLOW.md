@@ -140,8 +140,12 @@ graph.invoke(Command(resume=decision), thread)                  # continue after
 The lock is `locked_until` on the case (5 minutes). The last save clears it; a failed run clears it
 on the way out. So a run costs 1 read and 4 writes.
 
-**Escalate:** the decision `escalate` records history, sets `ESCALATE` and pauses again for the
-officer.
+**Who gets a case:** a dispute, clear or not, or a rule that needs the officer, is assigned to the
+officer when it is processed. The rest stay with the agent. Whoever holds a case decides it.
+
+**Passing it on:** `escalate` (agent to officer) and `send_back` (officer to agent) record the reason
+in history and pause again for the other person. An agent cannot close a case nobody could read,
+unless the officer sent it back.
 
 `thread` is `{"configurable": {"thread_id": case_id}}`. `durability="sync"` saves before the next step
 starts.

@@ -36,20 +36,21 @@ export type CaseRecord = {
   act_by: string | null;
   reasons: string[];
   assigned_to: string | null;
+  returned?: boolean; // the officer sent it back to the agent
   created_at: string;
 };
 
 export type Review = {
-  decision: "approve" | "edit" | "reject" | "escalate";
+  decision: "approve" | "edit" | "reject" | "escalate" | "send_back";
   reason: string;
   edited_text?: string;
   chosen_action?: string;
 };
 
-export type InboxTab = "Act now" | "Needs information" | "No reply needed" | "Closed";
-export const inboxTabs: InboxTab[] = ["Act now", "Needs information", "No reply needed", "Closed"];
+export type InboxTab = "Act now" | "Needs information" | "No reply needed" | "With officer" | "Closed";
+export const inboxTabs: InboxTab[] = ["Act now", "Needs information", "No reply needed", "With officer", "Closed"];
 export const tabKeys = {
   "Act now": "act_now", "Needs information": "needs_information",
-  "No reply needed": "no_reply", "Closed": "closed",
+  "No reply needed": "no_reply", "With officer": "with_officer", "Closed": "closed",
 } as const;
-export type CasePage = { items: CaseRecord[]; counts: Record<(typeof tabKeys)[InboxTab], number>; page: number };
+export type CasePage = { items: CaseRecord[]; counts: Partial<Record<(typeof tabKeys)[InboxTab], number>>; page: number };

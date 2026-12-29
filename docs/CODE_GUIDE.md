@@ -78,7 +78,7 @@ Read them in this order.
 | `schemas.py` | **What** a case, a review and a history entry look like. Lists the statuses |
 | `router.py` | The addresses: list, open, history, restore, download a file |
 | `service.py` | **Who** may see a case, and reading it |
-| `review.py` | What a person does: approve, edit, reject, hand over, restore |
+| `review.py` | What a person does: approve, edit, reject, pass it on, restore |
 | `views.py` | What the case page receives: the case plus what was found |
 | `store.py` | Where the record is kept: Firestore, or memory for local runs |
 | `files.py` | Where the files are kept: `cases/{id}/email/` and `cases/{id}/attachments/` |
@@ -159,7 +159,8 @@ facts unclear → no clear SOP → the SOP's action.
 | `features/cases/email-intake.tsx` | Upload one or many `.eml` files, or write one in a pop-up |
 | `features/cases/inbox.tsx`, `inbox-rules.ts` | The tabs and one page of 20 cases; the server picks them |
 | `features/cases/case-detail.tsx` | One case: masked text, next step, files |
-| `features/cases/decision-panel.tsx`, `history.tsx` | Approve, edit, reject or hand over, and who did what |
+| `features/cases/decision-panel.tsx`, `history.tsx` | Approve, edit, reject or pass on, and who did what |
+| `features/cases/process-new.tsx` | One button that processes the new emails on the page |
 | `features/cases/classification.tsx`, `progress.tsx`, `case-labels.ts` | What the AI decided, and how far the case has got |
 | `features/cases/source-references.tsx` | The SOPs, policy and past cases behind a case |
 | `features/cases/case-actions.ts` | Which buttons a person is offered |
