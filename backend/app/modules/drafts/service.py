@@ -4,6 +4,7 @@ Nothing is sent. The graph asks for a draft only when a case is safe to answer.
 """
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,17 @@ from app.modules.triage.schemas import Analysis
 
 # Used when there is no template, or a detail it needs is missing. It promises nothing.
 NEUTRAL_REPLY = "Thank you for your message."
+
+
+def _valid_fact(name: str, value: str) -> bool:
+    """Accept only short reference codes and amounts in supported formats."""
+    if name in ("order_id", "invoice_id", "subscription_id"):
+        pattern = r"(?=[A-Za-z0-9-]{1,40}\Z)(?=.*[0-9])[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"
+        return bool(re.fullmatch(pattern, value))
+    if name == "amount":
+        pattern = r"(?:INR ?|Rs\.? ?|₹)?[0-9]{1,9}(?:\.[0-9]{1,2})?"
+        return bool(re.fullmatch(pattern, value, re.IGNORECASE))
+    return False
 
 
 @lru_cache
@@ -33,13 +45,13 @@ def write_draft(
     facts: dict[str, str] = {
         entity.name: entity.value
         for entity in analysis.entities
-        if entity.value.strip() and entity.value in source_text
+        if _valid_fact(entity.name, entity.value) and entity.value in source_text
     }
     facts["case_id"] = case_id
 
     text = NEUTRAL_REPLY
     sources = recommendation.source_ids  # the SOP first, then the policies
-    template = _templates().get(sources[0])
+    template = _templates().get(sources[0]) if sources else None
     if template and all(name in facts for name in template["placeholders"]):
         text = template["text"]
         for name in template["placeholders"]:

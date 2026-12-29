@@ -23,7 +23,11 @@ WAITING = (CaseStatus.READY_FOR_REVIEW, CaseStatus.NEEDS_INFORMATION, CaseStatus
 
 def _require_reviewer(case: dict[str, Any], decision: Decision, user: User) -> None:
     """Officers decide disputes. Agents handle the rest, and can hand a dispute over."""
-    disputed = case.get("category") == Category.DISPUTE
+    category = case.get("category")
+    # An unknown category could be a dispute; do not let anyone finalize it.
+    if category not in (Category.DISPUTE, Category.GENERAL_QUERY, Category.NON_ACTIONABLE):
+        raise AppError(ErrorCode.FORBIDDEN, "The case must be classified before review.", 403)
+    disputed = category == Category.DISPUTE
     escalating = decision is Decision.ESCALATE
     allowed = False  # any other role
 
