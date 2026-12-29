@@ -11,7 +11,6 @@ from langchain_core.documents import Document
 from app.core.identity import Role
 from app.core.settings import get_settings
 from app.modules.decisions import service as decisions
-from app.modules.drafts import writer
 from app.modules.records import repository as records
 from app.modules.retrieval import dense
 from app.modules.retrieval.schemas import SopHit, SopSearchResult
@@ -84,19 +83,3 @@ def test_a_rule_is_searched_only_once_it_is_in_effect(effective: str, found: int
     assert effective == "2999-01-01" or effective <= date.today().isoformat()
     _, documents = dense.best(Store(effective), [], "x", limit=3)  # type: ignore[arg-type]
     assert len(documents) == found
-
-
-@pytest.mark.parametrize(
-    ("reply", "safe"),
-    [
-        ("We are checking order ORD-7.", True),
-        ("Your money has been refunded.", False),
-        ("We will refund you.", False),
-        ("A carrier trace will be opened.", False),
-        ("We are checking INR 50000.", False),
-        ("", False),
-        ("The store is open {hours}.", False),
-    ],
-)
-def test_an_unsafe_draft_is_refused(reply: str, safe: bool) -> None:
-    assert writer.is_safe(reply, "Order ORD-7") is safe

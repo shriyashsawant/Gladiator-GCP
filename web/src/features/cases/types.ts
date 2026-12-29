@@ -20,7 +20,7 @@ export type CaseRecord = {
   priority?: Priority | null;
   analysis?: Analysis | null;
   recommendation?: { action_code: string | null; reason: string; approver_role?: string | null; evidence?: string[] } | null;
-  draft?: { draft_text: string; written_by?: "template" | "ai" | "fallback" } | null;
+  draft?: { draft_text: string; written_by?: "template" | "fallback" } | null;
   file_names?: Record<string, string>;
   sender: string;
   subject: string;

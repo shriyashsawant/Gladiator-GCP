@@ -1,7 +1,5 @@
-"""Writes the reply a person will check (EDM-11).
+"""Writes the reply a person will check (EDM-11). Approved wording only, and no model call.
 
-A general query uses the approved template, with no model call. A dispute's filled template is
-personalised by Gemini and checked. A template with a detail we do not have is left to the person.
 Nothing is sent. The graph asks for a draft only when a case is safe to answer.
 """
 
@@ -13,9 +11,8 @@ from typing import Any
 
 from app.core.settings import get_settings
 from app.modules.decisions.schemas import Recommendation
-from app.modules.drafts import writer
 from app.modules.drafts.schemas import Draft
-from app.modules.triage.schemas import Analysis, Category
+from app.modules.triage.schemas import Analysis
 
 # Used when there is no template, or a detail it needs is missing. It promises nothing.
 NEUTRAL_REPLY = "Thank you for your message. We are checking the details."
@@ -48,7 +45,6 @@ def write_draft(
     analysis: Analysis,
     case_id: str,
     source_text: str,
-    rule_text: str = "",
 ) -> Draft:
     assert recommendation.action_code is not None
 
@@ -68,12 +64,7 @@ def write_draft(
         for name in template["placeholders"]:
             text = text.replace("{" + name + "}", facts[name])
 
-    # Gemini writes only for a dispute whose template has no gap: with a gap it invents the facts.
     if template and written_by == "template":
-        if analysis.category is Category.DISPUTE:
-            reply = writer.write(source_text, rule_text, text)
-            if reply:
-                text, written_by = reply, "ai"
         sources = [template["template_id"], *sources]
 
     return Draft(

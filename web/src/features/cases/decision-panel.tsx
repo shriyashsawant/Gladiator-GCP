@@ -10,7 +10,6 @@ type Props = { item: CaseRecord; session: Session; pending: boolean; onReview: (
 
 const WRITER = {
   template: "approved template",
-  ai: "written by AI, check it carefully",
   fallback: "no suitable wording, please write it",
 };
 

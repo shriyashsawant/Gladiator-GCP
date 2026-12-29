@@ -36,10 +36,7 @@ def recommend(state: CaseState) -> CaseState:
 
 def draft(state: CaseState) -> CaseState:
     text = "\n".join(element.text for element in state["extraction"].elements)
-    result = state["recommendation"]
-    hits = state["sops"].hits
-    rule = next((hit.excerpt for hit in hits if hit.sop_id in result.source_ids), "")
-    reply = drafts.write_draft(result, state["analysis"], state["case_id"], text, rule)
+    reply = drafts.write_draft(state["recommendation"], state["analysis"], state["case_id"], text)
     return {"draft": reply}
 
 

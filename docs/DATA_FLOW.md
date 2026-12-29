@@ -259,10 +259,11 @@ Each rule in `rules/sop_rules.json` is applied like this:
 An order number that is not in our records also needs information. A SOP or policy is searched only
 from its effective date (the index must be rebuilt once after this change).
 
-**Drafts:** a general query uses the template, with no model call. A dispute's filled template is
-personalised by Gemini, and the reply is refused if it claims something or adds a number. A template
-with a detail we do not have gets the neutral line, because the model would invent the detail.
+**Drafts:** the rule's approved template, with no model call. If a detail it needs is missing, the
+draft is a neutral line for the person to rewrite. Gemini was tried here and dropped: it added
+little to a full template and invented facts to fill a gap.
 
+## 7. GCP setup (console)
 
 | Step | What |
 |---|---|
