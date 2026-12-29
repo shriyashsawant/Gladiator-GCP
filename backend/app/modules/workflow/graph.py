@@ -37,7 +37,11 @@ def after_analyze(state: CaseState) -> str:
 
 def after_recommend(state: CaseState) -> str:
     result = state["recommendation"]
-    ready = result.status is CaseStatus.READY_FOR_REVIEW and result.action_code
+    ready = (
+        result.status is CaseStatus.READY_FOR_REVIEW
+        and result.action_code is not None
+        and result.reply_allowed
+    )
     analysis = state["analysis"]
     # Check again here so a risky case cannot reach drafting if recommendation rules change.
     unsure = analysis.uncertain or analysis.confidence < 0.65

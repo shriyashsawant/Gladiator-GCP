@@ -45,7 +45,25 @@ def recommend(analysis: Analysis, sops: SopSearchResult) -> Recommendation:
 
     sop_id, action, reason = _choose(sops.hits[0].sop_id, analysis)
     sources = [sop_id, *(policy.doc_id for policy in sops.policies)]
+    missing = _missing(sop_id, analysis)
+    if missing:  # no action until the customer has told us enough
+        return _result(CaseStatus.NEEDS_INFORMATION, None, missing, sources)
     return _result(CaseStatus.READY_FOR_REVIEW, action, reason, sources)
+
+
+def _missing(sop_id: str, analysis: Analysis) -> str:
+    """What the rule still needs from the customer, or an order we cannot find. Empty if nothing."""
+    needed = _rules()[sop_id].get("needs_one_of", [])
+    given = {entity.name for entity in analysis.entities}
+    if needed and not given.intersection(needed):
+        return "Ask the customer for: " + " or ".join(needed).replace("_", " ")
+
+    path = get_settings().sqlite_path
+    for entity in analysis.entities:
+        if entity.name == "order_id" and entity.value.startswith("ORD-"):
+            if records.find_order(path, entity.value) is None:
+                return f"{entity.value} is not in our records. Check the number with the customer."
+    return ""
 
 
 def _choose(sop_id: str, analysis: Analysis) -> tuple[str, str, str]:
@@ -96,4 +114,14 @@ def _ask_a_person(reason: str) -> Recommendation:
 def _result(
     status: CaseStatus, action: str | None, reason: str, sources: list[str]
 ) -> Recommendation:
-    return Recommendation(status=status, action_code=action, reason=reason, source_ids=sources)
+    result = Recommendation(status=status, action_code=action, reason=reason, source_ids=sources)
+    if not sources:
+        return result
+    rule = _rules()[sources[0]]  # the SOP comes first
+    return result.model_copy(
+        update={
+            "approver_role": rule["approver_role"],
+            "reply_allowed": rule["reply_allowed"],
+            "evidence": rule["required_evidence"],
+        }
+    )

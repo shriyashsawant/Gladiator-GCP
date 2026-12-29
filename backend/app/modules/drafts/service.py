@@ -15,7 +15,7 @@ from app.modules.drafts.schemas import Draft
 from app.modules.triage.schemas import Analysis
 
 # Used when there is no template, or a detail it needs is missing. It promises nothing.
-NEUTRAL_REPLY = "Thank you for your message."
+NEUTRAL_REPLY = "Thank you for your message. We are checking the details."
 
 # The only values a reply may repeat from the customer's email.
 REFERENCE = r"#?([A-Z]{1,5}-?){0,2}\d[\d-]{0,20}"  # 23504, #23504, ORD-112371, GLD-INV-42
@@ -41,7 +41,10 @@ def _templates() -> dict[str, dict[str, Any]]:
 
 
 def write_draft(
-    recommendation: Recommendation, analysis: Analysis, case_id: str, source_text: str
+    recommendation: Recommendation,
+    analysis: Analysis,
+    case_id: str,
+    source_text: str,
 ) -> Draft:
     assert recommendation.action_code is not None
 
@@ -53,13 +56,15 @@ def write_draft(
     }
     facts["case_id"] = case_id
 
-    text = NEUTRAL_REPLY
     sources = recommendation.source_ids  # the SOP first, then the policies
     template = _templates().get(sources[0]) if sources else None
+    text, written_by = NEUTRAL_REPLY, "fallback"
     if template and all(name in facts for name in template["placeholders"]):
-        text = template["text"]
+        text, written_by = template["text"], "template"
         for name in template["placeholders"]:
             text = text.replace("{" + name + "}", facts[name])
+
+    if template and written_by == "template":
         sources = [template["template_id"], *sources]
 
     return Draft(
@@ -67,4 +72,5 @@ def write_draft(
         draft_text=text,
         source_ids=sources,
         missing_facts=analysis.missing_facts,
+        written_by=written_by,
     )

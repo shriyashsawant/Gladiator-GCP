@@ -7,7 +7,7 @@ import pytest
 from app.core import models
 from app.core.settings import get_settings
 from app.modules.records import repository as records
-from app.modules.retrieval import index_file, service, store
+from app.modules.retrieval import dense, index_file, service, sources, store
 from app.modules.triage.schemas import Analysis
 
 DATA = Path(__file__).resolve().parents[2] / "dataset"
@@ -121,3 +121,10 @@ def test_a_delivery_sop_needs_an_order_marked_delivered(
 
     missing = late.model_copy(update={"summary": "ORD-900061 says delivered, nothing came"})
     assert [hit.sop_id for hit in service.search(missing).hits] == ["SOP-DEL-05"]
+
+
+def test_a_matched_sop_is_shown_whole_and_in_order(data: Path) -> None:
+    store.reindex()
+    text = dense.whole(store.load_collections()["sops"], "SOP-SUB-03")
+    headings = [block.split("\n")[0] for block in text.split("\n\n")]
+    assert headings == list(sources.SOP_HEADINGS)

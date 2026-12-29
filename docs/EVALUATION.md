@@ -127,20 +127,23 @@ and the right SOP comes from `dataset/golden/expected_outcomes.jsonl`.
 
 # Classification: how often is it right?
 
-Measured on 2026-12-29 with `gemini-3.5-flash-lite` on 97 sample emails that were not used to write
-the instructions. The text of each attachment came from `samples/attachment_text.jsonl`.
+**The rule:** a charge after a cancelled subscription or a stopped auto pay is
+`RETURN_OR_CANCELLATION`. `UNAUTHORIZED_PAYMENT` is for a payment or account the customer does not
+recognise. The two used to overlap. The answer key was changed to match (15 emails), so these
+numbers cannot be compared with scores against the old key.
 
-| What was checked | Right |
+Measured on 2026-12-29 with `gemini-3.5-flash-lite`, using the attachment text in
+`samples/attachment_text.jsonl`.
+
+| Emails | Dispute type right |
 |---|---|
-| Category (dispute, question, no action) | 97 of 97 |
-| Dispute type | 89 of 97 |
-| Priority | 93 of 97 |
+| 96 held-out emails (some mistakes on these shaped the instructions) | 95 of 96 |
+| 120 other emails, not used to write the instructions | 109 of 120 |
 
+- The second number is the fairer one. Under the same answer key the earlier instructions scored
+  about the same on them: the gain comes mostly from settling the rule.
+- Mistakes left: spam and thank-you notes read as questions, policy questions read as disputes,
+  and part refunds.
 - Scores move by a few emails between runs, because the model does not always answer the same way.
-- Most mistakes are follow-ups about an existing dispute, and part refunds read as billing problems.
-- Some cases the answer key would hold (missing facts, conflicting files, two problems) come out as
-  ready for review. A person still reviews every case.
-- Two longer type definitions were tried and dropped: they fixed the mistakes they were written from
-  but did not help on other emails. Examples in the instructions have not been tried yet.
 - The emails are made up and the expected answers were not reviewed by a person. Real mail will
   score lower.

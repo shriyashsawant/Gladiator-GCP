@@ -26,6 +26,9 @@ def _require_reviewer(case: dict[str, Any], decision: Decision, user: User) -> N
     """Officers decide disputes. Agents handle the rest, and can hand a dispute over."""
     # A case with no category could be a dispute, so it is treated as one.
     disputed = case.get("category") not in (Category.GENERAL_QUERY, Category.NON_ACTIONABLE)
+    # Some rules need an officer even when the email is not a dispute.
+    rule = case.get("recommendation") or {}
+    disputed = disputed or rule.get("approver_role") == Role.OFFICER
     escalating = decision is Decision.ESCALATE
     allowed = False  # any other role
 

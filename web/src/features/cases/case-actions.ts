@@ -18,7 +18,9 @@ export function isWaiting(item: CaseRecord): boolean {
 export function reviewOptions(item: CaseRecord, session: Session) {
   // No category could be a dispute, so it is treated as one.
   const category = item.analysis?.category;
-  const disputed = category !== "GENERAL_QUERY" && category !== "NON_ACTIONABLE";
+  // Some rules need an officer even when the email is not a dispute.
+  const disputed = (category !== "GENERAL_QUERY" && category !== "NON_ACTIONABLE")
+    || item.recommendation?.approver_role === "dispute_resolution_officer";
   const officer = session.role === "dispute_resolution_officer";
   return {
     waitingFor: disputed ? "the dispute officer" : "a support agent",
