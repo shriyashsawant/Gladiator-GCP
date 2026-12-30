@@ -23,4 +23,4 @@ ENV HOME=/app/home
 RUN python -c "from app.core.models import LocalEmbeddings; LocalEmbeddings().embed_query('x')"
 RUN useradd --no-create-home app && chown -R app /app/home
 USER app
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080} --no-access-log"]

@@ -10,12 +10,13 @@ from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 
 
-async def handle_app_error(_: Request, error: Exception) -> JSONResponse:
+async def handle_app_error(request: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, AppError)
+    request.state.error = error.code  # for the log line
     body = {
         "code": error.code,
         "message": error.message,
-        "request_id": str(uuid4()),
+        "request_id": getattr(request.state, "request_id", None) or uuid4().hex,
         "retryable": error.retryable,
     }
     return JSONResponse(body, status_code=error.http_status)

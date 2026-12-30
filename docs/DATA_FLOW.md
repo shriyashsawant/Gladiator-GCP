@@ -227,16 +227,24 @@ found = sops.similarity_search_with_score("charged twice", k=3)          # small
 the free local `all-MiniLM-L6-v2`. It chooses once: the two cannot be mixed in one index. The
 Dockerfile already downloads the local model.
 
-For Gemini: `structured(Analysis).invoke(prompt)` from `app.core.models`.
+### Gemini safety checks
 
-`Analysis` asks the model two yes/no facts that the rules depend on: `partial_refund` and
-`account_taken_over`. Their descriptions in `triage/schemas.py` are sent to the model, so no word
-lists are needed. The other yes/no facts (`evidence_disagrees`, `serious_risk`, `has_deadline`,
-`contacted_before`) work the same way. Details are kept only under the fixed names in `EntityName`,
-and only when the quoted words are really in the text.
-
-A third, `instructs_the_ai`, sends the case to a person. The phrase list in extraction stays as a
-backup, because a model can be fooled.
+- Intake keeps flagged messages in the queue even when they look like automatic replies.
+  Extraction checks for instructions aimed at the AI. Triage repeats the check across files
+  and when resuming an older extraction. A match pauses the case for a person before Gemini.
+- Triage sends masked text as JSON, separate from the system instructions. It hides labelled
+  names and addresses on the model copy. The excerpts have a 250,000-byte limit after encoding.
+  Use synthetic data only. Pattern matching can miss names, languages and unfamiliar formats.
+- `structured(Answer)` in `app.core.gemini` requests JSON with the answer schema, four Gemini
+  safety filters and a 4,096-token output limit. Staging and production use Vertex AI only.
+  A local synthetic demo can use `GEMINI_API_KEY` without a project or after a connection,
+  timeout or quota error. Safety refusals never trigger a second provider.
+- Triage checks the returned fields, source quotes, order references and summary before search.
+  A blocked or malformed answer goes to human review without a draft or automatic dismissal.
+  A temporary outage uses the existing retry and checkpoint flow.
+- Local risk checks can raise priority even if Gemini misses a threat. Gemini's safety filters
+  and classification prompt handle abusive language. A safety block or an uncertain
+  classification keeps the complaint available for human review.
 
 **Paths:** `DATA_DIR` is the dataset folder (`../dataset` locally, `/app/data` in the image). With a
 bucket, files are read from `sops/`, `policies/`, `history/history.jsonl` and `rules/sop_rules.json`.
@@ -278,10 +286,12 @@ little to a full template and invented facts to fill a gap.
 | Secrets | `JWT_SECRET`, `AGENT_PASSWORD`, `OFFICER_PASSWORD`, `ADMIN_PASSWORD` |
 | Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 2**, **request timeout 120s** (the case lock lasts longer), 2 GiB memory to start |
 | Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `EVENTS_AUDIENCE`, `EVENTS_SERVICE_ACCOUNT` |
-| Access | Allow public requests; the app's own login protects it |
+| Access | Two services from the same image, below: a public gateway and a private backend |
 | Firestore indexes | `status` + `act_by` (agent inbox) and `assigned_to` + `status` + `act_by` (officer inbox); turn off indexing for the `checkpoint` field |
 
 Also turn off indexing for `body`: it is long and never searched.
+
+The admin Case history view reads `cases/{id}/history` for the selected case. It shows who did what and why, without the reply text.
 
 The officer's index, once per project:
 ```bash
@@ -290,6 +300,44 @@ gcloud firestore indexes composite create --collection-group=cases \
   --field-config=field-path=status,order=ascending \
   --field-config=field-path=act_by,order=ascending
 ```
+
+### Public gateway, private backend
+
+```
+Browser ──► gateway (public) ──► backend (private) ──► Firestore, bucket, Vertex AI
+```
+
+The gateway (`backend/app/gateway.py`) serves the screen and passes on only the requests listed in
+it. Google refuses anyone else who calls the backend, before the code runs. No VPC is needed, and
+both services cost nothing while idle.
+
+| | Backend | Gateway |
+|---|---|---|
+| Image | `infra/Dockerfile` | the same image |
+| Start command | the image's own | `uvicorn app.gateway:app --host 0.0.0.0 --port 8080 --no-access-log` |
+| Who may call it | only the gateway's service account (`roles/run.invoker`) | anyone |
+| Service account | the roles in the table above | its own, with no other role |
+| Environment | the list above and `BEHIND_GATEWAY=true` | `BACKEND_URL` (the backend's address) |
+| Size | 2 GiB, max 2, timeout 120s | 512 MiB, max 2, timeout 140s |
+
+Set `BEHIND_GATEWAY=true` only while the backend is private: it makes the login limit trust the
+visitor's address that the gateway sends. When a new address is added to the backend, add it to the
+gateway's list too; `tests/unit/test_gateway.py` fails until you do.
+
+### Request logs
+
+Each API request prints one JSON line in the gateway and one in the backend
+(`core/request_log.py`), which Cloud Run sends to Cloud Logging:
+
+```json
+{"severity": "INFO", "message": "POST /api/cases/DSP-1/reviews 200", "request_id": "9f1c...",
+ "user": "agent", "role": "customer_support_agent", "case_id": "DSP-1", "status": 200, "ms": 180}
+```
+
+Passwords, tokens, email text, files and replies are never logged. The error a person sees carries
+the same `request_id`, so in Logs Explorer `jsonPayload.request_id="..."` finds their request, and
+`jsonPayload.user="officer"` lists what that account did. Sign-in is one shared account per role,
+so this names the role's account, not a person.
 
 No key files: on Cloud Run the clients sign in as the service account. On a laptop, to use real GCP:
 `gcloud auth application-default login`.

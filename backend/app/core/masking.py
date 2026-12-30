@@ -4,18 +4,30 @@ Only clear formats, so order numbers, dates and transaction IDs stay readable.
 """
 
 import re
+import unicodedata
 
 PATTERNS = (
+    # Credentials in pasted API snippets and support messages.
+    (
+        r"(?i)\b(bearer\s+|(?:api[ _-]?key|access[ _-]?token|client[ _-]?secret)"
+        r"\s*(?:is\b|[:=])\s*)[^\s,;]+",
+        r"\1****",
+    ),
+    (r"(?i)\b((?:otp|pin|cvv)\s+)\d{3,8}\b", r"\1****"),
     # "account 1234", "account number is 1234", "A/c no. 1234"
     (
         r"(?i)\b((?:account|acct|a/c)(?: number| no\.?)?(?: is)?[\s:#-]*)"
-        r"(?:\d{4}(?:[ -]\d{4})+|\d{4,})",  # one number, or one written in fours
+        r"(?:\d{4}(?:[\s.-]+\d{4,})+|\d{4,})",
         r"\1****",
     ),
     # Card numbers with spaces, hyphens, dots, or no separators.
-    (r"\b(?:\d{4}[ .-]?\d{4}[ .-]?\d{4}[ .-]?\d{1,7}|\d{4}[ .-]?\d{6}[ .-]?\d{5})\b", "****"),
-    # A card split over lines: 16 digits that start like a card (3 to 6, or 22 to 27).
-    (r"\b(?:[3-6]\d{3}|2[2-7]\d{2})(?:\s+\d{4}){3}\b", "****"),
+    # Across lines, require a card prefix to avoid hiding columns of dates and amounts.
+    (
+        r"\b(?:[3-6]\d{3}|2[2-7]\d{2})(?:(?:[\s.-]*\d{4}){2}[\s.-]*\d{1,7}"
+        r"|[\s.-]*\d{6}[\s.-]*\d{5})\b",
+        "****",
+    ),
+    (r"\b(?:\d{4}[ .-]*\d{4}[ .-]*\d{4}[ .-]*\d{1,7}|\d{4}[ .-]*\d{6}[ .-]*\d{5})\b", "****"),
     (r"(?i)\b(password|otp|pin|cvv)(\s*(?::|=|is)\s*)\S+", r"\1\2****"),
     (r"\b\d{4} \d{4} \d{4}\b", "****"),  # Aadhaar, written in groups
     (r"\b[A-Z]{5}\d{4}[A-Z]\b", "****"),  # PAN
@@ -43,3 +55,21 @@ def mask(text: str) -> str:
     for pattern, replacement in PATTERNS:
         text = re.sub(pattern, replacement, text)
     return re.sub(BARE_NUMBER, _hide_unless_named, text)
+
+
+_INVISIBLE = re.compile(r"[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
+# Redact explicitly labelled personal details from the model copy only.
+_PERSONAL = re.compile(
+    r"(?im)^([ \t]*(?:(?:full|customer) )?name|[ \t]*(?:(?:home|shipping|billing|delivery) )?"
+    r"address)[ \t]*[:=][^\r\n]+"
+)
+
+
+def visible_text(text: str) -> str:
+    """Remove hidden formatting and convert full-width characters before security checks."""
+    return _INVISIBLE.sub("", unicodedata.normalize("NFKC", text))
+
+
+def mask_for_model(text: str) -> str:
+    """Recheck even a checkpoint created before the current masking rules."""
+    return _PERSONAL.sub(r"\1: ****", mask(visible_text(text)))

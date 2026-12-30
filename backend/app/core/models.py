@@ -1,14 +1,12 @@
-"""Gemini and embeddings: Vertex AI first, the free option if that is not available."""
+"""Embedding models for search. Keep the original structured model import available."""
 
 import logging
 from functools import lru_cache
-from typing import Any
 
 from langchain_core.embeddings import Embeddings
-from langchain_core.runnables import Runnable
-from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
-from pydantic import BaseModel
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
+from app.core.gemini import structured as structured
 from app.core.settings import get_settings
 
 log = logging.getLogger(__name__)
@@ -49,24 +47,5 @@ def embeddings() -> Embeddings:
                     raise
             return vertex
         except Exception:
-            log.warning("Vertex embeddings unavailable; using the local model", exc_info=True)
+            log.warning("Vertex embeddings unavailable; using the local model")
     return LocalEmbeddings()
-
-
-@lru_cache
-def structured(schema: type[BaseModel]) -> Runnable[Any, Any]:
-    """Gemini that answers in this schema. The graph does the retries, so the client does not."""
-    settings = get_settings()
-    vertex = ChatGoogleGenerativeAI(
-        model=settings.gemini_model,
-        vertexai=True,
-        project=settings.gcp_project_id,
-        location=settings.gemini_location,
-        max_retries=0,
-    ).with_structured_output(schema)
-    if not settings.gemini_api_key:
-        return vertex
-    free = ChatGoogleGenerativeAI(
-        model=settings.gemini_model, google_api_key=settings.gemini_api_key, max_retries=0
-    ).with_structured_output(schema)
-    return vertex.with_fallbacks([free])

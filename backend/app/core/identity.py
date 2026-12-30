@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
 import jwt
-from fastapi import Depends, Header
+from fastapi import Depends, Header, Request
 from pydantic import BaseModel
 
 from app.core.settings import Settings, get_settings
@@ -42,7 +42,9 @@ def issue_token(user: User, settings: Settings) -> str:
 
 
 def current_user(
-    authorization: str = Header(default=""), settings: Settings = Depends(get_settings)
+    request: Request,
+    authorization: str = Header(default=""),
+    settings: Settings = Depends(get_settings),
 ) -> User:
     token = authorization.removeprefix("Bearer ")
     try:
@@ -50,9 +52,11 @@ def current_user(
             token, signing_key(settings), algorithms=["HS256"],
             options={"require": ["exp", "sub", "role"]},
         )
-        return User(user_id=claims["sub"], role=claims["role"])
+        user = User(user_id=claims["sub"], role=claims["role"])
     except (jwt.InvalidTokenError, ValueError) as error:
         raise unauthenticated() from error
+    request.state.user = user  # for the log line
+    return user
 
 
 def require(*roles: Role) -> Callable[[User], User]:

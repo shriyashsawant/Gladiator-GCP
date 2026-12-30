@@ -1,6 +1,6 @@
 """Addresses that bring in a typed email, an .eml file or an extra document."""
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 
 from app.core.identity import Role, User, require
 from app.modules.cases.schemas import Case, NewCase
@@ -10,8 +10,12 @@ router = APIRouter(prefix="/api/cases", tags=["intake"])
 
 
 @router.post("", response_model=Case, status_code=201)
-def create_case(new: NewCase, user: User = Depends(require(Role.AGENT, Role.OFFICER))) -> Case:
-    return service.create_case(new, user=user)
+def create_case(
+    new: NewCase, request: Request, user: User = Depends(require(Role.AGENT, Role.OFFICER))
+) -> Case:
+    case = service.create_case(new, user=user)
+    request.state.case_id = case.case_id  # for the log line
+    return case
 
 
 @router.post("/{case_id}/documents", status_code=201)
@@ -26,7 +30,11 @@ def upload_document(
 
 @router.post("/eml", response_model=Case, status_code=201)
 def upload_email(
-    file: UploadFile = File(), user: User = Depends(require(Role.AGENT, Role.OFFICER))
+    request: Request,
+    file: UploadFile = File(),
+    user: User = Depends(require(Role.AGENT, Role.OFFICER)),
 ) -> Case:
     data = file.file.read(file_checks.MAX_BYTES + 1)
-    return eml.create_from_eml(file.filename or "", data, user)
+    case = eml.create_from_eml(file.filename or "", data, user)
+    request.state.case_id = case.case_id  # for the log line
+    return case

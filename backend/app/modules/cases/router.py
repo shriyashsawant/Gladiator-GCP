@@ -8,6 +8,15 @@ from app.modules.cases.schemas import Case, CasePage, HistoryEvent, Restore, Tab
 from app.modules.cases.views import CaseDetail
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
+admin_router = APIRouter(prefix="/api/admin", tags=["cases"])
+
+
+@admin_router.get("/cases/{case_id}/history", response_model=list[HistoryEvent])
+def admin_history(case_id: str, user: User = Depends(require(Role.ADMIN))) -> list[HistoryEvent]:
+    """Who did what and why, newest first. An admin does not read emails, so no reply text."""
+    hidden = {"recommended_text": None, "final_text": None}
+    events = sorted(service.history(case_id, user), key=lambda event: event.at, reverse=True)
+    return [event.model_copy(update=hidden) for event in events]
 
 
 @router.get("", response_model=CasePage)
