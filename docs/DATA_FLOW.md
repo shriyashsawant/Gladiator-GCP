@@ -302,7 +302,7 @@ little to a full template and invented facts to fill a gap.
 | Service account | `roles/datastore.user`, `roles/storage.objectUser` (on the bucket), `roles/aiplatform.user`, `roles/secretmanager.secretAccessor` |
 | Secrets | `JWT_SECRET`, `AGENT_PASSWORD`, `OFFICER_PASSWORD`, `ADMIN_PASSWORD` |
 | Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 2**, **request timeout 120s** (the case lock lasts longer), 2 GiB memory to start |
-| Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `EVENTS_AUDIENCE`, `EVENTS_SERVICE_ACCOUNT` |
+| Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `BEHIND_GATEWAY=true` |
 | Access | Two services from the same image, below: a public gateway and a private backend |
 | Firestore indexes | `status` + `act_by` (agent inbox) and `assigned_to` + `status` + `act_by` (officer inbox); turn off indexing for the `checkpoint` field |
 
