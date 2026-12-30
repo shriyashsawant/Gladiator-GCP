@@ -93,6 +93,20 @@ def _events(
 ) -> list[AutomatedAuditEvent]:
     """Only durable graph milestones become audit events; never include email or draft text."""
     events = _outcome_events(next_steps, state)
+    if "sops" in state and ("review" in next_steps or not next_steps):
+        result = state["sops"]
+        events.append(AutomatedAuditEvent(
+            action="retrieval_completed", reason="References retrieved.",
+            retrieval_status=result.status, duration_ms=state.get("retrieval_duration_ms"),
+            sop_matches=[{
+                "doc_id": hit.sop_id, "version": hit.version, "section": hit.section,
+                "score": hit.score,
+            } for hit in result.hits],
+            policy_matches=[{"doc_id": ref.doc_id, "score": ref.score} for ref in result.policies],
+            historical_matches=[
+                {"doc_id": ref.doc_id, "score": ref.score} for ref in result.history
+            ],
+        ))
     if "analyze" in next_steps:
         events.append(AutomatedAuditEvent(action="extraction_ready", reason="Email extracted."))
     if "retrieve" in next_steps:

@@ -291,7 +291,11 @@ little to a full template and invented facts to fill a gap.
 
 Also turn off indexing for `body`: it is long and never searched.
 
-The admin Case history view reads `cases/{id}/history` for the selected case. It shows who did what and why, without the reply text.
+The administrator audit timeline merges `cases/{id}/history` (or a collection-group query
+across all cases) with `admin_audit` reindex events. It pages chronologically by Firestore
+document cursor, pushes case ID and date limits into the queries, and redacts reply text.
+Apply the collection-group `history.at` index in `../firestore.indexes.json` before using
+the cross-case timeline in a deployed environment.
 
 The officer's index, once per project:
 ```bash

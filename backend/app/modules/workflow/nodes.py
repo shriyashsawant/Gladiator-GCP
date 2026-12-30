@@ -1,6 +1,7 @@
 """One small function for each step of the graph."""
 
 from datetime import datetime
+from time import perf_counter
 
 from langgraph.types import interrupt
 
@@ -33,7 +34,18 @@ def analyze(state: CaseState) -> CaseState:
 
 
 def retrieve(state: CaseState) -> CaseState:
-    return {"sops": retrieval.search(state["analysis"])}
+    started = perf_counter()
+    try:
+        result = retrieval.search(state["analysis"])
+    except Exception as error:
+        raise RetrievalFailed(round((perf_counter() - started) * 1000)) from error
+    return {"sops": result, "retrieval_duration_ms": round((perf_counter() - started) * 1000)}
+
+
+class RetrievalFailed(Exception):
+    def __init__(self, duration_ms: int) -> None:
+        super().__init__("Retrieval failed.")
+        self.duration_ms = duration_ms
 
 
 def recommend(state: CaseState) -> CaseState:

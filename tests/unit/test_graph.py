@@ -142,7 +142,8 @@ def test_processing_milestones_are_audited_once(monkeypatch: pytest.MonkeyPatch)
     actions = [event["action"] for event in events]
     assert actions == [
         "processing_started", "extraction_ready", "classification_ready",
-        "recommendation_ready", "draft_ready", "processing_completed", "status_changed",
+        "recommendation_ready", "draft_ready", "processing_completed",
+        "retrieval_completed", "status_changed",
     ]
     assert events[2]["category"] == "GENERAL_QUERY"
     assert events[3]["action_code"] == "share"
@@ -151,6 +152,24 @@ def test_processing_milestones_are_audited_once(monkeypatch: pytest.MonkeyPatch)
     with pytest.raises(AppError):
         service.process("c1", AGENT)
     assert documents.history("c1") == events
+
+
+def test_retrieval_failure_records_duration_without_error_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    documents = general(monkeypatch)
+
+    def fail_search(_: Analysis) -> SopSearchResult:
+        raise ValueError("customer@example.test secret")
+
+    monkeypatch.setattr(retrieval, "search", fail_search)
+    with pytest.raises(ValueError):
+        service.process("c1", AGENT)
+    event = next(entry for entry in documents.history("c1")
+                 if entry["action"] == "retrieval_failed")
+    assert event["duration_ms"] >= 0
+    assert event["failure"] == "retrieval_failed"
+    assert "secret" not in str(documents.history("c1"))
 
 
 def test_dispute_assignment_and_automated_hold_are_audited(

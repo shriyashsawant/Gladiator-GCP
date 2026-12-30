@@ -1,9 +1,12 @@
 """Addresses to list, open, restore and download cases."""
 
+from datetime import date
+from typing import Any
+
 from fastapi import APIRouter, Depends, Query, Response
 
 from app.core.identity import Role, User, require
-from app.modules.cases import files, review, service
+from app.modules.cases import audit, files, review, service
 from app.modules.cases.schemas import Case, CasePage, HistoryEvent, Restore, Tab
 from app.modules.cases.views import CaseDetail
 
@@ -11,12 +14,28 @@ router = APIRouter(prefix="/api/cases", tags=["cases"])
 admin_router = APIRouter(prefix="/api/admin", tags=["cases"])
 
 
+@admin_router.get("/audit-events")
+def admin_audit_events(
+    case_id: str | None = None,
+    event_type: str | None = Query(default=None, pattern="^(human|automated)$"),
+    status: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    limit: int = Query(20, ge=1, le=100),
+    cursor: str | None = Query(default=None, max_length=2048),
+    user: User = Depends(require(Role.ADMIN)),
+) -> dict[str, Any]:
+    return audit.timeline(
+        case_id=case_id, event_type=event_type, status=status,
+        date_from=date_from, date_to=date_to, limit=limit, cursor=cursor,
+    )
+
+
 @admin_router.get("/cases/{case_id}/history", response_model=list[HistoryEvent])
 def admin_history(case_id: str, user: User = Depends(require(Role.ADMIN))) -> list[HistoryEvent]:
     """Who did what and why, newest first. An admin does not read emails, so no reply text."""
-    hidden = {"recommended_text": None, "final_text": None}
     events = sorted(service.history(case_id, user), key=lambda event: event.at, reverse=True)
-    return [event.model_copy(update=hidden) for event in events]
+    return [HistoryEvent.model_validate(audit.safe_event(event.model_dump())) for event in events]
 
 
 @router.get("", response_model=CasePage)

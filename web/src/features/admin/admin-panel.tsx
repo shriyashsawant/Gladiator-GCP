@@ -1,14 +1,16 @@
 // The administrator looks after the rule documents. They never see customer cases.
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { Session } from "../auth/session";
 import { CaseHistory } from "./case-history";
 
 export function AdminPanel({ session }: { session: Session }) {
+  const queries = useQueryClient();
   const rebuild = useMutation({
     mutationFn: () => api("/admin/sops/reindex", session.token, { method: "POST" }),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["admin-audit"] }),
   });
   return (
     <div className="space-y-4">

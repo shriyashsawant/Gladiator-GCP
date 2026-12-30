@@ -121,6 +121,20 @@ class Restore(BaseModel):
     reason: str = Field(min_length=1, max_length=1_000)
 
 
+class AuditSource(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    doc_id: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,100}$")
+    score: float = Field(allow_inf_nan=False)
+    version: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.-]{1,30}$")
+    section: str | None = Field(default=None, max_length=100)
+
+    @field_validator("section")
+    @classmethod
+    def redact_section(cls, value: str | None) -> str | None:
+        return mask_for_model(value) if value else value
+
+
 class HistoryEvent(BaseModel):
     actor_id: str
     actor_role: Role | AuditActorRole
@@ -131,7 +145,7 @@ class HistoryEvent(BaseModel):
     recommended_text: str | None = None
     chosen_action: str | None = None
     final_text: str | None = None
-    event_type: Literal["automated"] | None = None
+    event_type: Literal["automated", "human"] | None = None
     previous_status: CaseStatus | None = None
     new_status: CaseStatus | None = None
     category: str | None = None
@@ -139,6 +153,12 @@ class HistoryEvent(BaseModel):
     assigned_to: str | None = None
     count: int | None = None
     initiated_by: str | None = None
+    retrieval_status: str | None = None
+    sop_matches: list[AuditSource] = []
+    policy_matches: list[AuditSource] = []
+    historical_matches: list[AuditSource] = []
+    duration_ms: int | None = None
+    failure: str | None = None
 
 
 class AutomatedAuditEvent(HistoryEvent):
@@ -157,6 +177,14 @@ class AutomatedAuditEvent(HistoryEvent):
     assigned_to: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.-]{1,100}$")
     count: int | None = Field(default=None, ge=0)
     initiated_by: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.-]{1,100}$")
+    retrieval_status: Literal["matched", "weak", "no_match"] | None = None
+    duration_ms: int | None = Field(default=None, ge=0)
+    failure: str | None = Field(default=None, max_length=100)
+
+    @field_validator("failure")
+    @classmethod
+    def redact_failure(cls, value: str | None) -> str | None:
+        return mask_for_model(value) if value else value
 
     @field_validator("reason")
     @classmethod

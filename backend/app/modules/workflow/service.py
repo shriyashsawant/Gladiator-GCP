@@ -17,6 +17,7 @@ from app.modules.cases.store import Busy
 from app.modules.decisions.schemas import Recommendation
 from app.modules.workflow.checkpoint import CaseCheckpoint, get_checkpointer
 from app.modules.workflow.graph import build_graph
+from app.modules.workflow.nodes import RetrievalFailed
 
 # Longer than Cloud Run's request timeout (set to 120s), so a run cannot outlive its lock.
 LOCK_SECONDS = 300
@@ -73,19 +74,26 @@ def process(case_id: str, user: User) -> Recommendation:
         try:
             state = graph.invoke(start, _thread(case_id), durability="sync")
         except Exception as error:
+            original = error.__cause__ if isinstance(error, RetrievalFailed) else error
             # Rejected requests and unfinished stories are not failed processing runs.
-            failed = not isinstance(error, AppError) or (
-                error.http_status >= 500 and error.http_status != 501
+            failed = not isinstance(original, AppError) or (
+                original.http_status >= 500 and original.http_status != 501
             )
             if failed:
+                audit = [AutomatedAuditEvent(
+                    action="retrieval_failed", reason="Retrieval stopped.",
+                    duration_ms=error.duration_ms, failure="retrieval_failed",
+                )] if isinstance(error, RetrievalFailed) else []
                 saver.write_audited(
                     case_id, {"processing_failed": True},
-                    [AutomatedAuditEvent(
+                    [*audit, AutomatedAuditEvent(
                         action="processing_failed", reason="Automated processing stopped.",
                     )], marker=f"failure:{attempt_id}",
                 )
             else:
                 saver.write(case_id, {"processing_failed": False})
+            if isinstance(error, RetrievalFailed) and original is not None:
+                raise original from None
             raise
         result: Recommendation = state["recommendation"]
         return result

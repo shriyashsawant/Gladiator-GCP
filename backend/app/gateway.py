@@ -37,6 +37,7 @@ ALLOWED = (
     ("POST", "/api/cases/{}/restore"),
     ("POST", "/api/admin/sops/reindex"),
     ("GET", "/api/admin/cases/{}/history"),
+    ("GET", "/api/admin/audit-events"),
 )
 SENT_ON = ("authorization", "content-type")  # no other header of the visitor's is passed on
 SENT_BACK = ("content-type", "content-disposition")

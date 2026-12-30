@@ -16,6 +16,7 @@ class CaseState(TypedDict, total=False):
     extraction: Extraction
     analysis: Analysis
     sops: SopSearchResult
+    retrieval_duration_ms: int
     recommendation: Recommendation
     draft: Draft
     escalated: bool  # passed to the other person, so it waits again

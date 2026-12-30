@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from app.core.settings import get_settings
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
-from app.modules.retrieval import store
+from app.modules.retrieval import audit
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -37,7 +37,12 @@ def verify_caller(authorization: str) -> None:
 
 
 @router.post("/sops", status_code=202)
-def sop_changed(event: StorageObject, authorization: str = Header(default="")) -> None:
+def sop_changed(
+    event: StorageObject, authorization: str = Header(default=""),
+    ce_id: str | None = Header(default=None, alias="ce-id"),
+) -> None:
     verify_caller(authorization)
     if event.bucket == get_settings().bucket and event.name.startswith("sops/"):
-        store.reindex()
+        if not ce_id:
+            raise AppError(ErrorCode.INVALID_INPUT, "Event ID is required.", 400)
+        audit.reindex(actor_id="system", automatic=True, event_id=ce_id)
