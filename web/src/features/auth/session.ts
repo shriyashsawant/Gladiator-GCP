@@ -17,3 +17,22 @@ export function readSession(token: string): Session {
   }
   return { token, userId: claims.sub, role: claims.role, expiresAt: claims.exp * 1000 };
 }
+
+// The token is kept in the browser, so a reload or restart does not sign the person out.
+const KEY = "edm-token";
+
+export function saveToken(token: string | null): void {
+  if (token) localStorage.setItem(KEY, token);
+  else localStorage.removeItem(KEY);
+}
+
+export function savedSession(): Session | null {
+  const token = localStorage.getItem(KEY);
+  if (!token) return null;
+  try {
+    return readSession(token);
+  } catch {
+    saveToken(null); // expired or damaged
+    return null;
+  }
+}

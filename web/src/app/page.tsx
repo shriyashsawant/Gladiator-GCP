@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LoginForm } from "@/features/auth/login-form";
-import type { Session } from "@/features/auth/session";
+import { savedSession, saveToken, type Session } from "@/features/auth/session";
 import { Desk } from "@/features/cases/desk";
 import { AdminPanel } from "@/features/admin/admin-panel";
 import { queryClient } from "@/lib/query-client";
@@ -14,14 +14,28 @@ const ROLE_NAMES: Record<Session["role"], string> = {
 };
 
 export default function Home() {
-  // Kept in memory: signing out or refreshing removes this session's token.
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<Session | null>();  // undefined: not looked yet
+  useEffect(() => setSession(savedSession()), []); // the browser's storage exists only here
   useEffect(() => {
     if (!session) return;
-    const timer = setTimeout(() => { queryClient.clear(); setSession(null); }, session.expiresAt - Date.now());
-    return () => clearTimeout(timer);
+    const timer = setTimeout(signOut, session.expiresAt - Date.now());
+    window.addEventListener("signed-out", signOut);
+    return () => { clearTimeout(timer); window.removeEventListener("signed-out", signOut); };
   }, [session]);
-  if (!session) return <LoginForm onLogin={setSession} />;
+
+  function signIn(next: Session) {
+    saveToken(next.token);
+    setSession(next);
+  }
+
+  function signOut() {
+    saveToken(null);
+    queryClient.clear();
+    setSession(null);
+  }
+
+  if (session === undefined) return null;
+  if (!session) return <LoginForm onLogin={signIn} />;
 
   const role = ROLE_NAMES[session.role];
   return (
@@ -32,7 +46,7 @@ export default function Home() {
           <div className="flex items-center gap-4 text-sm">
             <span className="text-slate-300">{session.userId} · {role}</span>
             <button className="rounded-lg border border-slate-600 px-3 py-1.5 hover:bg-slate-800"
-              onClick={() => { queryClient.clear(); setSession(null); }}>Sign out</button>
+              onClick={signOut}>Sign out</button>
           </div>
         </div>
       </header>

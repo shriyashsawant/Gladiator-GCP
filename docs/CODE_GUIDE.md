@@ -169,7 +169,7 @@ facts unclear → no clear SOP → the SOP's action.
 | File | What it does |
 |---|---|
 | `app/page.tsx` | Sign-in screen or desk, with the top bar |
-| `features/auth/login-form.tsx`, `session.ts` | Sign in, and read the role from the token |
+| `features/auth/login-form.tsx`, `session.ts` | Sign in, read the role from the token, and keep the token in the browser until it expires or the person signs out |
 | `features/cases/desk.tsx` | The inbox page layout |
 | `features/cases/use-desk.ts` | Loads cases and sends process, restore and decisions |
 | `features/cases/email-intake.tsx` | Upload one or many `.eml` files, or write one in a pop-up |
