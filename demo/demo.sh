@@ -7,7 +7,7 @@
 # GCP=1 ./demo/demo.sh start   (and the same for run) saves to Firestore and the bucket instead.
 cd "$(dirname "$0")/../backend" || exit 1
 set -a && . ../.env && set +a
-export STATIC_DIR=../web/out SQLITE_PATH=/tmp/edm-demo.db PYTHONPATH=.
+export STATIC_DIR=../web/out PYTHONPATH=.
 export DATA_DIR=../dataset RECORDS_PATH=../dataset/records/orders.jsonl
 [ "$GCP" = 1 ] || export APP_ENV=local BUCKET= FILES_DIR=/tmp/edm-demo-files
 

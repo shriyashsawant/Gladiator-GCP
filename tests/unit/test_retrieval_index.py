@@ -2,7 +2,9 @@ import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
+import chromadb
 import pytest
+from chromadb.api.shared_system_client import SharedSystemClient
 
 from app.core import models
 from app.core.settings import get_settings
@@ -128,3 +130,30 @@ def test_a_matched_sop_is_shown_whole_and_in_order(data: Path) -> None:
     text = dense.whole(store.load_collections()["sops"], "SOP-SUB-03")
     headings = [block.split("\n")[0] for block in text.split("\n\n")]
     assert headings == list(sources.SOP_HEADINGS)
+
+
+def test_a_rebuild_keeps_the_index_still_in_use_and_drops_older_ones(
+    data: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(index_file, "CHECK_EVERY", 0)  # see each rebuild at once
+    store.reindex()
+    first = store.load_collections()["sops"]
+    store.reindex()
+    store.load_collections()
+    assert first.get()["ids"]  # a search that started before the rebuild still works
+    store.reindex()
+    store.load_collections()
+    client = chromadb.PersistentClient(path=get_settings().chroma_path)
+    assert len(client.list_collections()) == 2 * len(store.COLLECTIONS)
+
+
+def test_a_half_written_or_damaged_copy_is_rebuilt_from_the_published_index(data: Path) -> None:
+    store.reindex()
+    whole = counts()
+    sops = store.load_collections()["sops"]
+    sops.delete(ids=sops.get()["ids"][5:])
+    assert counts() == whole
+
+    SharedSystemClient.clear_system_cache()  # as after a restart
+    (Path(get_settings().chroma_path) / "chroma.sqlite3").write_bytes(b"broken" * 500)
+    assert counts() == whole
