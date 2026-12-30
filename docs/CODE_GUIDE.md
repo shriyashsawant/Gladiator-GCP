@@ -25,6 +25,7 @@ saves it    reads files     asks Gemini finds the      if/else        fills a   
 | File | What it does |
 |---|---|
 | `main.py` | Starts the application: connects every router, loads the order records, serves the web page |
+| `gateway.py` | The public door: serves the screen and passes only listed requests to the private backend |
 | `sop_service.py` | A second small service that rebuilds the search index when an SOP file changes. Not deployed |
 
 ## `core/`: tools everyone uses

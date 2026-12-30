@@ -278,10 +278,33 @@ little to a full template and invented facts to fill a gap.
 | Secrets | `JWT_SECRET`, `AGENT_PASSWORD`, `OFFICER_PASSWORD`, `ADMIN_PASSWORD` |
 | Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 2**, **request timeout 120s** (the case lock lasts longer), 2 GiB memory to start |
 | Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `EVENTS_AUDIENCE`, `EVENTS_SERVICE_ACCOUNT` |
-| Access | Allow public requests; the app's own login protects it |
+| Access | Two services from the same image, below: a public gateway and a private backend |
 | Firestore indexes | `status` + `act_by` (agent inbox) and `assigned_to` + `status` + `act_by` (officer inbox); turn off indexing for the `checkpoint` field |
 
 Also turn off indexing for `body`: it is long and never searched.
+
+### Public gateway, private backend
+
+```
+Browser ──► gateway (public) ──► backend (private) ──► Firestore, bucket, Vertex AI
+```
+
+The gateway (`backend/app/gateway.py`) serves the screen and passes on only the requests listed in
+it. Google refuses anyone else who calls the backend, before the code runs. No VPC is needed, and
+both services cost nothing while idle.
+
+| | Backend | Gateway |
+|---|---|---|
+| Image | `infra/Dockerfile` | the same image |
+| Start command | the image's own | `uvicorn app.gateway:app --host 0.0.0.0 --port 8080` |
+| Who may call it | only the gateway's service account (`roles/run.invoker`) | anyone |
+| Service account | the roles in the table above | its own, with no other role |
+| Environment | the list above and `BEHIND_GATEWAY=true` | `BACKEND_URL` (the backend's address) |
+| Size | 2 GiB, max 2, timeout 120s | 512 MiB, max 2, timeout 140s |
+
+Set `BEHIND_GATEWAY=true` only while the backend is private: it makes the login limit trust the
+visitor's address that the gateway sends. When a new address is added to the backend, add it to the
+gateway's list too; `tests/unit/test_gateway.py` fails until you do.
 
 The officer's index, once per project:
 ```bash

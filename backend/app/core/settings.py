@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     files_dir: str = "/tmp/edm-files"
     events_audience: str = ""  # URL Eventarc calls
     events_service_account: str = ""
+    behind_gateway: bool = False  # true only when the backend is private, behind app/gateway.py
 
 
 @lru_cache
