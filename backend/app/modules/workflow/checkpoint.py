@@ -20,9 +20,11 @@ from langgraph.checkpoint.base import (
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from pydantic import BaseModel
 
+from app.errors.codes import ErrorCode
+from app.errors.domain import AppError
 from app.errors.temporary import is_temporary
 from app.modules.cases import schemas as cases
-from app.modules.cases.schemas import CaseStatus
+from app.modules.cases.schemas import AutomatedAuditEvent, CaseStatus
 from app.modules.cases.store import Documents, get_store
 from app.modules.decisions import schemas as decisions
 from app.modules.drafts import schemas as drafts
@@ -50,6 +52,65 @@ def _config(case_id: str, checkpoint: Checkpoint) -> RunnableConfig:
     """How LangGraph names a checkpoint. Our thread id is the case id."""
     ids = {"thread_id": case_id, "checkpoint_ns": "", "checkpoint_id": checkpoint["id"]}
     return {"configurable": ids}
+
+
+def _outcome_events(next_steps: list[str], state: dict[str, Any]) -> list[AutomatedAuditEvent]:
+    events: list[AutomatedAuditEvent] = []
+    result = state.get("recommendation")
+    if "review" in next_steps and not state.get("escalated"):
+        if result and state.get("sops") is not None:
+            events.append(AutomatedAuditEvent(
+                action="recommendation_ready", reason="Action recommended.",
+                action_code=result.action_code,
+            ))
+        if state.get("draft"):
+            events.append(AutomatedAuditEvent(
+                action="draft_ready", reason="Draft prepared for review."
+            ))
+        if result and result.status in (CaseStatus.NEEDS_INFORMATION, CaseStatus.ESCALATE):
+            events.append(AutomatedAuditEvent(
+                action="automated_hold", reason="Case requires human attention.",
+                new_status=result.status,
+            ))
+        events.append(AutomatedAuditEvent(
+            action="processing_completed", reason="Automated processing reached review."
+        ))
+    if not next_steps and result and result.status is CaseStatus.SUPPRESSED:
+        events.extend([
+            AutomatedAuditEvent(
+                action="automated_suppression", reason="No reply required.",
+                new_status=CaseStatus.SUPPRESSED,
+            ),
+            AutomatedAuditEvent(
+                action="processing_completed", reason="Automated processing ended."
+            ),
+        ])
+    return events
+
+
+def _events(
+    next_steps: list[str], state: dict[str, Any], before: dict[str, Any], fields: dict[str, Any],
+) -> list[AutomatedAuditEvent]:
+    """Only durable graph milestones become audit events; never include email or draft text."""
+    events = _outcome_events(next_steps, state)
+    if "analyze" in next_steps:
+        events.append(AutomatedAuditEvent(action="extraction_ready", reason="Email extracted."))
+    if "retrieve" in next_steps:
+        events.append(AutomatedAuditEvent(
+            action="classification_ready", reason="Email classified.",
+            category=fields.get("category"),
+        ))
+    if "status" in fields and before.get("status") != fields["status"]:
+        events.append(AutomatedAuditEvent(
+            action="status_changed", reason="Case status changed automatically.",
+            previous_status=before.get("status"), new_status=fields["status"],
+        ))
+    if "assigned_to" in fields and before.get("assigned_to") != fields["assigned_to"]:
+        events.append(AutomatedAuditEvent(
+            action="assignment_changed", reason="Case assignment changed automatically.",
+            assigned_to=fields["assigned_to"],
+        ))
+    return events
 
 
 class CaseCheckpoint(BaseCheckpointSaver[str]):
@@ -88,6 +149,38 @@ class CaseCheckpoint(BaseCheckpointSaver[str]):
                 time.sleep(attempt)
         self.case = {**(self.case or {}), **fields}
 
+    def write_audited(
+        self, case_id: str, fields: dict[str, Any], events: list[AutomatedAuditEvent],
+        *, bump_version: bool = False, marker: str | None = None,
+    ) -> None:
+        """Save state and history together; a replayed checkpoint is a no-op."""
+        for attempt in range(1, TRIES + 1):
+            current = self.load(case_id)
+            if current is None:
+                raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
+            if marker and current.get("audit_marker") == marker:
+                return
+            try:
+                saved = self.documents.record_audit(
+                    case_id, current["version"], fields, events,
+                    bump_version=bump_version, marker=marker,
+                )
+                if saved:
+                    self.case = {
+                        **current, **fields, "version": current["version"] + int(bump_version),
+                        **({"audit_marker": marker} if marker else {}),
+                    }
+                    return
+                self.case = self.documents.get(case_id)
+                if marker and self.case and self.case.get("audit_marker") == marker:
+                    return
+                raise AppError(ErrorCode.BUSY, "Case changed while processing.", 409, True)
+            except Exception as error:
+                if attempt == TRIES or not is_temporary(error):
+                    raise
+                self.case = self.documents.get(case_id)
+                time.sleep(attempt)
+
     # ---- The two methods LangGraph calls ----
 
     def put(
@@ -109,12 +202,22 @@ class CaseCheckpoint(BaseCheckpointSaver[str]):
             fields = {**record.fields(state), "checkpoint": {"kind": kind, "data": data}}
             if "review" in next_steps:
                 fields["locked_until"] = None  # the run is over: unlock in the same write
-            self.write(case_id, fields)
+            if "review" in next_steps and state.get("escalated"):
+                self.write(case_id, fields)  # the human handover already has its own history
+            else:
+                self.write_audited(
+                    case_id, fields, _events(next_steps, state, self.load(case_id) or {}, fields),
+                    marker=f"checkpoint:{checkpoint['id']}",
+                )
 
         elif not next_steps and result and result.status is CaseStatus.SUPPRESSED:
             # Finished with nothing to answer, so there is nothing to continue.
             done = {"checkpoint": None, "locked_until": None}
-            self.write(case_id, {**record.fields(state), **done})
+            fields = {**record.fields(state), **done}
+            self.write_audited(
+                case_id, fields, _events(next_steps, state, self.load(case_id) or {}, fields),
+                marker=f"checkpoint:{checkpoint['id']}",
+            )
 
         return _config(case_id, checkpoint)
 

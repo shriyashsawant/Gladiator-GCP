@@ -1,6 +1,7 @@
 """Starts, resumes and resets the graph for one case."""
 
 from typing import Any
+from uuid import uuid4
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command
@@ -10,7 +11,7 @@ from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 from app.modules.cases import files
 from app.modules.cases.review import check_review
-from app.modules.cases.schemas import DECIDED, CaseStatus, Review
+from app.modules.cases.schemas import DECIDED, AutomatedAuditEvent, CaseStatus, Review
 from app.modules.cases.service import require_viewer
 from app.modules.cases.store import Busy
 from app.modules.decisions.schemas import Recommendation
@@ -55,6 +56,15 @@ def process(case_id: str, user: User) -> Recommendation:
         if not unfinished and case["status"] != CaseStatus.RECEIVED:
             raise AppError(ErrorCode.ALREADY_PROCESSED, "This case is already processed.", 409)
 
+        retrying = bool(unfinished or case.get("processing_failed"))
+        started = AutomatedAuditEvent(
+            action="processing_retried" if retrying else "processing_started",
+            reason="Automated processing requested.", initiated_by=user.user_id,
+        )
+        if not saver.documents.append_audit(case_id, started):
+            raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
+        attempt_id = uuid4().hex
+
         # No input means "continue from the checkpoint".
         new_run = {"case_id": case_id, "restored": bool(case.get("restored"))}
         if case.get("created_at"):
@@ -67,7 +77,15 @@ def process(case_id: str, user: User) -> Recommendation:
             failed = not isinstance(error, AppError) or (
                 error.http_status >= 500 and error.http_status != 501
             )
-            saver.write(case_id, {"processing_failed": failed})
+            if failed:
+                saver.write_audited(
+                    case_id, {"processing_failed": True},
+                    [AutomatedAuditEvent(
+                        action="processing_failed", reason="Automated processing stopped.",
+                    )], marker=f"failure:{attempt_id}",
+                )
+            else:
+                saver.write(case_id, {"processing_failed": False})
             raise
         result: Recommendation = state["recommendation"]
         return result
@@ -101,7 +119,10 @@ def decide(case_id: str, review: Review, actor: User) -> None:
 # ---- A new file arrived ----
 
 
-def forget(case_id: str, added: str | None = None, label: str | None = None) -> None:
+def forget(
+    case_id: str, added: str | None = None, label: str | None = None,
+    *, user: User | None = None,
+) -> None:
     """Reset the case so the next run reads everything again."""
     saver = get_checkpointer()
     case = _lock(saver, case_id)  # never reset a case while a run is writing to it
@@ -120,6 +141,16 @@ def forget(case_id: str, added: str | None = None, label: str | None = None) -> 
                 reset["file_names"] = {**case.get("file_names", {}), stored: label}
             if added.endswith(files.IMAGES):
                 reset["image_refs"] = [*case.get("image_refs", []), added]
-        saver.write(case_id, {**reset, "version": case["version"] + 1})
+        events = [AutomatedAuditEvent(
+            action="file_uploaded" if added else "case_reset",
+            reason="New evidence received." if added else "Case queued for reprocessing.",
+            initiated_by=user.user_id if user else None,
+        )]
+        if case["status"] != status:
+            events.append(AutomatedAuditEvent(
+                action="status_changed", reason="Case reset for reprocessing.",
+                previous_status=case["status"], new_status=CaseStatus.RECEIVED,
+            ))
+        saver.write_audited(case_id, reset, events, bump_version=True)
     finally:
         saver.release(case_id)

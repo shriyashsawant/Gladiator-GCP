@@ -6,7 +6,7 @@ from hashlib import sha256
 from app.core.identity import User
 from app.core.masking import mask
 from app.modules.cases import files
-from app.modules.cases.schemas import Case, CaseStatus, NewCase
+from app.modules.cases.schemas import AutomatedAuditEvent, Case, CaseStatus, NewCase
 from app.modules.cases.service import require_viewer
 from app.modules.cases.store import get_store
 from app.modules.extraction.service import previews
@@ -20,6 +20,15 @@ def _saved(case_id: str, user: User | None) -> Case:
     if user:
         require_viewer(case, user)
     return Case.model_validate(case)
+
+
+def _duplicate(case_id: str, user: User | None) -> Case:
+    case = _saved(case_id, user)  # check access before recording the request
+    get_store().append_audit(case_id, AutomatedAuditEvent(
+        action="duplicate_intake", reason="An existing email was submitted again.",
+        initiated_by=user.user_id if user else None,
+    ))
+    return case
 
 
 def create_case(
@@ -36,7 +45,7 @@ def create_case(
     content = original or "\n".join([new.sender, new.subject, new.body]).encode()
     case_id = f"DSP-{sha256(content).hexdigest()[:16]}"
     if get_store().get(case_id):  # sent before: save nothing again
-        return _saved(case_id, user)
+        return _duplicate(case_id, user)
     # The unmasked original goes to private storage, where the extract step reads it.
     sources = {"message.txt": new.body.encode()} if original is None else {"original.eml": original}
     sources |= attachments or {}
@@ -58,6 +67,24 @@ def create_case(
         created_at=datetime.now(UTC),
     )
     fields = {**case.model_dump(), "extracted_attachments": previews(attachments or {})}
-    if get_store().create(case_id, fields):
+    events = [AutomatedAuditEvent(
+        action="case_created", reason="Email accepted as a case.", new_status=case.status,
+        initiated_by=user.user_id if user else None,
+    )]
+    if reason:
+        events.append(AutomatedAuditEvent(
+            action="intake_suppressed", reason=reason, new_status=CaseStatus.SUPPRESSED,
+        ))
+    if attachments:
+        events.append(AutomatedAuditEvent(
+            action="attachments_received", reason="Email attachments retained.",
+            count=len(attachments),
+        ))
+    if skipped:
+        events.append(AutomatedAuditEvent(
+            action="attachments_skipped", reason="Email attachments not retained.",
+            count=len(skipped),
+        ))
+    if get_store().create_audited(case_id, fields, events):
         return case
-    return _saved(case_id, user)  # the same email arrived twice at once
+    return _duplicate(case_id, user)  # the same email arrived twice at once

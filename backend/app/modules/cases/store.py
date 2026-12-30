@@ -1,12 +1,13 @@
 """The case documents: one per case in Firestore `cases/{id}`."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from threading import Lock
 from typing import Any
 
 from app.core.settings import get_settings
-from app.modules.cases.schemas import DECIDED
+from app.modules.cases.schemas import DECIDED, AutomatedAuditEvent
 
 
 class Busy(Exception):
@@ -29,6 +30,24 @@ def _claimed(document: dict[str, Any], seconds: int) -> dict[str, Any]:
     if until and until > now:
         raise Busy
     return {"locked_until": now + timedelta(seconds=seconds)}
+
+
+AuditEvents = AutomatedAuditEvent | Sequence[AutomatedAuditEvent]
+
+
+def _audit_fields(events: AuditEvents) -> list[dict[str, Any]]:
+    """Revalidate copied events too, so they cannot bypass redaction."""
+    selected = [events] if isinstance(events, AutomatedAuditEvent) else list(events)
+    if not selected:
+        raise ValueError("At least one audit event is required.")
+    checked = [AutomatedAuditEvent.model_validate(event.model_dump()) for event in selected]
+    return [{**event.model_dump(), "actor_role": event.actor_role.value} for event in checked]
+
+
+def _can_record(document: dict[str, Any] | None, version: int, marker: str | None) -> bool:
+    if not _can_decide(document, version):
+        return False
+    return marker is None or (document is not None and document.get("audit_marker") != marker)
 
 
 # ---- In memory: for local runs and tests ----
@@ -56,6 +75,17 @@ class MemoryDocuments:
             if key in self.data:
                 return False
             self.data[key] = dict(fields)
+            return True
+
+    def create_audited(
+        self, key: str, fields: dict[str, Any], events: AuditEvents
+    ) -> bool:
+        saved = _audit_fields(events)
+        with self._guard:
+            if key in self.data:
+                return False
+            self.data[key] = dict(fields)
+            self.events[key] = saved
             return True
 
     def claim(self, key: str, seconds: int) -> dict[str, Any] | None:
@@ -92,11 +122,34 @@ class MemoryDocuments:
 
     def decide(self, key: str, version: int, fields: dict[str, Any], event: dict[str, Any]) -> bool:
         """Change the case and add to its history together, or do neither."""
+        return self._record(key, version, fields, [event], True, None)
+
+    def _record(
+        self, key: str, version: int, fields: dict[str, Any], events: list[dict[str, Any]],
+        bump_version: bool, marker: str | None,
+    ) -> bool:
         with self._guard:
-            if not _can_decide(self.data.get(key), version):
+            if not _can_record(self.data.get(key), version, marker):
                 return False
-            self.data[key].update(fields, version=version + 1)
-            self.events.setdefault(key, []).append(event)
+            updated = {**fields, "version": version + int(bump_version)}
+            if marker is not None:
+                updated["audit_marker"] = marker
+            self.data[key].update(updated)
+            self.events.setdefault(key, []).extend(events)
+            return True
+
+    def record_audit(
+        self, key: str, version: int, fields: dict[str, Any], events: AuditEvents,
+        *, bump_version: bool = True, marker: str | None = None,
+    ) -> bool:
+        return self._record(key, version, fields, _audit_fields(events), bump_version, marker)
+
+    def append_audit(self, key: str, event: AutomatedAuditEvent) -> bool:
+        saved = _audit_fields(event)[0]
+        with self._guard:
+            if key not in self.data:
+                return False
+            self.events.setdefault(key, []).append(saved)
             return True
 
 
@@ -121,6 +174,27 @@ class FirestoreDocuments:
 
         try:
             self.collection.document(key).create(fields)
+        except AlreadyExists:
+            return False
+        return True
+
+    def create_audited(
+        self, key: str, fields: dict[str, Any], events: AuditEvents
+    ) -> bool:
+        from google.api_core.exceptions import AlreadyExists
+        from google.cloud import firestore
+
+        ref = self.collection.document(key)
+        saved = _audit_fields(events)
+
+        @firestore.transactional
+        def save(transaction: Any) -> None:
+            transaction.create(ref, fields)
+            for event in saved:
+                transaction.set(ref.collection("history").document(), event)
+
+        try:
+            save(self.client.transaction())
         except AlreadyExists:
             return False
         return True
@@ -168,6 +242,12 @@ class FirestoreDocuments:
         return [event.to_dict() for event in events.stream()]
 
     def decide(self, key: str, version: int, fields: dict[str, Any], event: dict[str, Any]) -> bool:
+        return self._record(key, version, fields, [event], True, None)
+
+    def _record(
+        self, key: str, version: int, fields: dict[str, Any], events: list[dict[str, Any]],
+        bump_version: bool, marker: str | None,
+    ) -> bool:
         from google.cloud import firestore
 
         ref = self.collection.document(key)
@@ -175,10 +255,36 @@ class FirestoreDocuments:
         # A transaction: of two decisions on one version, only one succeeds.
         @firestore.transactional
         def save(transaction: Any) -> bool:
-            if not _can_decide(ref.get(transaction=transaction).to_dict(), version):
+            if not _can_record(ref.get(transaction=transaction).to_dict(), version, marker):
                 return False
-            transaction.update(ref, {**fields, "version": version + 1})
-            transaction.set(ref.collection("history").document(), event)
+            updated = {**fields, "version": version + int(bump_version)}
+            if marker is not None:
+                updated["audit_marker"] = marker
+            transaction.update(ref, updated)
+            for event in events:
+                transaction.set(ref.collection("history").document(), event)
+            return True
+
+        result: bool = save(self.client.transaction())
+        return result
+
+    def record_audit(
+        self, key: str, version: int, fields: dict[str, Any], events: AuditEvents,
+        *, bump_version: bool = True, marker: str | None = None,
+    ) -> bool:
+        return self._record(key, version, fields, _audit_fields(events), bump_version, marker)
+
+    def append_audit(self, key: str, event: AutomatedAuditEvent) -> bool:
+        from google.cloud import firestore
+
+        ref = self.collection.document(key)
+        saved = _audit_fields(event)[0]
+
+        @firestore.transactional
+        def save(transaction: Any) -> bool:
+            if not ref.get(transaction=transaction).exists:
+                return False
+            transaction.set(ref.collection("history").document(), saved)
             return True
 
         result: bool = save(self.client.transaction())

@@ -85,6 +85,10 @@ def review(client: TestClient, case_id: str, who: str, **fields: Any) -> Respons
     return client.post(f"/api/cases/{case_id}/reviews", json=body, headers=by(who))
 
 
+def human_events(case_id: str) -> list[dict[str, Any]]:
+    return [event for event in get_store().history(case_id) if event["actor_role"] != "system"]
+
+
 def test_a_general_reply_is_approved_once(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -94,7 +98,7 @@ def test_a_general_reply_is_approved_once(
     done = review(client, case_id, "agent", decision="approve")
     assert (done.status_code, done.json()["status"]) == (200, "APPROVED")
     assert review(client, case_id, "agent", decision="approve").status_code == 409
-    assert len(get_store().history(case_id)) == 1
+    assert len(human_events(case_id)) == 1
 
 
 def test_a_dispute_goes_straight_to_the_officer(
@@ -109,7 +113,7 @@ def test_a_dispute_goes_straight_to_the_officer(
 
     done = review(client, case_id, "officer", decision="edit", edited_text="Refund started")
     assert done.json()["status"] == "APPROVED"
-    event = get_store().history(case_id)[0]
+    event = human_events(case_id)[0]
     assert (event["recommended_text"], event["final_text"]) == ("Dear customer", "Refund started")
     assert get_store().get(case_id)["checkpoint"] is None  # type: ignore[index]
     other = client.get(f"/api/cases/{case_id}/history", headers=by("other"))
@@ -128,7 +132,7 @@ def test_the_officer_sends_a_case_back_and_the_agent_decides(
 
     done = review(client, case_id, "agent", decision="approve", expected_version=2)
     assert done.json()["status"] == "APPROVED"
-    events = get_store().history(case_id)
+    events = human_events(case_id)
     assert [e["action"] for e in events] == ["send_back", "approve"]
     assert events[0]["reason"] == "Only a question"
 
@@ -152,7 +156,7 @@ def test_a_rejection_records_the_other_action(
     case_id = waiting_case(client)
     done = review(client, case_id, "officer", decision="reject", chosen_action="open_trace")
     assert done.json()["status"] == "REJECTED"
-    event = get_store().history(case_id)[0]
+    event = human_events(case_id)[0]
     assert (event["recommended_action"], event["chosen_action"]) == ("share", "open_trace")
 
 
@@ -186,17 +190,17 @@ def test_admin_reads_the_history_of_one_case(
     for who in ("agent", "officer"):
         assert client.get(history, headers=by(who)).status_code == 403
     assert client.get(history).status_code == 401
-    assert client.get(history, headers=admin).json() == []
+    assert all(e["actor_role"] == "system" for e in client.get(history, headers=admin).json())
 
     assert review(client, case_id, "officer", decision="send_back").status_code == 200
     done = review(client, case_id, "agent", decision="approve", expected_version=2)
     assert done.status_code == 200
 
-    events = client.get(history, headers=admin).json()
+    events = [e for e in client.get(history, headers=admin).json() if e["actor_role"] != "system"]
     assert [event["action"] for event in events] == ["approve", "send_back"]
     assert events[1]["reason"] == "checked"
     assert all(e["recommended_text"] is None and e["final_text"] is None for e in events)
-    assert get_store().history(case_id)[0]["recommended_text"] == "Dear customer"
+    assert human_events(case_id)[0]["recommended_text"] == "Dear customer"
     assert client.get("/api/admin/cases/missing/history", headers=admin).status_code == 404
     assert client.get("/api/admin/cases", headers=admin).status_code == 404
     assert client.get(f"/api/cases/{case_id}", headers=admin).status_code == 403

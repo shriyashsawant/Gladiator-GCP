@@ -1,11 +1,13 @@
 """What a case, a review and a history entry look like."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.identity import Role
+from app.core.masking import mask_for_model
 
 
 class CaseStatus(StrEnum):
@@ -91,6 +93,10 @@ class Decision(StrEnum):
     SEND_BACK = "send_back"  # the officer returns it to the agent; it stays waiting
 
 
+class AuditActorRole(StrEnum):
+    SYSTEM = "system"
+
+
 class Review(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -117,7 +123,7 @@ class Restore(BaseModel):
 
 class HistoryEvent(BaseModel):
     actor_id: str
-    actor_role: Role
+    actor_role: Role | AuditActorRole
     action: str
     reason: str
     at: datetime
@@ -125,3 +131,42 @@ class HistoryEvent(BaseModel):
     recommended_text: str | None = None
     chosen_action: str | None = None
     final_text: str | None = None
+    event_type: Literal["automated"] | None = None
+    previous_status: CaseStatus | None = None
+    new_status: CaseStatus | None = None
+    category: str | None = None
+    action_code: str | None = None
+    assigned_to: str | None = None
+    count: int | None = None
+    initiated_by: str | None = None
+
+
+class AutomatedAuditEvent(HistoryEvent):
+    """A system transition; free text is redacted before it reaches history."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    actor_id: Literal["system"] = "system"
+    actor_role: Literal[AuditActorRole.SYSTEM] = AuditActorRole.SYSTEM
+    action: str = Field(min_length=1, max_length=100, pattern=r"^[a-z][a-z0-9_]*$")
+    reason: str = Field(min_length=1, max_length=1_000)
+    at: AwareDatetime = Field(default_factory=lambda: datetime.now(UTC))
+    event_type: Literal["automated"] = "automated"
+    category: str | None = Field(default=None, pattern=r"^[A-Z_]+$")
+    action_code: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]*$")
+    assigned_to: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.-]{1,100}$")
+    count: int | None = Field(default=None, ge=0)
+    initiated_by: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.-]{1,100}$")
+
+    @field_validator("reason")
+    @classmethod
+    def redact_reason(cls, value: str) -> str:
+        return mask_for_model(value)
+
+    @model_validator(mode="after")
+    def no_human_decision_fields(self) -> "AutomatedAuditEvent":
+        if any(value is not None for value in (
+            self.recommended_action, self.recommended_text, self.chosen_action, self.final_text
+        )):
+            raise ValueError("Automated events cannot contain human decision content.")
+        return self

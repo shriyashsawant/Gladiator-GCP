@@ -38,6 +38,24 @@ def test_the_same_email_twice_is_one_case() -> None:
     assert files.read(first.case_id, "message.txt") == b"Two debits."
 
 
+def test_creation_and_duplicate_intake_are_recorded_without_changing_the_case() -> None:
+    first = service.create_case(EMAIL)
+    duplicate = service.create_case(EMAIL)
+    assert duplicate == first
+    assert [e["action"] for e in get_store().history(first.case_id)] == [
+        "case_created", "duplicate_intake"
+    ]
+    assert get_store().get(first.case_id)["version"] == 1  # type: ignore[index]
+
+
+def test_intake_suppression_is_recorded_with_redacted_reason() -> None:
+    mail = NewCase(sender="a@b.test", subject="Automatic reply", body="Away")
+    case = service.create_case(mail)
+    events = get_store().history(case.case_id)
+    assert [e["action"] for e in events] == ["case_created", "intake_suppressed"]
+    assert events[-1]["new_status"] == CaseStatus.SUPPRESSED
+
+
 @pytest.mark.parametrize(
     ("sender", "subject"),
     [("mailer-daemon@shop.test", "Undeliverable"), ("a@b.test", "Automatic reply: away")],

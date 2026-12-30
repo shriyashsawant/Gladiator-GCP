@@ -6,8 +6,8 @@ import pytest
 from app.core.identity import Role, User
 from app.errors.domain import AppError, not_built
 from app.modules.cases import review as cases
-from app.modules.cases.schemas import CaseStatus, Decision, Review
-from app.modules.cases.store import MemoryDocuments
+from app.modules.cases.schemas import AutomatedAuditEvent, CaseStatus, Decision, Review
+from app.modules.cases.store import AuditEvents, MemoryDocuments
 from app.modules.cases.views import CaseDetail
 from app.modules.decisions import service as decisions
 from app.modules.decisions.schemas import Recommendation
@@ -89,6 +89,15 @@ class Counting(MemoryDocuments):
         self.writes += 1
         super().write(key, fields)
 
+    def record_audit(
+        self, key: str, version: int, fields: dict[str, Any], events: AuditEvents,
+        *, bump_version: bool = True, marker: str | None = None,
+    ) -> bool:
+        self.writes += 1
+        return super().record_audit(
+            key, version, fields, events, bump_version=bump_version, marker=marker,
+        )
+
     def claim(self, key: str, seconds: int) -> dict[str, Any] | None:
         self.reads += 1  # a lock is one read and one write
         self.writes += 1
@@ -126,6 +135,37 @@ def test_a_run_reads_once_and_writes_four_times(monkeypatch: pytest.MonkeyPatch)
     assert case["draft"]["draft_text"] == "t" and case["checkpoint"]
 
 
+def test_processing_milestones_are_audited_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    service.process("c1", AGENT)
+    events = documents.history("c1")
+    actions = [event["action"] for event in events]
+    assert actions == [
+        "processing_started", "extraction_ready", "classification_ready",
+        "recommendation_ready", "draft_ready", "processing_completed", "status_changed",
+    ]
+    assert events[2]["category"] == "GENERAL_QUERY"
+    assert events[3]["action_code"] == "share"
+    assert events[-1]["new_status"] == "READY_FOR_REVIEW"
+    assert documents.data["c1"]["version"] == 1  # review's expected version is unchanged
+    with pytest.raises(AppError):
+        service.process("c1", AGENT)
+    assert documents.history("c1") == events
+
+
+def test_dispute_assignment_and_automated_hold_are_audited(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake(monkeypatch, Category.DISPUTE, CaseStatus.ESCALATE, False)
+    documents = use(monkeypatch)
+    service.process("c1", AGENT)
+    actions = [event["action"] for event in documents.history("c1")]
+    assert "assignment_changed" in actions and "automated_hold" in actions
+    assigned = next(e for e in documents.history("c1") if e["action"] == "assignment_changed")
+    assert assigned["assigned_to"] == "officer"
+    assert documents.data["c1"]["status"] == "ESCALATE"
+
+
 def test_noise_is_not_sent_for_review(monkeypatch: pytest.MonkeyPatch) -> None:
     fake(monkeypatch, Category.NON_ACTIONABLE, CaseStatus.ESCALATE, False)
     documents = use(monkeypatch)
@@ -133,6 +173,9 @@ def test_noise_is_not_sent_for_review(monkeypatch: pytest.MonkeyPatch) -> None:
     assert documents.writes == 3
     assert documents.data["c1"]["status"] == "SUPPRESSED"
     assert documents.data["c1"]["checkpoint"] is None
+    actions = [event["action"] for event in documents.history("c1")]
+    assert actions.count("automated_suppression") == 1
+    assert actions.count("processing_completed") == 1
 
 
 def test_an_unreadable_email_waits_for_a_person(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -193,36 +236,109 @@ def test_a_failed_draft_resumes_without_repeating_gemini(monkeypatch: pytest.Mon
 
 def test_a_failed_last_save_keeps_the_analysis(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
-    real = documents.write
+    real = documents.record_audit
 
-    def third_write_fails(key: str, fields: dict[str, Any]) -> None:
+    def third_write_fails(
+        key: str, version: int, fields: dict[str, Any], events: AuditEvents,
+        **options: Any,
+    ) -> bool:
         if fields.get("draft"):
             raise ValueError("down")
-        real(key, fields)
+        return real(key, version, fields, events, **options)
 
-    monkeypatch.setattr(documents, "write", third_write_fails)
+    monkeypatch.setattr(documents, "record_audit", third_write_fails)
     with pytest.raises(ValueError):
         service.process("c1", AGENT)
-    monkeypatch.setattr(documents, "write", real)
+    monkeypatch.setattr(documents, "record_audit", real)
     monkeypatch.setattr(triage, "analyze", lambda *_, **__: pytest.fail("called Gemini again"))
     service.process("c1", AGENT)
     assert documents.data["c1"]["status"] == "READY_FOR_REVIEW"
 
 
+def test_failed_processing_then_retry_has_no_duplicate_milestones(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    documents = general(monkeypatch)
+    original = drafts.write_draft
+    monkeypatch.setattr(drafts, "write_draft", fail)
+    with pytest.raises(ValueError):
+        service.process("c1", AGENT)
+    assert documents.data["c1"]["processing_failed"] is True
+    monkeypatch.setattr(drafts, "write_draft", original)
+    monkeypatch.setattr(triage, "analyze", lambda *_, **__: pytest.fail("reclassified"))
+    service.process("c1", AGENT)
+    actions = [e["action"] for e in documents.history("c1")]
+    for action in ("processing_started", "processing_failed", "processing_retried",
+                   "classification_ready", "recommendation_ready", "processing_completed"):
+        assert actions.count(action) == 1
+    assert documents.data["c1"]["processing_failed"] is False
+
+
+def test_checkpoint_and_audit_fail_together(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents = general(monkeypatch)
+    real = documents.record_audit
+
+    def refuse_classification(
+        key: str, version: int, fields: dict[str, Any], events: AuditEvents,
+        **options: Any,
+    ) -> bool:
+        if fields.get("category"):
+            raise ValueError("history unavailable")
+        return real(key, version, fields, events, **options)
+
+    monkeypatch.setattr(documents, "record_audit", refuse_classification)
+    with pytest.raises(ValueError, match="history unavailable"):
+        service.process("c1", AGENT)
+    assert documents.data["c1"].get("category") is None
+    assert "classification_ready" not in [e["action"] for e in documents.history("c1")]
+    assert documents.data["c1"]["processing_failed"] is True
+
+
+def test_repeated_checkpoint_after_lost_ack_does_not_duplicate_audit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    documents = use(monkeypatch)
+    saver = CaseCheckpoint(documents)
+    real = documents.record_audit
+    called = False
+
+    def commit_then_disconnect(
+        key: str, version: int, fields: dict[str, Any], events: AuditEvents,
+        **options: Any,
+    ) -> bool:
+        nonlocal called
+        saved = real(key, version, fields, events, **options)
+        if not called:
+            called = True
+            raise ConnectionError("ack lost")
+        return saved
+
+    monkeypatch.setattr(documents, "record_audit", commit_then_disconnect)
+    milestone = [AutomatedAuditEvent(action="classification_ready", reason="Classified.")]
+    saver.write_audited("c1", {"category": "DISPUTE"}, milestone, marker="checkpoint:one")
+    saver.write_audited("c1", {"category": "DISPUTE"}, milestone, marker="checkpoint:one")
+    assert [e["action"] for e in documents.history("c1")] == ["classification_ready"]
+    assert documents.data["c1"]["category"] == "DISPUTE"
+
+
 def test_a_dropped_connection_while_saving_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
-    real = documents.write
+    real = documents.record_audit
     dropped: list[int] = []
 
-    def drop_once(key: str, fields: dict[str, Any]) -> None:
+    def drop_once(
+        key: str, version: int, fields: dict[str, Any], events: AuditEvents,
+        **options: Any,
+    ) -> bool:
         if not dropped:
             dropped.append(1)
             raise ConnectionError("dropped")
-        real(key, fields)
+        return real(key, version, fields, events, **options)
 
-    monkeypatch.setattr(documents, "write", drop_once)
+    monkeypatch.setattr(documents, "record_audit", drop_once)
     service.process("c1", AGENT)
     assert documents.data["c1"]["status"] == "READY_FOR_REVIEW"
+    assert dropped == [1]
 
 
 def test_a_processed_or_unknown_case_is_not_run(monkeypatch: pytest.MonkeyPatch) -> None:

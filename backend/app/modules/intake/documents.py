@@ -27,4 +27,4 @@ def add_document(case_id: str, user: User, name: str, data: bytes) -> None:
 
     stored = stored_name(name, data)
     if files.path_of(case_id, stored) not in case.get("files", []):  # same file sent twice
-        workflow.forget(case_id, files.save(case_id, stored, data), mask(name))
+        workflow.forget(case_id, files.save(case_id, stored, data), mask(name), user=user)

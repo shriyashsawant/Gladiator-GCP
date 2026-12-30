@@ -47,6 +47,10 @@ def test_an_email_with_everyday_extras_becomes_one_case() -> None:
     assert [Path(p).suffix for p in case.files] == [".eml", ".pdf", ".txt"]
     assert files.read(case.case_id, "original.eml") == raw
     assert eml.create_from_eml("m.eml", raw).case_id == case.case_id
+    assert [e["action"] for e in get_store().history(case.case_id)] == [
+        "case_created", "attachments_received", "attachments_skipped", "duplicate_intake"
+    ]
+    assert get_store().history(case.case_id)[2]["count"] == 1
 
 
 @pytest.mark.parametrize(
@@ -73,6 +77,10 @@ def test_adding_a_file_resets_the_case() -> None:
     saved = get_store().get(case.case_id)
     assert saved and saved["status"] == "RECEIVED" and saved["version"] == 2
     assert saved["image_refs"] == [saved["files"][-1]]
+    events = get_store().history(case.case_id)
+    assert [e["action"] for e in events[-2:]] == ["file_uploaded", "status_changed"]
+    assert events[-2]["initiated_by"] == "agent"
+    assert events[-1]["previous_status"] == "READY_FOR_REVIEW"
 
 
 @pytest.mark.parametrize(
