@@ -37,6 +37,7 @@ def build(path: str, fixtures: str) -> dict[str, int]:
         for paid in world["payment_events"]:
             money = (paid["amount_minor_units"], paid["currency"])
             payments.append((paid["payment_ref"], order_id, customer, paid["status"], *money))
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db, db:
         db.executescript(TABLES)
         db.executemany("INSERT INTO orders VALUES (?, ?, ?, ?, ?)", orders)

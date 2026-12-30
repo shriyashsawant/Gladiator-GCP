@@ -186,7 +186,7 @@ types are refused. The bucket is private; a browser downloads through
 `GET /api/cases/{id}/files/{name}`, which checks the role and, for a dispute, the assigned officer.
 
 ## 5. SQLite
-A single file, `/tmp/edm.db`, built from `dataset/records/orders.jsonl` when the app starts
+A single file, `backend/db/edm.db` (`/tmp/edm.db` in the container), built from `dataset/records/orders.jsonl` when the app starts
 (`make db` builds it by hand). Never committed, never backed up. Code: `records/repository.py`.
 
 | Table | Columns |
@@ -201,7 +201,10 @@ from app.modules.records.repository import find_order
 order = find_order(get_settings().sqlite_path, "ORD-900001")   # None if unknown
 order["status"], order["payments"][0]["amount_minor_units"]    # 'placed', 489900 (paise)
 ```
-To browse it: `sqlite3 /tmp/edm.db "select * from payments limit 5"`.
+To browse it: `sqlite3 backend/db/edm.db "select * from payments limit 5"`.
+
+ChromaDB keeps its search collections in `backend/db/chroma/` (`/tmp/chroma` in the container).
+The folder is ignored by Git: both databases are rebuilt from other data.
 
 **On GCP:** nothing to create. Cloud SQL is not used. Each Cloud Run instance builds its own copy.
 
@@ -353,13 +356,13 @@ demo day, set minimum instances to 1 so the first request is not slow.
 ```text
 upload to sops/ -> Eventarc -> SOP service: retrieval.reindex() -> index_file.publish()
                                        writes gs://<bucket>/sop-index/index.json
-API: index_file.latest() -> a new version? rebuild its in-memory Chroma
+API: index_file.latest() -> a new version? rebuild its Chroma collections
 ```
 - Built: `app/sop_service.py`, the event route, and `retrieval/index_file.py` (publish and latest).
   Vanik writes `reindex()` (read `sops/`, split, publish) and the loading in `search()`:
 ```python
 found = index_file.latest()                       # (version, index) or None
-collection = chromadb.EphemeralClient().create_collection(name, metadata={"hnsw:space": "cosine"})
+collection = chromadb.PersistentClient(path=chroma_path).create_collection(name, metadata={"hnsw:space": "cosine"})
 i = found[1]
 collection.add(ids=i["ids"], documents=i["texts"], metadatas=i["metadatas"], embeddings=i["vectors"])
 ```

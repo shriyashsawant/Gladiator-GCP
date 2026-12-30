@@ -12,7 +12,8 @@ class Settings(BaseSettings):
     agent_password: str = ""  # an empty password means nobody can sign in as that user
     officer_password: str = ""
     admin_password: str = ""
-    sqlite_path: str = "/tmp/edm.db"
+    sqlite_path: str = "db/edm.db"  # both are rebuilt from other data, so never committed
+    chroma_path: str = "db/chroma"
     records_path: str = "../dataset/records/orders.jsonl"
     data_dir: str = "../dataset"  # holds rag/ and rules/; used when there is no bucket
     static_dir: str = "static"

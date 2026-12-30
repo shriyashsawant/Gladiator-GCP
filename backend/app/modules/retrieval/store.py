@@ -3,6 +3,7 @@
 import chromadb
 from langchain_chroma import Chroma
 
+from app.core.settings import get_settings
 from app.modules.retrieval import index_file, sources
 
 COLLECTIONS = ("sops", "policies", "history")
@@ -16,12 +17,15 @@ def reindex() -> None:
 
 
 def load_collections() -> dict[str, Chroma]:
-    """The published index as three in-memory LangChain stores, ready for search."""
+    """The published index as three LangChain stores, kept on disk and ready for search."""
     found = index_file.latest()
     if found is None:
         return {}
     version, index = found
-    client = chromadb.EphemeralClient()
+    client = chromadb.PersistentClient(path=get_settings().chroma_path)
+    for old in client.list_collections():  # a disk keeps earlier indexes until removed
+        if not old.name.endswith(f"-{version}"):
+            client.delete_collection(old.name)
     stores = {}
     for name in COLLECTIONS:
         # The version is in the name, so a newer index gets a fresh collection.
