@@ -63,7 +63,7 @@ Example: "I was charged twice".
 | ChromaDB | SOP-PAY-04, policy POL-01, similar past cases, as vectors | Found by meaning, not exact words |
 
 - The raw `.eml` is private and unmasked. Use synthetic mail only; the model sees only masked text.
-- Show 20 cases a page. Load the embedding model and SOP index once, at startup.
+- Show 10 cases a page. Load the embedding model and SOP index once, at startup.
 
 ## Folders
 One backend, deployed once, split into one folder per feature.

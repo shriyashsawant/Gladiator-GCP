@@ -46,7 +46,7 @@ TAB_STATUSES = {
         CaseStatus.ESCALATE,
     ),
 }
-PAGE_SIZE = 20
+PAGE_SIZE = 10
 
 
 class NewCase(BaseModel):
@@ -97,8 +97,8 @@ class Review(BaseModel):
     decision: Decision
     reason: str = Field(min_length=1, max_length=1_000)
     expected_version: int = Field(ge=1)
-    edited_text: str | None = None
-    chosen_action: str | None = None
+    edited_text: str | None = Field(None, max_length=20_000)  # as long as an email
+    chosen_action: str | None = Field(None, max_length=200)
 
     @model_validator(mode="after")
     def has_what_it_needs(self) -> "Review":

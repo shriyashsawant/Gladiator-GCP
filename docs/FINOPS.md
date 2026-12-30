@@ -217,13 +217,13 @@ That costs \$0.0000084, about 1% of the email's cost.
 
 ### The inbox
 
-One load reads **at most 25 documents**: one page of 20 cases and one count for each of the agent's 5 tabs (the officer has 3), however many cases are stored. (A count costs one more read for every further 1,000 cases, and page 5 also pays for the 80 cases it skips.)
+One load reads **at most 15 documents**: one page of 10 cases and one count for each of the agent's 5 tabs (the officer has 3), however many cases are stored. (A count costs one more read for every further 1,000 cases, and page 5 also pays for the 40 cases it skips.)
 
 | Inbox loads a day | Reads a day | Cost a month |
 |---:|---:|---:|
-| 50 | 1,250 | free |
-| 1,000 | 25,000 | free |
-| 10,000 | 250,000 | \$1.80 |
+| 50 | 750 | free |
+| 1,000 | 15,000 | free |
+| 10,000 | 150,000 | \$0.90 |
 
 The screen keeps what it has read. It asks again only after a change made on it, or when **Reload** is pressed. Another person's change shows after Reload.
 
@@ -278,7 +278,7 @@ The app is **not deployed yet**, so today the only charges are Gemini, embedding
 | Reindex once after uploading many files | Fewer embeddings, no quota error | |
 | Delete old files after a set period | Caps storage | Needs a retention decision |
 
-**Already done** (see the top): one Gemini call per email, a smaller answer, drafts from templates, rules in code, 20 cases a page, cached on the screen.
+**Already done** (see the top): one Gemini call per email, a smaller answer, drafts from templates, rules in code, 10 cases a page, cached on the screen.
 Fewer database reads would save very little: the database is about 1% of the cost.
 
 **Set a budget alert** in Cloud Billing (for example \$10, at 50%, 80% and 100%). An alert only warns, it does not stop spending.
