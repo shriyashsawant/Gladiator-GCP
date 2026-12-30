@@ -2,16 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { LoginForm } from "@/features/auth/login-form";
-import { savedSession, saveToken, type Session } from "@/features/auth/session";
+import { ROLE_NAMES, savedSession, saveToken, type Session } from "@/features/auth/session";
 import { Desk } from "@/features/cases/desk";
 import { AdminPanel } from "@/features/admin/admin-panel";
 import { queryClient } from "@/lib/query-client";
-
-const ROLE_NAMES: Record<Session["role"], string> = {
-  customer_support_agent: "Support agent",
-  dispute_resolution_officer: "Dispute officer",
-  administrator: "Administrator",
-};
 
 export default function Home() {
   const [session, setSession] = useState<Session | null>();  // undefined: not looked yet

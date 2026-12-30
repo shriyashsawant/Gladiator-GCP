@@ -10,8 +10,7 @@ Om: submit  ->  Pankaj: read and classify  ->  Vanik: find the rules  ->  Shriya
             ->  Faizan: draft the reply    ->  a person reviews       ->  Abhishek: saves it all
 ```
 A module is one folder in `backend/app/modules/`. `router.py` is the URL, `schemas.py` the shape of
-the data, `service.py` the logic. You mostly write the `service.py` of your folder. A function that
-says `not_built("EDM-..")` is waiting for you.
+the data, `service.py` the logic. You mostly write the `service.py` of your folder.
 
 ## What gets saved, and where
 **Everything the app saves goes to Firestore.** Uploaded files go to Cloud Storage. SQLite (orders,

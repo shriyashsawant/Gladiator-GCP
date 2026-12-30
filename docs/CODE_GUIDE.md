@@ -26,7 +26,6 @@ saves it    reads files     asks Gemini finds the      if/else        fills a   
 |---|---|
 | `main.py` | Starts the application: connects every router, loads the order records, serves the web page |
 | `gateway.py` | The public door: serves the screen and passes only listed requests to the private backend |
-| `sop_service.py` | A second small service that rebuilds the search index when an SOP file changes. Not deployed |
 
 ## `core/`: tools everyone uses
 
@@ -39,6 +38,8 @@ saves it    reads files     asks Gemini finds the      if/else        fills a   
 | `masking.py` | Hides private numbers and credentials. `mask_for_model` also hides labelled names and addresses |
 | `models.py` | Chooses Vertex AI or local embeddings for search |
 | `gemini.py` | Connects to Gemini, applies safety settings, checks JSON and handles provider errors |
+| `status.py` | The stages of a case |
+| `storage.py` | The Cloud Storage bucket |
 
 **In short:** Every request is checked for who you are, and private numbers are hidden by one rule.
 
@@ -47,7 +48,7 @@ saves it    reads files     asks Gemini finds the      if/else        fills a   
 | File | What it does |
 |---|---|
 | `codes.py` | The list of error names |
-| `domain.py` | `AppError`, and `not_built(...)` for steps still to be written |
+| `domain.py` | `AppError`, the application's own error |
 | `handlers.py` | Turns an error into a clean reply. It never repeats what the customer sent |
 | `temporary.py` | Says whether an error is worth retrying (timeout or server error) |
 
@@ -84,7 +85,7 @@ Read them in this order.
 | `service.py` | **Who** may see a case, and reading it |
 | `review.py` | What a person does: approve, edit, reject, pass it on, restore |
 | `views.py` | What the case page receives: the case plus what was found |
-| `store.py` | Where the record is kept: Firestore, or memory for local runs |
+| `store.py` | Picks where records are kept: `firestore_store.py`, or `memory_store.py` for local runs. `store_rules.py` holds what both follow |
 | `files.py` | Where the files are kept: `cases/{id}/email/` and `cases/{id}/attachments/` |
 
 **In short:** Two people cannot decide the same case: the save checks the version number.

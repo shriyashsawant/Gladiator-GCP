@@ -6,8 +6,18 @@ export function canOpenUploadedCase(item: CaseRecord, session: Session): boolean
   return session.role === "customer_support_agent" || item.assigned_to === session.userId;
 }
 
+// Decided by a person: nothing may change it.
+export function isDecided(item: CaseRecord): boolean {
+  return item.status === "APPROVED" || item.status === "REJECTED";
+}
+
+// Nothing more to do: decided, or no reply needed.
+export function isClosed(item: CaseRecord): boolean {
+  return isDecided(item) || item.status === "SUPPRESSED";
+}
+
 export function needsRetry(item: CaseRecord): boolean {
-  return item.processing_failed === true && !["APPROVED", "REJECTED", "SUPPRESSED"].includes(item.status);
+  return item.processing_failed === true && !isClosed(item);
 }
 
 export function isWaiting(item: CaseRecord): boolean {

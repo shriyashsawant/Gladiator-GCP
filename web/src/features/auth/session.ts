@@ -5,6 +5,13 @@ export type Session = {
   expiresAt: number;
 };
 
+export const ROLE_NAMES: Record<string, string> = {
+  customer_support_agent: "Support agent",
+  dispute_resolution_officer: "Dispute officer",
+  administrator: "Administrator",
+  system: "Automatic", // the AI's own history entries
+};
+
 // These claims only control the screen. The backend must authorize every request.
 export function readSession(token: string): Session {
   const encoded = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");

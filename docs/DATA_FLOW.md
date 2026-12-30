@@ -366,31 +366,10 @@ demo day, set minimum instances to 1 so the first request is not slow.
 **New mail: no trigger.** Every email arrives through our API, so it stores the file and calls
 `process(case_id)` itself.
 
-**SOP files: Eventarc and a separate SOP service.** Same image as the API, second Cloud Run service.
-```text
-upload to sops/ -> Eventarc -> SOP service: retrieval.reindex() -> index_file.publish()
-                                       writes gs://<bucket>/sop-index/index.json
-API: index_file.latest() -> a new version? rebuild its Chroma collections
-```
-- Built: `app/sop_service.py`, the event route, and `retrieval/index_file.py` (publish and latest).
-  Vanik writes `reindex()` (read `sops/`, split, publish) and the loading in `search()`:
-```python
-found = index_file.latest()                       # (version, index) or None
-collection = chromadb.PersistentClient(path=chroma_path).create_collection(name, metadata={"hnsw:space": "cosine"})
-i = found[1]
-collection.add(ids=i["ids"], documents=i["texts"], metadatas=i["metadatas"], embeddings=i["vectors"])
-```
-  Use a new `name` for each version. Before anything is published, call `reindex()` once.
-- Deploy the SOP service: same image, command `uvicorn app.sop_service:app --host 0.0.0.0 --port 8080`,
-  max instances 1, its own service account (`roles/storage.objectUser` on the bucket,
-  `roles/aiplatform.user`), and the same `GCP_PROJECT_ID`, `BUCKET` and `JWT_SECRET` settings, plus
-  `EVENTS_AUDIENCE` (its URL) and `EVENTS_SERVICE_ACCOUNT`.
-- Allow public requests on it: the app checks Google's signature itself. (With Cloud Run's own
-  sign-in check on, the token reaching the app has its signature removed and the check fails.)
-- Console: enable Eventarc and Pub/Sub; create a trigger on the bucket for "object finalized" to the
-  SOP service, path `/api/events/sops`; give the trigger's account `roles/eventarc.eventReceiver`, and
-  the Cloud Storage service agent `roles/pubsub.publisher`. Events can arrive twice; publishing twice
-  is harmless. **Not yet deployed or tested**; check the token audience on the first real event.
+**Changed rule files: no trigger.** After changing an SOP, policy or past case, the administrator
+presses **Rebuild search index**. `retrieval.reindex()` publishes `sop-index/index.json`, and the API
+looks for a newer one at most once a minute. Actions come from `dataset/rules/sop_rules.json` in the
+deployed code, so a change to them needs a release.
 
 ## 9. Person by person
 The chain: Om (files) -> Pankaj (text, facts) -> Vanik (rules) -> Shriyash (action) -> Faizan (reply,
