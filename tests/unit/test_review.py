@@ -239,8 +239,9 @@ def test_a_decision_that_is_too_long_is_refused(
 ) -> None:
     think(monkeypatch, Category.GENERAL_QUERY)
     case_id = waiting_case(client)
+    history_before = get_store().history(case_id)
     assert review(client, case_id, "agent", **fields).status_code == 422
-    assert get_store().history(case_id) == []
+    assert get_store().history(case_id) == history_before
 
 
 def test_only_whoever_holds_a_case_adds_files_to_it(
