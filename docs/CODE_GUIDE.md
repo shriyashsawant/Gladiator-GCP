@@ -172,7 +172,7 @@ facts unclear → no clear SOP → the SOP's action.
 | `features/cases/desk.tsx` | The inbox page layout |
 | `features/cases/use-desk.ts` | Loads cases and sends process, restore and decisions |
 | `features/cases/email-intake.tsx` | Upload one or many `.eml` files, or write one in a pop-up |
-| `features/cases/inbox.tsx`, `inbox-rules.ts` | The tabs and one page of 20 cases; the server picks them |
+| `features/cases/inbox.tsx`, `inbox-rules.ts` | The tabs and one page of 10 cases; the server picks them |
 | `features/cases/case-detail.tsx` | One case: masked text, next step, files |
 | `features/cases/decision-panel.tsx`, `history.tsx` | Approve, edit, reject or pass on, and who did what |
 | `features/cases/process-new.tsx` | One button that processes the new emails on the page |

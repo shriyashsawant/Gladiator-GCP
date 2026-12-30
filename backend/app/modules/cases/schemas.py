@@ -46,7 +46,7 @@ TAB_STATUSES = {
         CaseStatus.ESCALATE,
     ),
 }
-PAGE_SIZE = 20
+PAGE_SIZE = 10
 
 
 class NewCase(BaseModel):

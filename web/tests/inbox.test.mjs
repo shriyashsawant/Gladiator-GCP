@@ -14,8 +14,8 @@ test("missing or malformed deadlines display a safe fallback", () => {
   assert.equal(deadlineLabel("invalid"), "Deadline not set");
 });
 
-test("20 cases fill one page, and an empty tab still shows page one", () => {
-  assert.deepEqual([0, 20, 21, 41].map(pageCount), [1, 1, 2, 3]);
+test("10 cases fill one page, and an empty tab still shows page one", () => {
+  assert.deepEqual([0, 10, 11, 21].map(pageCount), [1, 1, 2, 3]);
 });
 
 test("emails are processed one by one, and three failures in a row stop it", async () => {
