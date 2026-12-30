@@ -4,6 +4,7 @@ from pathlib import Path
 
 import chromadb
 import pytest
+from chromadb.api.shared_system_client import SharedSystemClient
 
 from app.core import models
 from app.core.settings import get_settings
@@ -144,3 +145,15 @@ def test_a_rebuild_keeps_the_index_still_in_use_and_drops_older_ones(
     store.load_collections()
     client = chromadb.PersistentClient(path=get_settings().chroma_path)
     assert len(client.list_collections()) == 2 * len(store.COLLECTIONS)
+
+
+def test_a_half_written_or_damaged_copy_is_rebuilt_from_the_published_index(data: Path) -> None:
+    store.reindex()
+    whole = counts()
+    sops = store.load_collections()["sops"]
+    sops.delete(ids=sops.get()["ids"][5:])
+    assert counts() == whole
+
+    SharedSystemClient.clear_system_cache()  # as after a restart
+    (Path(get_settings().chroma_path) / "chroma.sqlite3").write_bytes(b"broken" * 500)
+    assert counts() == whole

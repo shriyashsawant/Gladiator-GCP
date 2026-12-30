@@ -1,10 +1,12 @@
 """Builds the search index, and loads it into ChromaDB."""
 
+import shutil
 from contextlib import suppress
 
 import chromadb
 from chromadb.api import ClientAPI
-from chromadb.errors import NotFoundError
+from chromadb.api.shared_system_client import SharedSystemClient
+from chromadb.errors import ChromaError, NotFoundError
 from langchain_chroma import Chroma
 
 from app.core.settings import get_settings
@@ -32,13 +34,23 @@ def _drop_old(client: ClientAPI, version: str) -> None:
                 client.delete_collection(name)
 
 
+def _open(path: str) -> ClientAPI:
+    """The folder is only a copy of the published index, so a damaged one is thrown away."""
+    try:
+        return chromadb.PersistentClient(path=path)
+    except ChromaError:
+        shutil.rmtree(path, ignore_errors=True)
+        SharedSystemClient.clear_system_cache()  # forget the connection to the old files
+        return chromadb.PersistentClient(path=path)
+
+
 def load_collections() -> dict[str, Chroma]:
     """The published index as three LangChain stores, kept on disk and ready for search."""
     found = index_file.latest()
     if found is None:
         return {}
     version, index = found
-    client = chromadb.PersistentClient(path=get_settings().chroma_path)
+    client = _open(get_settings().chroma_path)
     _drop_old(client, str(version))
     stores = {}
     for name in COLLECTIONS:
@@ -47,8 +59,9 @@ def load_collections() -> dict[str, Chroma]:
             f"{name}-{version}", metadata={"hnsw:space": "cosine"}
         )
         rows = [i for i, about in enumerate(index["metadatas"]) if about["collection"] == name]
-        if rows and collection.count() == 0:  # the vectors are ready, so nothing is embedded here
-            collection.add(
+        # Fill an empty or half-written copy. The vectors are ready, so nothing is embedded here.
+        if rows and collection.count() != len(rows):
+            collection.upsert(
                 ids=[index["ids"][i] for i in rows],
                 documents=[index["texts"][i] for i in rows],
                 metadatas=[index["metadatas"][i] for i in rows],
