@@ -27,6 +27,8 @@ def _flagged(found: Analysis) -> bool:
 
 
 def after_analyze(state: CaseState) -> str:
+    if "analysis" not in state:
+        return "hold"
     found = state["analysis"]
     noise = found.category is Category.NON_ACTIONABLE
     # A risk, or doubt, is never dropped.
@@ -80,7 +82,7 @@ def build_graph(
     # The order. The list after a routing function is where it may go.
     graph.add_edge(START, "extract")
     graph.add_conditional_edges("extract", after_extract, ["analyze", "hold"])
-    graph.add_conditional_edges("analyze", after_analyze, ["retrieve", "suppress"])
+    graph.add_conditional_edges("analyze", after_analyze, ["retrieve", "suppress", "hold"])
     graph.add_edge("retrieve", "recommend")
     graph.add_conditional_edges("recommend", after_recommend, ["draft", "review"])
     graph.add_edge("draft", "review")

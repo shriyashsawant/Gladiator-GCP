@@ -3,6 +3,10 @@
 from app.errors.codes import ErrorCode
 
 
+class ReviewRequired(Exception):
+    """Stop automatic classification without exposing the input or model response."""
+
+
 class AppError(Exception):
     def __init__(
         self, code: ErrorCode, message: str, http_status: int, retryable: bool = False
