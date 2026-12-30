@@ -133,6 +133,6 @@ def _save_with_history(
     case_id: str, version: int, fields: dict[str, Any], event: HistoryEvent
 ) -> None:
     """The change and its history entry are saved together, or not at all."""
-    saved = {**event.model_dump(), "actor_role": event.actor_role.value}
+    saved = {**event.model_dump(), "actor_role": str(event.actor_role)}
     if not get_store().decide(case_id, version, fields, saved):
         raise AppError(ErrorCode.STALE_REVIEW, "The case has changed. Open it again.", 409)

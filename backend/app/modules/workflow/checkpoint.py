@@ -29,7 +29,7 @@ from app.modules.drafts import schemas as drafts
 from app.modules.extraction import schemas as extraction
 from app.modules.retrieval import schemas as retrieval
 from app.modules.triage import schemas as triage
-from app.modules.workflow import record
+from app.modules.workflow import audit, record
 
 # ---- Settings ----
 
@@ -50,6 +50,11 @@ def _config(case_id: str, checkpoint: Checkpoint) -> RunnableConfig:
     """How LangGraph names a checkpoint. Our thread id is the case id."""
     ids = {"thread_id": case_id, "checkpoint_ns": "", "checkpoint_id": checkpoint["id"]}
     return {"configurable": ids}
+
+
+def _done(state: dict[str, Any]) -> dict[str, Any]:
+    """The history entry for a finished run, ready to save."""
+    return {**audit.entry(state).model_dump(), "actor_role": "system"}
 
 
 class CaseCheckpoint(BaseCheckpointSaver[str]):
@@ -76,11 +81,15 @@ class CaseCheckpoint(BaseCheckpointSaver[str]):
         if self.case and self.case.get("locked_until"):
             self.write(case_id, {"locked_until": None})
 
-    def write(self, case_id: str, fields: dict[str, Any]) -> None:
+    def write(self, case_id: str, fields: dict[str, Any], done: dict[str, Any] | None = None,
+              done_id: str = "") -> None:
         """Write, trying again if the failure is temporary."""
         for attempt in range(1, TRIES + 1):
             try:
-                self.documents.write(case_id, fields)
+                if done is None:
+                    self.documents.write(case_id, fields)
+                else:
+                    self.documents.record(case_id, fields, done_id, done)
                 break
             except Exception as error:
                 if attempt == TRIES or not is_temporary(error):
@@ -109,12 +118,15 @@ class CaseCheckpoint(BaseCheckpointSaver[str]):
             fields = {**record.fields(state), "checkpoint": {"kind": kind, "data": data}}
             if "review" in next_steps:
                 fields["locked_until"] = None  # the run is over: unlock in the same write
-            self.write(case_id, fields)
+            if "review" in next_steps and not state.get("escalated"):
+                self.write(case_id, fields, _done(state), checkpoint["id"])
+            else:
+                self.write(case_id, fields)
 
         elif not next_steps and result and result.status is CaseStatus.SUPPRESSED:
             # Finished with nothing to answer, so there is nothing to continue.
             done = {"checkpoint": None, "locked_until": None}
-            self.write(case_id, {**record.fields(state), **done})
+            self.write(case_id, {**record.fields(state), **done}, _done(state), checkpoint["id"])
 
         return _config(case_id, checkpoint)
 

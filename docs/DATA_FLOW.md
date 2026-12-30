@@ -35,7 +35,7 @@ The rule: what the app cannot rebuild from files in the repository goes to Fires
 | `assigned_to` | `officer` for a dispute | Graph |
 | `checkpoint` | `{"kind": "msgpack", "data": <bytes>}` or `null` | Graph |
 
-### `cases/{case_id}/history/{id}`: one document per decision
+### `cases/{case_id}/history/{id}`: one document per decision or AI run
 `actor_id`, `action`, `reason`, `at`, `recommended_action`, `recommended_text`, `chosen_action`,
 `final_text`. Only added to, never edited.
 
@@ -55,9 +55,23 @@ The progress bar is not saved. The screen works it out from `status` each time i
 
 It is not live: it changes when the screen reads the case again, for example after an action.
 
-`history` records only what people do: approve, edit, reject, hand to the officer and restore. It
-does not record that an email arrived, was processed, failed or got a new file. A full audit trail
-is not built yet.
+`history` records what people do (approve, edit, reject, hand to the officer, restore) and, once for
+each processing run, what the AI did (`action: processed`, `actor_id: system`):
+
+```text
+Read as DISPUTE / PAYMENT_ISSUE, HIGH priority, 93% sure.
+Suggested: open_trace. Status: READY_FOR_REVIEW.
+Rules: SOP-PAY-04 v1.0 (0.82).
+Policies: ...   Past cases: ...
+```
+
+It holds labels, IDs and scores only, never words from the email. It is saved in the same write
+batch as the finished case (`workflow/audit.py`). It does not record arrivals, failures, new files or
+index rebuilds; the request logs show those calls.
+
+### Finding a case
+`GET /api/cases/search?ending=3fa` returns the cases whose ID ends that way and that the person may
+open. Firestore cannot search by the end of an ID, so this reads every case ID once.
 
 ### Read and write
 ```python

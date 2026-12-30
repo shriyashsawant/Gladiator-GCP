@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -117,7 +118,7 @@ class Restore(BaseModel):
 
 class HistoryEvent(BaseModel):
     actor_id: str
-    actor_role: Role
+    actor_role: Role | Literal["system"]  # system: what the AI did
     action: str
     reason: str
     at: datetime
