@@ -175,6 +175,33 @@ def test_a_restored_case_is_not_suppressed_again(
     assert result.json()["status"] == "READY_FOR_REVIEW"
 
 
+def test_admin_reads_the_history_of_one_case(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    think(monkeypatch, Category.DISPUTE)
+    token = issue_token(User(user_id="admin", role=Role.ADMIN), get_settings())
+    admin = {"Authorization": f"Bearer {token}"}
+    case_id = waiting_case(client)
+    history = f"/api/admin/cases/{case_id}/history"
+    for who in ("agent", "officer"):
+        assert client.get(history, headers=by(who)).status_code == 403
+    assert client.get(history).status_code == 401
+    assert client.get(history, headers=admin).json() == []
+
+    assert review(client, case_id, "officer", decision="send_back").status_code == 200
+    done = review(client, case_id, "agent", decision="approve", expected_version=2)
+    assert done.status_code == 200
+
+    events = client.get(history, headers=admin).json()
+    assert [event["action"] for event in events] == ["approve", "send_back"]
+    assert events[1]["reason"] == "checked"
+    assert all(e["recommended_text"] is None and e["final_text"] is None for e in events)
+    assert get_store().history(case_id)[0]["recommended_text"] == "Dear customer"
+    assert client.get("/api/admin/cases/missing/history", headers=admin).status_code == 404
+    assert client.get("/api/admin/cases", headers=admin).status_code == 404
+    assert client.get(f"/api/cases/{case_id}", headers=admin).status_code == 403
+
+
 def test_an_unreadable_case_stays_with_the_agent(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

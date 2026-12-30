@@ -7,6 +7,7 @@ from time import monotonic
 
 from fastapi import Request
 
+from app.core.settings import get_settings
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 
@@ -18,6 +19,10 @@ _failures: dict[str, list[float]] = {}  # address -> times of its wrong password
 
 def address(request: Request) -> str:
     """Who is asking. Cloud Run adds the real address at the end of this header."""
+    # Behind the gateway that address is the gateway's, so it sends the visitor's separately.
+    # Trusted only then: a public backend would let anyone claim any address.
+    if get_settings().behind_gateway and (visitor := request.headers.get("x-visitor-address")):
+        return visitor
     forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
     return forwarded or (request.client.host if request.client else "")
 

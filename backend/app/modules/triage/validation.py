@@ -13,11 +13,13 @@ from app.modules.triage.schemas import Analysis, Entity, EntityName
 ORDER = re.compile(r"ORD-\d+")
 SOURCE_ORDER = re.compile(r"\bORD-\d+\b")
 REQUESTABLE = {name.value for name in EntityName} - {"card_last4", "location"}
+# Links, markup, promises to the customer and requests for their secrets. Only those: a summary
+# may well mention an OTP, a PIN code or a password, and secret values are caught by masking.
 UNSAFE_SUMMARY = re.compile(
-    r"https?://|www\.|<[^>]+>|\b(?:otp|cvv|password|pin|api key|access token)\b"
-    r"|\b(?:refund|payment|reversal) (?:is |has been )?(?:approved|guaranteed)\b"
-    r"|\b(?:send|provide|share|request|collect) (?:your |the |their |full )*"
-    r"(?:card|bank|account|login|security code|credentials)\b", re.I
+    r"https?://|www\.|<[^>]+>"
+    r"|\byour (?:refund|payment|reversal) (?:is |has been )?(?:approved|guaranteed)\b"
+    r"|\b(?:send|provide|share|enter|confirm) (?:us )?your (?:\w+ )?"
+    r"(?:otp|cvv|password|pin|card|bank|account|login|security code|credentials)\b", re.I
 )
 
 
