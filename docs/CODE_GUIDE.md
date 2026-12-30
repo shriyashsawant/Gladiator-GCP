@@ -159,6 +159,7 @@ facts unclear → no clear SOP → the SOP's action.
 | `checkpoint.py` | Saves progress inside the case document, so a failed run continues where it stopped |
 | `state.py` | The data passed from step to step |
 | `record.py` | Turns those results into the fields shown on screen |
+| `audit.py` | The history entry saying what the AI did and which rules it used |
 | `router.py` | `POST /process` and `POST /reviews` |
 
 **In short:** The graph stops and waits for a person. Their decision resumes it.

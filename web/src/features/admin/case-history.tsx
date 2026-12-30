@@ -22,12 +22,14 @@ const HISTORY_ACTIONS: Record<string, string> = {
   escalate: "Escalated to the dispute officer",
   send_back: "Sent back to the support agent",
   restore: "Restored",
+  processed: "Processed by the AI",
 };
 
 const ACTOR_ROLES: Record<string, string> = {
   customer_support_agent: "Support agent",
   dispute_resolution_officer: "Dispute officer",
   administrator: "Administrator",
+  system: "Automatic",
 };
 
 // Display one decision. Reply text is not sent to the administrator.

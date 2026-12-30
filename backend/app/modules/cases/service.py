@@ -59,6 +59,18 @@ def list_cases(user: User, tab: Tab, page: int) -> CasePage:
     return CasePage(items=[Case.model_validate(c) for c in found], counts=counts, page=page)
 
 
+def search(ending: str, user: User) -> list[Case]:
+    """Cases whose ID ends this way, only those this person may open. Reads every ID once."""
+    store = get_store()
+    matching = [key for key in store.ids() if key.lower().endswith(ending.lower())]
+    found = []
+    for key in matching[:PAGE_SIZE]:
+        case = find(key)
+        if user.role is not Role.OFFICER or case.get("assigned_to") == user.user_id:
+            found.append(Case.model_validate(case))
+    return found
+
+
 def open_case(case_id: str, user: User) -> CaseDetail:
     case = find(case_id)
     require_viewer(case, user)

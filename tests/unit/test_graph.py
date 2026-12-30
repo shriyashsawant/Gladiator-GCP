@@ -89,6 +89,12 @@ class Counting(MemoryDocuments):
         self.writes += 1
         super().write(key, fields)
 
+    def record(
+        self, key: str, fields: dict[str, Any], event_id: str, event: dict[str, Any]
+    ) -> None:
+        self.writes += 1  # one batch: the case and its history entry
+        super().record(key, fields, event_id, event)
+
     def claim(self, key: str, seconds: int) -> dict[str, Any] | None:
         self.reads += 1  # a lock is one read and one write
         self.writes += 1
@@ -193,17 +199,15 @@ def test_a_failed_draft_resumes_without_repeating_gemini(monkeypatch: pytest.Mon
 
 def test_a_failed_last_save_keeps_the_analysis(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
-    real = documents.write
+    real = documents.record
 
-    def third_write_fails(key: str, fields: dict[str, Any]) -> None:
-        if fields.get("draft"):
-            raise ValueError("down")
-        real(key, fields)
+    def last_save_fails(*_: Any) -> None:
+        raise ValueError("down")
 
-    monkeypatch.setattr(documents, "write", third_write_fails)
+    monkeypatch.setattr(documents, "record", last_save_fails)
     with pytest.raises(ValueError):
         service.process("c1", AGENT)
-    monkeypatch.setattr(documents, "write", real)
+    monkeypatch.setattr(documents, "record", real)
     monkeypatch.setattr(triage, "analyze", lambda *_, **__: pytest.fail("called Gemini again"))
     service.process("c1", AGENT)
     assert documents.data["c1"]["status"] == "READY_FOR_REVIEW"

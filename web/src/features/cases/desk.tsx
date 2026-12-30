@@ -4,6 +4,7 @@
 import type { Session } from "../auth/session";
 import { Inbox } from "./inbox";
 import { CaseDetail } from "./case-detail";
+import { CaseSearch } from "./case-search";
 import { needsRetry } from "./case-actions";
 import { EmailIntake } from "./email-intake";
 import { ProcessNew } from "./process-new";
@@ -50,6 +51,8 @@ export function Desk({ session }: { session: Session }) {
         <button className="button-secondary mt-3" onClick={() => void view.refetch()}>Reload</button>
         {selected && <button className="button-secondary ml-2" onClick={() => open(null)}>Back to inbox</button>}
       </div>}
+
+      {!selected && <CaseSearch session={session} onOpen={open} />}
 
       {!selected && list.data && <Inbox data={list.data} tab={tab}
         onTab={showTab} onPage={setPage} onReload={reload} onOpen={open} />}
