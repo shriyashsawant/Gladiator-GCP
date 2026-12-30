@@ -35,15 +35,37 @@ def by(name: str, role: Role) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_the_list_is_urgent_first_and_without_checkpoints(client: TestClient) -> None:
+def test_the_agent_list_has_no_officer_cases_and_no_checkpoints(client: TestClient) -> None:
     found = client.get("/api/cases", headers=by("agent", Role.AGENT)).json()
-    assert [case["case_id"] for case in found] == ["urgent", "no-deadline"]
-    assert all("checkpoint" not in case for case in found)
+    assert [case["case_id"] for case in found["items"]] == ["no-deadline"]
+    assert all("checkpoint" not in case for case in found["items"])
+
+
+def test_a_page_holds_20_cases_and_each_tab_has_a_count(client: TestClient) -> None:
+    case = get_store().get("urgent") or {}
+    for i in range(43):
+        get_store().write(f"c{i:02}", {**case, "case_id": f"c{i:02}", "assigned_to": None})
+    get_store().write("done", {**case, "case_id": "done", "status": "APPROVED"})
+
+    def page(number: int, tab: str = "act_now") -> dict:  # type: ignore[type-arg]
+        url = f"/api/cases?tab={tab}&page={number}"
+        return client.get(url, headers=by("agent", Role.AGENT)).json()  # type: ignore[no-any-return]
+
+    pages = [page(n)["items"] for n in (1, 2, 3)]
+    assert [len(items) for items in pages] == [20, 20, 4]
+    assert len({c["case_id"] for items in pages for c in items}) == 44
+    assert page(9)["page"] == 3  # past the end shows the last page
+    assert page(1, "closed")["counts"] == {
+        "act_now": 44, "needs_information": 0, "no_reply": 0, "with_officer": 1, "closed": 1,
+    }
+    assert [c["case_id"] for c in page(1, "with_officer")["items"]] == ["urgent"]
 
 
 def test_an_officer_sees_only_assigned_cases(client: TestClient) -> None:
     officer = by("officer", Role.OFFICER)
-    assert [c["case_id"] for c in client.get("/api/cases", headers=officer).json()] == ["urgent"]
+    found = client.get("/api/cases", headers=officer).json()
+    assert [c["case_id"] for c in found["items"]] == ["urgent"]
+    assert found["counts"]["act_now"] == 1
     assert client.get("/api/cases/urgent", headers=officer).status_code == 200
     assert client.get("/api/cases/no-deadline", headers=officer).status_code == 403
     assert client.get("/api/cases/none", headers=officer).status_code == 404
@@ -56,7 +78,7 @@ def test_failed_processing_is_visible_after_reopening_the_case(client: TestClien
         case = client.get("/api/cases/urgent", headers=officer).json()
         assert case["processing_failed"] is True
         assert "checkpoint" not in case
-    assert client.get("/api/cases", headers=officer).json()[0]["processing_failed"] is True
+    assert client.get("/api/cases", headers=officer).json()["items"][0]["processing_failed"] is True
 
 
 def test_officer_access_is_consistent_for_history_files_and_processing(client: TestClient) -> None:

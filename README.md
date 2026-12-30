@@ -6,7 +6,7 @@ applies and lets a person decide. It never sends an email or moves money. All da
 ## Run it
 
 ```
-make setup                      # once: Python and web packages
+make setup                      # once: Python and web packages (needs uv: brew install uv)
 cp .env.example .env            # then fill in the passwords and secret
 cd web && npm run build && cd ..
 ./demo/demo.sh start            # http://127.0.0.1:8000
@@ -34,6 +34,7 @@ cd web && npm run build && cd ..
 | [docs/PLAN.md](docs/PLAN.md) | The plan |
 | [docs/TEAM_GUIDE.md](docs/TEAM_GUIDE.md) | Who builds what |
 | [docs/DATA_FLOW.md](docs/DATA_FLOW.md) | What each step reads and writes |
+| [docs/FINOPS.md](docs/FINOPS.md) | Costs: model calls, tokens, database, storage and hosting |
 | [docs/backlog.csv](docs/backlog.csv) | The stories ([board](https://github.com/users/shriyashsawant/projects/1)) |
 | [docs/requirements.docx](docs/requirements.docx) | The case study we were given |
 

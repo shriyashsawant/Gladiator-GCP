@@ -11,10 +11,12 @@ from app.modules.triage.schemas import Analysis
 
 class CaseState(TypedDict, total=False):
     case_id: str
+    received_at: str  # when the email reached us; deadlines count from here
     restored: bool  # a person said this mail needs an answer
     extraction: Extraction
     analysis: Analysis
     sops: SopSearchResult
     recommendation: Recommendation
     draft: Draft
-    escalated: bool
+    escalated: bool  # passed to the other person, so it waits again
+    holder: str  # who a person passed it to

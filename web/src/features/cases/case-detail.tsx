@@ -6,10 +6,17 @@ import type { Session } from "../auth/session";
 import type { CaseRecord, Review } from "./types";
 import { isWaiting } from "./case-actions";
 import { DecisionPanel } from "./decision-panel";
+import { History } from "./history";
 import { deadlineLabel } from "./inbox-rules";
 import { Attachment } from "./attachment";
 import { StatusBadge } from "./status-badge";
 import { SourceReferences } from "./source-references";
+import { ClassificationPanel, ClassificationTags } from "./classification";
+import { Progress } from "./progress";
+
+// Reasons mention files by their stored name. Show the name the customer used.
+const withRealNames = (text: string, names: Record<string, string> = {}) =>
+  Object.entries(names).reduce((done, [stored, real]) => done.replaceAll(stored, real), text);
 
 type Props = {
   item: CaseRecord; session: Session; failed: boolean; pending: boolean;
@@ -24,7 +31,7 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
     ["Case", item.case_id],
     ["Received", deadlineLabel(item.created_at)],
     ...(item.act_by ? [["Act by", deadlineLabel(item.act_by)]] : []),
-    ...(item.reasons.length ? [["Why", item.reasons.join(" · ")]] : []),
+    ...(item.reasons.length ? [["Why", withRealNames(item.reasons.join(" · "), item.file_names)]] : []),
   ];
   return (
     <section className="space-y-4">
@@ -33,12 +40,16 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
         <div>
           <h2 className="text-xl font-semibold">{item.subject}</h2>
           <p className="mt-1 break-all text-sm text-slate-600">{item.sender}</p>
+          <div className="mt-2"><ClassificationTags item={item} /></div>
         </div>
         <StatusBadge status={item.status} />
       </div>
 
+      <Progress item={item} />
+
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
+          <ClassificationPanel item={item} />
           {!failed && isWaiting(item) && item.recommendation &&
             <DecisionPanel key={item.version} item={item} session={session} pending={pending} onReview={onReview} />}
           <div className="panel">
@@ -48,16 +59,25 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
           {extractedAttachments.length > 0 && <section className="panel">
             <h3 className="heading">Extracted attachments · private numbers hidden</h3>
             <ol className="mt-4 space-y-3">
-              {extractedAttachments.map((attachment, index) => <li key={attachment.name}
-                className="rounded-lg border border-slate-200 bg-slate-50">
-                <h4 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold">
-                  Attachment {index + 1}
-                  <span className="ml-2 break-all font-normal text-slate-600">{item.file_names?.[attachment.name] ?? attachment.name}</span>
-                </h4>
-                <p className="whitespace-pre-wrap break-words px-4 py-3 leading-7">{attachment.text}</p>
+              {extractedAttachments.map((attachment, index) => <li key={attachment.name}>
+                <details open className="rounded-lg border border-slate-200 bg-slate-50">
+                  <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+                    Attachment {index + 1}
+                    <span className="ml-2 break-all font-normal text-slate-600">
+                      {item.file_names?.[attachment.name] ?? attachment.name}
+                    </span>
+                  </summary>
+                  {attachment.notice && <p className="px-4 pb-2 text-sm text-amber-800">
+                    {withRealNames(attachment.notice, item.file_names)}
+                  </p>}
+                  {attachment.text && <p className="max-h-96 overflow-y-auto whitespace-pre-wrap break-words border-t border-slate-200 bg-white px-4 py-3 leading-7">
+                    {attachment.text}
+                  </p>}
+                </details>
               </li>)}
             </ol>
           </section>}
+          <History caseId={item.case_id} session={session} version={item.version} />
           <SourceReferences item={item} />
         </div>
 

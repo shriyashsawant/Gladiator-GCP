@@ -16,7 +16,7 @@ for path in sorted(Path(__file__).with_name("emails").glob("loaded/*.eml")):
     files = {"file": (path.name, path.read_bytes())}
     case = api.post("/api/cases/eml", headers=agent, files=files).raise_for_status().json()
     if case["status"] == "RECEIVED":
-        # Reads and masks the attachments. It then stops at classification (not built yet).
+        # Reads, classifies and recommends, then waits for a person.
         api.post(f"/api/cases/{case['case_id']}/process", headers=agent)
     status = api.get(f"/api/cases/{case['case_id']}", headers=agent).json()["status"]
     print(f"{path.name:32} {status}")

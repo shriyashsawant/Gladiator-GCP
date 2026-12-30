@@ -58,7 +58,7 @@ def think(monkeypatch: pytest.MonkeyPatch, category: Category) -> None:
     reply = Draft(action_code="share", draft_text="Dear customer", source_ids=[], missing_facts=[])
     read = Extraction(elements=[], needs_human=False)
     monkeypatch.setattr(extraction, "extract", lambda _: read)
-    monkeypatch.setattr(triage, "analyze", lambda _: analysis)
+    monkeypatch.setattr(triage, "analyze", lambda *_, **__: analysis)
     monkeypatch.setattr(retrieval, "search", lambda _: found)
     monkeypatch.setattr(decisions, "recommend", lambda *_: result)
     monkeypatch.setattr(drafts, "write_draft", lambda *_: reply)
@@ -70,7 +70,11 @@ def by(name: str) -> dict[str, str]:
 
 
 def waiting_case(client: TestClient) -> str:
-    mail = {"sender": "a@b.test", "subject": "s", "body": "Where is my money?"}
+    return waiting_case_with(client, "s")
+
+
+def waiting_case_with(client: TestClient, subject: str) -> str:
+    mail = {"sender": "a@b.test", "subject": subject, "body": "Where is my money?"}
     case_id: str = client.post("/api/cases", json=mail, headers=by("agent")).json()["case_id"]
     assert client.post(f"/api/cases/{case_id}/process", headers=by("agent")).status_code == 200
     return case_id
@@ -93,30 +97,52 @@ def test_a_general_reply_is_approved_once(
     assert len(get_store().history(case_id)) == 1
 
 
-def test_an_agent_escalates_and_the_officer_decides(
+def test_a_dispute_goes_straight_to_the_officer(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     think(monkeypatch, Category.DISPUTE)
     case_id = waiting_case(client)
-    assert review(client, case_id, "agent", decision="approve").status_code == 403
-    escalated = review(client, case_id, "agent", decision="escalate")
-    assert (escalated.status_code, escalated.json()["status"]) == (200, "ESCALATE")
-    assert review(client, case_id, "officer", decision="approve").status_code == 409  # old version
+    assert get_store().get(case_id)["assigned_to"] == "officer"  # type: ignore[index]
+    for decision in ("approve", "escalate", "send_back"):  # the agent can only look
+        assert review(client, case_id, "agent", decision=decision).status_code == 403
+    assert review(client, case_id, "other", decision="approve").status_code == 403
 
-    second = {"expected_version": 2}
-    assert review(client, case_id, "other", decision="approve", **second).status_code == 403
-    done = review(
-        client, case_id, "officer", decision="edit", edited_text="Refund started", **second
-    )
+    done = review(client, case_id, "officer", decision="edit", edited_text="Refund started")
     assert done.json()["status"] == "APPROVED"
-
-    events = client.get(f"/api/cases/{case_id}/history", headers=by("officer")).json()
-    assert [e["action"] for e in events] == ["escalate", "edit"]
-    assert events[1]["recommended_text"] == "Dear customer"
-    assert events[1]["final_text"] == "Refund started"
+    event = get_store().history(case_id)[0]
+    assert (event["recommended_text"], event["final_text"]) == ("Dear customer", "Refund started")
     assert get_store().get(case_id)["checkpoint"] is None  # type: ignore[index]
     other = client.get(f"/api/cases/{case_id}/history", headers=by("other"))
     assert other.status_code == 403
+
+
+def test_the_officer_sends_a_case_back_and_the_agent_decides(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    think(monkeypatch, Category.DISPUTE)
+    case_id = waiting_case(client)
+    back = review(client, case_id, "officer", decision="send_back", reason="Only a question")
+    assert (back.status_code, back.json()["status"]) == (200, "READY_FOR_REVIEW")
+    assert back.json()["assigned_to"] is None
+    assert client.get(f"/api/cases/{case_id}", headers=by("officer")).status_code == 403
+
+    done = review(client, case_id, "agent", decision="approve", expected_version=2)
+    assert done.json()["status"] == "APPROVED"
+    events = get_store().history(case_id)
+    assert [e["action"] for e in events] == ["send_back", "approve"]
+    assert events[0]["reason"] == "Only a question"
+
+
+def test_the_agent_can_pass_their_case_to_the_officer(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    think(monkeypatch, Category.GENERAL_QUERY)
+    case_id = waiting_case(client)
+    assert get_store().get(case_id)["assigned_to"] is None  # type: ignore[index]
+    passed = review(client, case_id, "agent", decision="escalate")
+    assert (passed.json()["status"], passed.json()["assigned_to"]) == ("ESCALATE", "officer")
+    done = review(client, case_id, "officer", decision="approve", expected_version=2)
+    assert done.json()["status"] == "APPROVED"
 
 
 def test_a_rejection_records_the_other_action(
@@ -140,7 +166,34 @@ def test_a_restored_case_is_not_suppressed_again(
     get_store().write(case_id, {"processing_failed": True})
     assert client.post(restore, json={"reason": "x"}, headers=by("officer")).status_code == 403
     assert client.post(restore, json={"reason": "real"}, headers=by("agent")).status_code == 200
+    replay = client.post("/api/cases", json=mail, headers=by("agent")).json()
+    assert replay["case_id"] == case_id and replay["status"] == "RECEIVED"
+    assert replay["reasons"] == [] and replay["version"] == 2
     assert get_store().get(case_id)["processing_failed"] is False  # type: ignore[index]
     assert client.post(restore, json={"reason": "real"}, headers=by("agent")).status_code == 409
     result = client.post(f"/api/cases/{case_id}/process", headers=by("agent"))
     assert result.json()["status"] == "READY_FOR_REVIEW"
+
+
+def test_an_unreadable_case_stays_with_the_agent(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    think(monkeypatch, Category.GENERAL_QUERY)
+    unreadable = Extraction(elements=[], needs_human=True, reason="unreadable file")
+    monkeypatch.setattr(extraction, "extract", lambda _: unreadable)
+    case_id = waiting_case(client)
+
+    assert review(client, case_id, "officer", decision="approve").status_code == 403
+    assert review(client, case_id, "agent", decision="approve").status_code == 403
+    handed = review(client, case_id, "agent", decision="escalate")
+    assert handed.status_code == 200 and handed.json()["assigned_to"] == "officer"
+    version = handed.json()["version"]
+    done = review(client, case_id, "officer", decision="approve", expected_version=version)
+    assert done.status_code == 200 and done.json()["status"] == "APPROVED"
+
+    # Sent back, the agent may close it.
+    other = waiting_case_with(client, "Second")
+    review(client, other, "agent", decision="escalate")
+    review(client, other, "officer", decision="send_back", expected_version=2)
+    closed = review(client, other, "agent", decision="approve", expected_version=3)
+    assert closed.json()["status"] == "APPROVED"

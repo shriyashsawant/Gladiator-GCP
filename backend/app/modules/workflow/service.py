@@ -9,6 +9,7 @@ from app.core.identity import User
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 from app.modules.cases import files
+from app.modules.cases.review import check_review
 from app.modules.cases.schemas import DECIDED, CaseStatus, Review
 from app.modules.cases.service import require_viewer
 from app.modules.cases.store import Busy
@@ -56,6 +57,8 @@ def process(case_id: str, user: User) -> Recommendation:
 
         # No input means "continue from the checkpoint".
         new_run = {"case_id": case_id, "restored": bool(case.get("restored"))}
+        if case.get("created_at"):
+            new_run["received_at"] = str(case["created_at"])
         start = None if unfinished else new_run
         try:
             state = graph.invoke(start, _thread(case_id), durability="sync")
@@ -76,7 +79,7 @@ def process(case_id: str, user: User) -> Recommendation:
 
 
 def decide(case_id: str, review: Review, actor: User) -> None:
-    """Resume the paused graph with the decision. Check the person's rights first.
+    """Check the person's rights, then resume the paused graph with the decision.
 
     No lock: save_decision is a transaction that refuses an old version.
     """
@@ -84,6 +87,7 @@ def decide(case_id: str, review: Review, actor: User) -> None:
     case = saver.load(case_id)
     if case is None:
         raise AppError(ErrorCode.NOT_FOUND, "No such case.", 404)
+    check_review(case, review, actor)
 
     graph = build_graph(saver)
     if case["status"] in DECIDED or graph.get_state(_thread(case_id)).next != ("review",):

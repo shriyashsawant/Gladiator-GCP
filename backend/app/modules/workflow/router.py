@@ -23,6 +23,6 @@ def process_case(
 def review_case(
     case_id: str, review: Review, user: User = Depends(require(Role.AGENT, Role.OFFICER))
 ) -> CaseDetail:
-    cases.check_review(case_id, review, user)
     service.decide(case_id, review, user)
-    return cases.open_case(case_id, user)
+    # Not open_case: an officer who sends a case back may no longer open it.
+    return CaseDetail.model_validate(cases.find(case_id))

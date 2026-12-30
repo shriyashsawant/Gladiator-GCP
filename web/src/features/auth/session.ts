@@ -1,7 +1,7 @@
 export type Session = {
   token: string;
   userId: string;
-  role: "customer_support_agent" | "dispute_resolution_officer";
+  role: "customer_support_agent" | "dispute_resolution_officer" | "administrator";
   expiresAt: number;
 };
 
@@ -9,8 +9,8 @@ export type Session = {
 export function readSession(token: string): Session {
   const encoded = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
   const claims = JSON.parse(atob(encoded));
-  if (!["customer_support_agent", "dispute_resolution_officer"].includes(claims.role)) {
-    throw new Error("This inbox is available to support agents and dispute officers.");
+  if (!["customer_support_agent", "dispute_resolution_officer", "administrator"].includes(claims.role)) {
+    throw new Error("This account has no screen.");
   }
   if (typeof claims.sub !== "string" || typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now()) {
     throw new Error("Your session has expired. Please sign in again.");

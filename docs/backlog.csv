@@ -369,7 +369,7 @@ EDM-13 • Review and approve response,"As an officer, I want to edit, approve o
 A person makes the final decision.
 
 ## Work in
-`backend/app/modules/cases/service.py` (check_review); the route is in `workflow/router.py`
+`backend/app/modules/cases/review.py` (check_review); the route is in `workflow/router.py`
 
 ## Steps
 1. Approve, edit, or reject and choose another action.

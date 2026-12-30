@@ -5,16 +5,18 @@ function Empty({ children }: { children: string }) {
   return <p className="mt-2 text-sm text-slate-600">{children}</p>;
 }
 
-function Source({ id, excerpt, version, section }: {
-  id: string; excerpt: string; version?: string; section?: string;
+function Source({ id, excerpt, version, section, open = true }: {
+  id: string; excerpt: string; version?: string; section?: string; open?: boolean;
 }) {
   return (
     <li className="rounded-lg border border-slate-200 p-3">
-      <p className="font-semibold">{id}</p>
-      {version && <p className="mt-1 text-xs text-slate-600">Version {version} · {section}</p>}
-      <blockquote className="mt-3 whitespace-pre-wrap border-l-2 border-slate-300 pl-3 text-sm leading-6">
-        {excerpt || "No passage provided."}
-      </blockquote>
+      <details open={open}>
+        <summary className="cursor-pointer font-semibold">{id}</summary>
+        {version && <p className="mt-1 text-xs text-slate-600">Version {version} · closest section: {section}</p>}
+        <blockquote className="mt-3 whitespace-pre-wrap border-l-2 border-slate-300 pl-3 text-sm leading-6">
+          {excerpt || "No passage provided."}
+        </blockquote>
+      </details>
     </li>
   );
 }
@@ -24,7 +26,7 @@ function SopBlock({ hits, status }: { hits: SopHit[]; status: string }) {
     <section className="panel" aria-labelledby="sop-references">
       <h3 id="sop-references" className="heading">Standard operating procedures (SOPs)</h3>
       {!hits.length ? <Empty>{status === "no_match" ? "No matching SOP was found." : "No SOP passages available."}</Empty> :
-        <ul className="mt-3 space-y-3">{hits.map((hit) => <Source key={`${hit.sop_id}-${hit.version}-${hit.section}`}
+        <ul className="mt-3 space-y-3">{hits.map((hit, index) => <Source open={index === 0} key={`${hit.sop_id}-${hit.version}-${hit.section}`}
           id={hit.sop_id} version={hit.version} section={hit.section} excerpt={hit.excerpt} />)}</ul>}
     </section>
   );

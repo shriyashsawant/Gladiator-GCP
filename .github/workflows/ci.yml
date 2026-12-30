@@ -9,13 +9,12 @@ jobs:
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install -e ".[dev]"
-      - run: pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl  # Unstructured needs it
-      - run: ruff check . ../tests
-      - run: mypy app
-      - run: pytest -q
+      - uses: astral-sh/setup-uv@v10.4.2
+        with: { version: "0.14.0", python-version: "3.12", enable-cache: true }
+      - run: uv sync --locked --extra dev  # fails if uv.lock is out of date
+      - run: uv run --no-sync ruff check . ../tests
+      - run: uv run --no-sync mypy app
+      - run: uv run --no-sync pytest -q
 
   web:
     runs-on: ubuntu-latest

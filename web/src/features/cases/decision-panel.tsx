@@ -8,6 +8,11 @@ import { reviewOptions } from "./case-actions";
 
 type Props = { item: CaseRecord; session: Session; pending: boolean; onReview: (review: Review) => void };
 
+const WRITER = {
+  template: "approved template",
+  fallback: "no suitable wording, please write it",
+};
+
 const readable = (code: string) => code.charAt(0).toUpperCase() + code.slice(1).replaceAll("_", " ");
 
 export function DecisionPanel({ item, session, pending, onReview }: Props) {
@@ -15,7 +20,7 @@ export function DecisionPanel({ item, session, pending, onReview }: Props) {
   const [text, setText] = useState(draft);
   const [reason, setReason] = useState("");
   const [instead, setInstead] = useState("");
-  const { waitingFor, canDecide, canEscalate } = reviewOptions(item, session);
+  const { waitingFor, canDecide, canEscalate, canSendBack } = reviewOptions(item, session);
   const action = item.recommendation?.action_code;
   const edited = text.trim() !== draft.trim();
   const blocked = pending || !reason.trim();
@@ -25,8 +30,17 @@ export function DecisionPanel({ item, session, pending, onReview }: Props) {
       <h3 className="heading">Suggested next step · waiting for {waitingFor}</h3>
       <p className="mt-3 text-lg font-semibold">{action ? readable(action) : "No action suggested. A person decides."}</p>
       <p className="mt-1 text-sm text-slate-600">{item.recommendation?.reason}</p>
+      {!!item.recommendation?.evidence?.length && <div className="mt-3">
+        <p className="text-sm font-medium">Check before deciding</p>
+        <ul className="mt-1 space-y-1 text-sm">
+          {item.recommendation.evidence.map((name) => <li key={name}>
+            <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" />{name}</label>
+          </li>)}
+        </ul>
+      </div>}
 
       {draft && <label className="mt-4 block text-sm font-medium">Draft reply (nothing is sent)
+        {item.draft?.written_by && <span className="ml-2 font-normal text-slate-500">· {WRITER[item.draft.written_by]}</span>}
         <textarea className="field" rows={4} value={text} disabled={!canDecide}
           onChange={(event) => setText(event.target.value)} />
       </label>}
@@ -49,6 +63,8 @@ export function DecisionPanel({ item, session, pending, onReview }: Props) {
       </div>}
       {canEscalate && <button className="button-primary mt-3" disabled={blocked}
         onClick={() => onReview({ decision: "escalate", reason })}>Send to the dispute officer</button>}
+      {canSendBack && <button className="button-secondary mt-3" disabled={blocked}
+        onClick={() => onReview({ decision: "send_back", reason })}>Send back to the support agent</button>}
     </section>
   );
 }

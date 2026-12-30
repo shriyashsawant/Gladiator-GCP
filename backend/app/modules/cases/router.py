@@ -1,18 +1,22 @@
 """Addresses to list, open, restore and download cases."""
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 
 from app.core.identity import Role, User, require
-from app.modules.cases import files, service
-from app.modules.cases.schemas import Case, HistoryEvent, Restore
+from app.modules.cases import files, review, service
+from app.modules.cases.schemas import Case, CasePage, HistoryEvent, Restore, Tab
 from app.modules.cases.views import CaseDetail
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 
 
-@router.get("", response_model=list[Case])
-def list_cases(user: User = Depends(require(Role.AGENT, Role.OFFICER))) -> list[Case]:
-    return service.list_cases(user)
+@router.get("", response_model=CasePage)
+def list_cases(
+    tab: Tab = Tab.ACT_NOW,
+    page: int = Query(1, ge=1),
+    user: User = Depends(require(Role.AGENT, Role.OFFICER)),
+) -> CasePage:
+    return service.list_cases(user, tab, page)
 
 
 @router.get("/{case_id}", response_model=CaseDetail)
@@ -34,7 +38,7 @@ def restore_case(
     case_id: str, restore: Restore, user: User = Depends(require(Role.AGENT))
 ) -> Case:
     """Bring back an email wrongly marked as needing no reply."""
-    return service.restore(case_id, restore, user)
+    return review.restore(case_id, restore, user)
 
 
 @router.get("/{case_id}/files/{name}")

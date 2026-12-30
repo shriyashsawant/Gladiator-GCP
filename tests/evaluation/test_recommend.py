@@ -1,6 +1,7 @@
 """EDM-10 on all 600 sample emails, as if classification and search had answered correctly."""
 
 import json
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,23 @@ def orders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     get_settings.cache_clear()
 
 
+PATTERNS = {
+    "order_id": r"ORD-\d+",
+    "payment_reference": r"PAY-\d+",
+    "subscription_id": r"SUB-\d+",
+    "tracking_id": r"TRK-?\d+",
+    "amount": r"(?:INR ?|\b)\d{3,}",
+}
+
+
+def _references(text: str) -> list[dict[str, str]]:
+    return [
+        {"name": name, "value": value, "quote": value, "source_id": "email"}
+        for name, pattern in PATTERNS.items()
+        for value in re.findall(pattern, text)
+    ]
+
+
 def run(
     outcome: dict[str, Any], text: str, sop_ids: list[str], found: list[str] | None = None
 ) -> Recommendation:
@@ -41,7 +59,7 @@ def run(
         category=outcome["category"],
         dispute_type=outcome["subtype"],
         priority="MEDIUM",
-        entities=[],
+        entities=_references(text),
         missing_facts=outcome["missing_facts"],
         summary=text,
         confidence=1,
@@ -59,6 +77,7 @@ def run(
 
 
 def test_every_sample_gets_the_right_status_and_an_allowed_action() -> None:
+    attached = {r["fixture_id"]: r for r in rows("samples/attachment_text.jsonl")}
     mails, answers = (
         rows("samples/emails.jsonl"),
         rows("golden/expected_outcomes.jsonl"),
@@ -66,7 +85,9 @@ def test_every_sample_gets_the_right_status_and_an_allowed_action() -> None:
     for mail, answer in zip(mails, answers, strict=True):
         outcome, name = answer["expected_outcome"], mail["fixture_id"]
         sop_ids = outcome["policy_retrieval"]["sop_ids"]
-        result = run(outcome, mail["app_request"]["sanitized_text"], sop_ids)
+        said = mail["app_request"]["sanitized_text"]
+        said += " " + str(attached.get(name, {}).get("text_elements", ""))
+        result = run(outcome, said, sop_ids)
 
         if outcome["subtype"] == "UNAUTHORIZED_PAYMENT":
             assert result.status is CaseStatus.ESCALATE, name

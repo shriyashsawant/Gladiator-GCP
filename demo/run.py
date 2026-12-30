@@ -69,7 +69,7 @@ print("same email sent again gives the same case:", upload(agent, mail)["case_id
 
 step("2. Processing reads the body and the PDF, and masks both")
 answer = api.post(f"/api/cases/{case['case_id']}/process", headers=agent)
-print("process ->", answer.status_code, answer.json().get("message"))
+print("process ->", answer.status_code, answer.json().get("reason"))
 show(api.get(f"/api/cases/{case['case_id']}", headers=agent).json())
 
 step("3. An automatic reply needs no answer (restore it from the screen if wrong)")
@@ -90,7 +90,7 @@ print("same decision again ->", api.post(f"{url}/reviews", headers=agent, json=r
 for event in api.get(f"{url}/history", headers=agent).json():
     print("history:", event["actor_id"], event["action"], "-", event["reason"])
 
-step("6. Search and rules. Classification is not built, so its answer is typed in here")
+step("6. Search and rules. The classification is typed in here, so the answer never varies")
 api.post("/api/admin/sops/reindex", headers=login("admin")).raise_for_status()
 for dispute_type, summary in [
     ("DUPLICATE_CHARGE", "Charged twice for order ORD-900001."),

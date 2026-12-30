@@ -21,11 +21,39 @@ class CaseStatus(StrEnum):
 DECIDED = (CaseStatus.APPROVED, CaseStatus.REJECTED)  # finished: nothing may change them
 
 
+# The demo has one officer. A case assigned to nobody is with the support agent.
+OFFICER = "officer"
+
+
+class Tab(StrEnum):
+    ACT_NOW = "act_now"
+    NEEDS_INFORMATION = "needs_information"
+    NO_REPLY = "no_reply"
+    CLOSED = "closed"
+    WITH_OFFICER = "with_officer"  # the agent can look, not decide
+
+
+# Which statuses each inbox tab shows.
+TAB_STATUSES = {
+    Tab.ACT_NOW: (CaseStatus.RECEIVED, CaseStatus.READY_FOR_REVIEW, CaseStatus.ESCALATE),
+    Tab.NEEDS_INFORMATION: (CaseStatus.NEEDS_INFORMATION,),
+    Tab.NO_REPLY: (CaseStatus.SUPPRESSED,),
+    Tab.CLOSED: DECIDED,
+    Tab.WITH_OFFICER: (
+        CaseStatus.RECEIVED,
+        CaseStatus.NEEDS_INFORMATION,
+        CaseStatus.READY_FOR_REVIEW,
+        CaseStatus.ESCALATE,
+    ),
+}
+PAGE_SIZE = 20
+
+
 class NewCase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)  # so blanks fail min_length
 
     sender: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    subject: str = Field(min_length=1, max_length=200)
+    subject: str = Field(min_length=1, max_length=200, pattern=r"^[^\r\n]+$")  # one line
     body: str = Field(min_length=1, max_length=20_000)
 
 
@@ -39,23 +67,36 @@ class Case(NewCase):
     files: list[str] = []  # storage paths, which the extract step reads
     file_names: dict[str, str] = {}  # stored name -> the name the customer gave it, masked
     skipped_files: list[str] = []  # attachments inside an .eml that were not kept
+    category: str | None = None  # these three are what the AI decided, for the list
+    dispute_type: str | None = None
+    priority: str | None = None
     act_by: datetime | None = None
     reasons: list[str] = []
     assigned_to: str | None = None
+    returned: bool = False  # the officer sent it back to the agent
     created_at: datetime
+
+
+class CasePage(BaseModel):
+    items: list[Case]  # at most PAGE_SIZE, nearest deadline first
+    counts: dict[Tab, int]  # how many cases each tab holds
+    page: int
 
 
 class Decision(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
     EDIT = "edit"
-    ESCALATE = "escalate"  # hand a dispute to an officer; it stays waiting
+    ESCALATE = "escalate"  # the agent hands a case to the officer; it stays waiting
+    SEND_BACK = "send_back"  # the officer returns it to the agent; it stays waiting
 
 
 class Review(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     decision: Decision
     reason: str = Field(min_length=1, max_length=1_000)
-    expected_version: int
+    expected_version: int = Field(ge=1)
     edited_text: str | None = None
     chosen_action: str | None = None
 
@@ -69,6 +110,8 @@ class Review(BaseModel):
 
 
 class Restore(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     reason: str = Field(min_length=1, max_length=1_000)
 
 

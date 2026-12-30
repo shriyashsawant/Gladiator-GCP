@@ -24,6 +24,8 @@ The rule: what the app cannot rebuild from files in the repository goes to Fires
 | `status` | `RECEIVED`, then `READY_FOR_REVIEW` | Intake, graph, decision |
 | `version` | `1`, raised when a file is added | Intake, `forget` |
 | `body` | `...card **** 4821...` (masked) | Graph |
+| `extracted_attachments` | name, masked text, notice | Intake, then graph |
+| `file_names` | stored name to the customer's file name | Intake |
 | `image_refs` | `["cases/DSP-00001/attachments/photo.jpg"]` | Graph |
 | `analysis`, `category`, `priority` | `DISPUTE`, `MEDIUM` | Graph |
 | `act_by`, `reasons` | deadline, `["double charge"]` | Graph |
@@ -36,6 +38,26 @@ The rule: what the app cannot rebuild from files in the repository goes to Fires
 ### `cases/{case_id}/history/{id}`: one document per decision
 `actor_id`, `action`, `reason`, `at`, `recommended_action`, `recommended_text`, `chosen_action`,
 `final_text`. Only added to, never edited.
+
+### Status, progress bar and history
+
+The progress bar is not saved. The screen works it out from `status` each time it loads the case
+(`web/src/features/cases/case-labels.ts`).
+
+| On the case | Progress bar |
+|---|---|
+| `RECEIVED` | "Read and classified" is the current step |
+| `RECEIVED` and `processing_failed` | That step in red |
+| `NEEDS_INFORMATION`, no `category` | That step in red |
+| `NEEDS_INFORMATION` with a `category` | "Review" in red |
+| `READY_FOR_REVIEW`, `ESCALATE` | "Review" is the current step |
+| `APPROVED`, `REJECTED`, `SUPPRESSED` | All steps done |
+
+It is not live: it changes when the screen reads the case again, for example after an action.
+
+`history` records only what people do: approve, edit, reject, hand to the officer and restore. It
+does not record that an email arrived, was processed, failed or got a new file. A full audit trail
+is not built yet.
 
 ### Read and write
 ```python
@@ -54,10 +76,10 @@ from google.cloud import firestore
 db = firestore.Client()
 cases = db.collection("cases")
 
-# inbox: leave out the checkpoint, nearest deadline first (Firestore will ask for an index)
-query = (cases.where(filter=firestore.FieldFilter("status", "==", "READY_FOR_REVIEW"))
-              .order_by("act_by").limit(20)
-              .select(["case_id", "subject", "priority", "act_by", "reasons", "status"]))
+# inbox: one page of one tab, without the checkpoint, nearest deadline first (unread ones first)
+waiting = cases.where(filter=firestore.FieldFilter("status", "in", ["RECEIVED", "ESCALATE"]))
+page = waiting.order_by("act_by").offset(0).limit(20).select(["case_id", "subject", "act_by"])
+total = waiting.count().get()[0][0].value      # for the number on the tab, about one read
 
 @firestore.transactional
 def decide(transaction, ref, expected_version):
@@ -118,8 +140,12 @@ graph.invoke(Command(resume=decision), thread)                  # continue after
 The lock is `locked_until` on the case (5 minutes). The last save clears it; a failed run clears it
 on the way out. So a run costs 1 read and 4 writes.
 
-**Escalate:** the decision `escalate` records history, sets `ESCALATE` and pauses again for the
-officer.
+**Who gets a case:** a dispute, clear or not, or a rule that needs the officer, is assigned to the
+officer when it is processed. The rest stay with the agent. Whoever holds a case decides it.
+
+**Passing it on:** `escalate` (agent to officer) and `send_back` (officer to agent) record the reason
+in history and pause again for the other person. An agent cannot close a case nobody could read,
+unless the officer sent it back.
 
 `thread` is `{"configurable": {"thread_id": case_id}}`. `durability="sync"` saves before the next step
 starts.
@@ -205,7 +231,9 @@ For Gemini: `structured(Analysis).invoke(prompt)` from `app.core.models`.
 
 `Analysis` asks the model two yes/no facts that the rules depend on: `partial_refund` and
 `account_taken_over`. Their descriptions in `triage/schemas.py` are sent to the model, so no word
-lists are needed. EDM-05 must check both against examples.
+lists are needed. The other yes/no facts (`evidence_disagrees`, `serious_risk`, `has_deadline`,
+`contacted_before`) work the same way. Details are kept only under the fixed names in `EntityName`,
+and only when the quoted words are really in the text.
 
 A third, `instructs_the_ai`, sends the case to a person. The phrase list in extraction stays as a
 backup, because a model can be fooled.
@@ -213,7 +241,34 @@ backup, because a model can be fooled.
 **Paths:** `DATA_DIR` is the dataset folder (`../dataset` locally, `/app/data` in the image). With a
 bucket, files are read from `sops/`, `policies/`, `history/history.jsonl` and `rules/sop_rules.json`.
 
+**What the search is based on:** not the email text. The query is the short `summary` Gemini
+wrote from the email and attachments, and only documents of the case's `dispute_type` are searched
+(general queries search the general ones). SOPs are ranked by their best 3 sections, and each match
+is shown as the whole rule. A wrong type or summary therefore gives a wrong search. Nothing is
+searched for emails that need no reply, or for a delivery problem where our records do not show the
+parcel as delivered.
+
+## 6b. Rules and drafts
+
+Each rule in `rules/sop_rules.json` is applied like this:
+
+| Field | What the code does |
+|---|---|
+| `needs_one_of` | The customer must have given one of these, or the case is `NEEDS_INFORMATION` |
+| `required_evidence` | Shown to the officer as a checklist. Most of it lives in systems we do not have |
+| `approver_role` | An officer rule goes to the officer, even for a general query |
+| `reply_allowed` | No draft is written when it is false |
+| `allowed_actions` | The suggested step is one of these |
+
+An order number that is not in our records also needs information. A SOP or policy is searched only
+from its effective date (the index must be rebuilt once after this change).
+
+**Drafts:** the rule's approved template, with no model call. If a detail it needs is missing, the
+draft is a neutral line for the person to rewrite. Gemini was tried here and dropped: it added
+little to a full template and invented facts to fill a gap.
+
 ## 7. GCP setup (console)
+
 | Step | What |
 |---|---|
 | Enable APIs | Cloud Run, Firestore, Cloud Storage, Vertex AI, Secret Manager, Artifact Registry, Cloud Build |
@@ -224,9 +279,17 @@ bucket, files are read from `sops/`, `policies/`, `history/history.jsonl` and `r
 | Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 2**, **request timeout 120s** (the case lock lasts longer), 2 GiB memory to start |
 | Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `EVENTS_AUDIENCE`, `EVENTS_SERVICE_ACCOUNT` |
 | Access | Allow public requests; the app's own login protects it |
-| Firestore index | `status` + `act_by`; turn off indexing for the `checkpoint` field |
+| Firestore indexes | `status` + `act_by` (agent inbox) and `assigned_to` + `status` + `act_by` (officer inbox); turn off indexing for the `checkpoint` field |
 
 Also turn off indexing for `body`: it is long and never searched.
+
+The officer's index, once per project:
+```bash
+gcloud firestore indexes composite create --collection-group=cases \
+  --field-config=field-path=assigned_to,order=ascending \
+  --field-config=field-path=status,order=ascending \
+  --field-config=field-path=act_by,order=ascending
+```
 
 No key files: on Cloud Run the clients sign in as the service account. On a laptop, to use real GCP:
 `gcloud auth application-default login`.
@@ -279,8 +342,8 @@ Agree these before day 1, because two people depend on each:
 |---|---|
 | **Incoming** | Form (`NewCase`: sender, subject, body) or a `.eml` file, plus attachments |
 | **Read** | The request. `get_store().get(id)` to spot a repeat or a decided case |
-| **Write** | Original files to Cloud Storage. A new case document: `case_id`, `status="RECEIVED"`, `version=1`, `sender`, `subject`, `created_at` |
-| **Outgoing** | The `case_id` and `files` (the storage paths). The screen calls `/process` after the uploads. A new file resets the case |
+| **Write** | Original files to Cloud Storage. A new case document: `case_id`, `status="RECEIVED"`, `version=1`, `sender`, `subject`, `created_at`, and each attachment's masked text |
+| **Outgoing** | The `case_id` and `files` (the storage paths). A person then presses **Process case**, which calls `/process`. A new file resets the case |
 | **Store** | Cloud Storage and Firestore. Never put unmasked text in Firestore |
 
 ## Pankaj: reading and understanding
