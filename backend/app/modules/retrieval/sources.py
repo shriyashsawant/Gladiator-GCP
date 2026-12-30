@@ -12,8 +12,8 @@ from typing import Any
 
 from pypdf import PdfReader
 
+from app.core import storage
 from app.core.settings import get_settings
-from app.modules.cases import files
 
 # The headings that are searched. The others (audit, privacy, tags) read the same in every SOP.
 SOP_HEADINGS = (
@@ -49,7 +49,7 @@ Passage = tuple[str, str, dict[str, Any]]
 
 def _read(path: str) -> bytes:
     if get_settings().bucket:
-        return bytes(files.bucket().blob(path).download_as_bytes())
+        return bytes(storage.bucket().blob(path).download_as_bytes())
     data = Path(get_settings().data_dir)
     return (data / path if path.startswith("rules/") else data / "rag" / path).read_bytes()
 

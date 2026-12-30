@@ -1,12 +1,10 @@
 """Splits an .eml file into sender, subject, text and attachments, then makes the case."""
 
 import mimetypes
-import re
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
 from email.utils import parseaddr
-from html import unescape
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -16,25 +14,19 @@ from app.core.masking import mask
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 from app.modules.cases.schemas import Case, NewCase
+from app.modules.extraction.readers import read_email
 from app.modules.intake import service
 from app.modules.intake.file_checks import MAX_BYTES, check_size, is_allowed, stored_name
 
 MAX_ATTACHMENTS = 10
 
 
-def _body(message: EmailMessage) -> str:
-    """The plain text, or the HTML with its tags removed."""
-    part = message.get_body(("plain", "html"))
-    if part is None:
-        return ""
+def _body(data: bytes) -> str:
+    """The email's text, read the same way as when the case is processed."""
     try:
-        text = str(part.get_content())
+        return "\n".join(text for _, text in read_email(data))
     except (LookupError, ValueError):  # unknown character set
         return ""
-    if part.get_content_type() == "text/html":
-        text = re.sub(r"(?is)<(script|style).*?</\1>|<[^>]+>", " ", text)
-        text = unescape(text)
-    return text
 
 
 def _is_attachment(part: EmailMessage) -> bool:
@@ -81,7 +73,7 @@ def create_from_eml(name: str, data: bytes, user: User | None = None) -> Case:
         new = NewCase(
             sender=parseaddr(str(message.get("From", "")))[1],
             subject=" ".join(str(message.get("Subject", "")).split())[:200] or "(no subject)",
-            body=_body(message).strip()[:20_000] or "(no text)",
+            body=_body(data).strip()[:20_000] or "(no text)",
         )
     except ValidationError:
         raise AppError(ErrorCode.INVALID_INPUT, "The email has no usable sender.", 422) from None

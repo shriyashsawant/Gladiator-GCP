@@ -7,20 +7,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.identity import Role
-
-
-class CaseStatus(StrEnum):
-    RECEIVED = "RECEIVED"
-    NEEDS_INFORMATION = "NEEDS_INFORMATION"
-    ESCALATE = "ESCALATE"
-    READY_FOR_REVIEW = "READY_FOR_REVIEW"
-    SUPPRESSED = "SUPPRESSED"
-    APPROVED = "APPROVED"
-    REJECTED = "REJECTED"
-
-
-DECIDED = (CaseStatus.APPROVED, CaseStatus.REJECTED)  # finished: nothing may change them
-
+from app.core.status import DECIDED as DECIDED
+from app.core.status import CaseStatus as CaseStatus
 
 # The demo has one officer. A case assigned to nobody is with the support agent.
 OFFICER = "officer"

@@ -1,8 +1,13 @@
 {
   "synthetic": true,
+  "unauthorised_payment": {"account_taken_over": "SOP-SEC-01", "otherwise": "SOP-FRAUD-02"},
   "rules": [
     {
       "sop_id": "SOP-PAY-04",
+      "outcomes": [
+        {"when": "charged_twice", "action": "request_reversal", "reason": "Our records show two settled charges for this order."},
+        {"action": "route_payments_review", "reason": "Our records do not show two settled charges."}
+      ],
       "version": "1.0",
       "dispute_types": [
         "DUPLICATE_CHARGE"
@@ -46,6 +51,9 @@
     },
     {
       "sop_id": "SOP-BILL-07",
+      "outcomes": [
+        {"action": "manual_review", "reason": "A person must check the price shown at checkout."}
+      ],
       "version": "1.0",
       "dispute_types": [
         "BILLING_MISMATCH"
@@ -70,6 +78,10 @@
     },
     {
       "sop_id": "SOP-REF-03",
+      "outcomes": [
+        {"when": "partial_refund", "use": "SOP-REF-05"},
+        {"action": "open_trace", "reason": "The refund has not arrived, so trace it."}
+      ],
       "version": "1.0",
       "dispute_types": [
         "REFUND_OVERDUE"
@@ -182,6 +194,10 @@
     },
     {
       "sop_id": "SOP-REF-05",
+      "outcomes": [
+        {"when": "partial_refund", "action": "explain_deduction", "reason": "Only part of the refund arrived."},
+        {"use": "SOP-REF-03"}
+      ],
       "version": "1.0",
       "dispute_types": [
         "REFUND_OVERDUE"

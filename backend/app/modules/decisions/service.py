@@ -1,15 +1,17 @@
 """Chooses the next step for a case. Fixed rules, no AI: a person makes the final decision.
 
-Actions come only from `dataset/rules/sop_rules.json`.
+The rules, their actions and the choice between two actions are in
+`dataset/rules/sop_rules.json`.
 """
 
 import json
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from app.core.settings import get_settings
-from app.modules.cases.schemas import CaseStatus
+from app.core.status import CaseStatus
 from app.modules.decisions.schemas import Recommendation
 from app.modules.records import repository as records
 from app.modules.retrieval.schemas import MatchStatus, SopSearchResult
@@ -17,9 +19,15 @@ from app.modules.triage.schemas import Analysis, Category, DisputeType
 
 
 @lru_cache
-def _rules() -> dict[str, dict[str, Any]]:
+def _rulebook() -> dict[str, Any]:
     path = Path(get_settings().data_dir) / "rules/sop_rules.json"
-    return {rule["sop_id"]: rule for rule in json.loads(path.read_text())["rules"]}
+    book: dict[str, Any] = json.loads(path.read_text())
+    return book
+
+
+@lru_cache
+def _rules() -> dict[str, dict[str, Any]]:
+    return {rule["sop_id"]: rule for rule in _rulebook()["rules"]}
 
 
 def recommend(analysis: Analysis, sops: SopSearchResult) -> Recommendation:
@@ -68,27 +76,25 @@ def _missing(sop_id: str, analysis: Analysis) -> str:
     return ""
 
 
+def _plain_reason(sop_id: str) -> str:
+    return f"This is the action in {sop_id}."
+
+
 def _choose(sop_id: str, analysis: Analysis) -> tuple[str, str, str]:
-    """(SOP, action, reason). Search can swap two similar SOPs, so records or facts settle it."""
-    if sop_id == "SOP-PAY-04":  # duplicate charge
-        if _charged_twice(analysis):
-            return (
-                sop_id,
-                "request_reversal",
-                "Our records show two settled charges for this order.",
-            )
-        return sop_id, "route_payments_review", "Our records do not show two settled charges."
+    """(SOP, action, reason): the rule's first outcome that is true.
 
-    if sop_id in ("SOP-REF-03", "SOP-REF-05"):  # refund overdue
-        if analysis.partial_refund:
-            return "SOP-REF-05", "explain_deduction", "Only part of the refund arrived."
-        return "SOP-REF-03", "open_trace", "The refund has not arrived, so trace it."
-
-    if sop_id == "SOP-BILL-07":  # wrong amount at checkout
-        return sop_id, "manual_review", "A person must check the price shown at checkout."
-
-    first: str = _rules()[sop_id]["allowed_actions"][0]
-    return sop_id, first, f"This is the action in {sop_id}."
+    Search can swap two similar SOPs, so an outcome may hand over to the other (`use`).
+    A rule without outcomes means its first allowed action.
+    """
+    rule = _rules()[sop_id]
+    for outcome in rule.get("outcomes", []):
+        when = outcome.get("when")
+        if when and not CHECKS[when](analysis):
+            continue
+        if "use" in outcome:
+            return _choose(outcome["use"], analysis)
+        return sop_id, outcome["action"], outcome.get("reason", _plain_reason(sop_id))
+    return sop_id, rule["allowed_actions"][0], _plain_reason(sop_id)
 
 
 def _charged_twice(analysis: Analysis) -> bool:
@@ -99,12 +105,18 @@ def _charged_twice(analysis: Analysis) -> bool:
     return False
 
 
+# What a rule's `when` may ask.
+CHECKS: dict[str, Callable[[Analysis], bool]] = {
+    "charged_twice": lambda analysis: _charged_twice(analysis),
+    "partial_refund": lambda analysis: analysis.partial_refund,
+}
+
+
 def _escalate(analysis: Analysis) -> Recommendation:
     """Possible fraud goes to the officer with a security action. No reply is drafted."""
-    if analysis.account_taken_over:
-        sop_id, action = "SOP-SEC-01", "escalate_security"
-    else:
-        sop_id, action = "SOP-FRAUD-02", "route_fraud_queue"
+    rules = _rulebook()["unauthorised_payment"]
+    sop_id = rules["account_taken_over" if analysis.account_taken_over else "otherwise"]
+    action = _rules()[sop_id]["allowed_actions"][0]
     reason = "Possible unauthorised payment. The officer must handle it."
     return _result(CaseStatus.ESCALATE, action, reason, [sop_id])
 

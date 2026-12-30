@@ -1,15 +1,11 @@
-"""Embedding models for search. Keep the original structured model import available."""
+"""The embedding model used for search."""
 
-import logging
 from functools import lru_cache
 
 from langchain_core.embeddings import Embeddings
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
-from app.core.gemini import structured as structured
 from app.core.settings import get_settings
-
-log = logging.getLogger(__name__)
 
 
 class LocalEmbeddings(Embeddings):
@@ -29,23 +25,17 @@ class LocalEmbeddings(Embeddings):
 
 @lru_cache
 def embeddings() -> Embeddings:
-    """Chosen once: vectors from different models cannot be mixed in one index."""
+    """Vertex when a project is set, otherwise the local model.
+
+    Never one in place of the other: the saved index only works with the model that built it,
+    so a Vertex failure is an error to retry.
+    """
     settings = get_settings()
-    if settings.gcp_project_id:
-        try:
-            vertex = GoogleGenerativeAIEmbeddings(
-                model=settings.embedding_model,
-                vertexai=True,
-                project=settings.gcp_project_id,
-                location=settings.embedding_location,
-            )
-            try:
-                vertex.embed_query("ready")
-            except Exception as error:
-                # A full quota passes in a minute. Switching models would break the saved index.
-                if "RESOURCE_EXHAUSTED" not in str(error):
-                    raise
-            return vertex
-        except Exception:
-            log.warning("Vertex embeddings unavailable; using the local model")
-    return LocalEmbeddings()
+    if not settings.gcp_project_id:
+        return LocalEmbeddings()
+    return GoogleGenerativeAIEmbeddings(
+        model=settings.embedding_model,
+        vertexai=True,
+        project=settings.gcp_project_id,
+        location=settings.embedding_location,
+    )
