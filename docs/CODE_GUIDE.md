@@ -34,6 +34,7 @@ saves it    reads files     asks Gemini finds the      if/else        fills a   
 |---|---|
 | `settings.py` | All settings (passwords, bucket, model names), read from environment variables |
 | `identity.py` | The three roles. Creates the sign-in token and checks it on every request (`require`) |
+| `request_log.py` | One log line for every API request: who, what and how it ended |
 | `safety.py` | Browser protection headers and the request size limit |
 | `masking.py` | `mask(text)`: replaces account, card, OTP, Aadhaar, PAN, phone and email with `****` |
 | `models.py` | Connects to Vertex AI for embeddings and Gemini. Has a free local fallback |

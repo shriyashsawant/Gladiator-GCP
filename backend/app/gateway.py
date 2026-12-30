@@ -7,7 +7,7 @@ It needs BACKEND_URL. It holds no passwords and has no access to the database or
 import os
 import re
 import time
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 from urllib.parse import quote
 
@@ -16,6 +16,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
+from app.core.request_log import HEADER, record
 from app.core.safety import protect
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
@@ -65,6 +66,7 @@ async def _headers(request: Request, backend: str) -> dict[str, str]:
     # Cloud Run adds the visitor's real address at the end. The login limit needs it.
     visitor = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
     headers["x-visitor-address"] = visitor or (request.client.host if request.client else "")
+    headers[HEADER] = request.state.request_id  # the backend logs the same ID
     if backend.startswith("https://"):  # on a laptop the backend asks for no identity
         token = await run_in_threadpool(_identity_token, backend, int(time.time() // 3000))
         # Its own header, so the person's sign-in token in Authorization is left alone.
@@ -75,6 +77,7 @@ async def _headers(request: Request, backend: str) -> dict[str, str]:
 def create_gateway(backend: str, transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.middleware("http")(protect)
+    app.middleware("http")(partial(record, public=True))
     register_handlers(app)
     client = httpx.AsyncClient(base_url=backend, transport=transport, timeout=TIMEOUT_SECONDS)
 

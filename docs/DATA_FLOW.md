@@ -296,7 +296,7 @@ both services cost nothing while idle.
 | | Backend | Gateway |
 |---|---|---|
 | Image | `infra/Dockerfile` | the same image |
-| Start command | the image's own | `uvicorn app.gateway:app --host 0.0.0.0 --port 8080` |
+| Start command | the image's own | `uvicorn app.gateway:app --host 0.0.0.0 --port 8080 --no-access-log` |
 | Who may call it | only the gateway's service account (`roles/run.invoker`) | anyone |
 | Service account | the roles in the table above | its own, with no other role |
 | Environment | the list above and `BEHIND_GATEWAY=true` | `BACKEND_URL` (the backend's address) |
@@ -305,6 +305,21 @@ both services cost nothing while idle.
 Set `BEHIND_GATEWAY=true` only while the backend is private: it makes the login limit trust the
 visitor's address that the gateway sends. When a new address is added to the backend, add it to the
 gateway's list too; `tests/unit/test_gateway.py` fails until you do.
+
+### Request logs
+
+Each API request prints one JSON line in the gateway and one in the backend
+(`core/request_log.py`), which Cloud Run sends to Cloud Logging:
+
+```json
+{"severity": "INFO", "message": "POST /api/cases/DSP-1/reviews 200", "request_id": "9f1c...",
+ "user": "agent", "role": "customer_support_agent", "case_id": "DSP-1", "status": 200, "ms": 180}
+```
+
+Passwords, tokens, email text, files and replies are never logged. The error a person sees carries
+the same `request_id`, so in Logs Explorer `jsonPayload.request_id="..."` finds their request, and
+`jsonPayload.user="officer"` lists what that account did. Sign-in is one shared account per role,
+so this names the role's account, not a person.
 
 The officer's index, once per project:
 ```bash

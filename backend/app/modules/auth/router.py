@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Depends, Request
 
+from app.core.identity import current_user
 from app.core.settings import Settings, get_settings
 from app.errors.domain import AppError
 from app.modules.auth import service, throttle
@@ -15,7 +16,10 @@ def login(request: Login, http: Request, settings: Settings = Depends(get_settin
     who = throttle.address(http)
     throttle.check(who)
     try:
-        return service.login(request, settings)
+        token = service.login(request, settings)
     except AppError:
         throttle.record_failure(who)
         raise
+    # Logged only after the password was right: a wrong name field could hold anything.
+    current_user(http, f"Bearer {token.access_token}", settings)
+    return token

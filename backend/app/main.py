@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from app.core.request_log import record
 from app.core.safety import protect
 from app.core.settings import get_settings
 from app.errors.handlers import register_handlers
@@ -40,6 +41,7 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if local else None,
     )
     app.middleware("http")(protect)
+    app.middleware("http")(record)  # added last, so refused requests are logged too
     register_handlers(app)
     for router in (auth_router, intake_router, cases_router, workflow_router, retrieval_router):
         app.include_router(router)
