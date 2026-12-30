@@ -39,9 +39,10 @@ export function DecisionPanel({ item, session, pending, onReview }: Props) {
         </ul>
       </div>}
 
-      {draft && <label className="mt-4 block text-sm font-medium">Draft reply (nothing is sent)
+      {(draft || canDecide) && <label className="mt-4 block text-sm font-medium">{draft ? "Draft reply" : "Reply"} (nothing is sent)
         {item.draft?.written_by && <span className="ml-2 font-normal text-slate-500">· {WRITER[item.draft.written_by]}</span>}
-        <textarea className="field" rows={4} value={text} disabled={!canDecide}
+        <textarea className="field" rows={4} value={text} maxLength={20000} disabled={!canDecide}
+          placeholder={draft ? undefined : "There is no draft. Write the reply here."}
           onChange={(event) => setText(event.target.value)} />
       </label>}
 
@@ -53,7 +54,7 @@ export function DecisionPanel({ item, session, pending, onReview }: Props) {
       {canDecide && <div className="mt-3 flex flex-wrap items-end gap-3">
         <button className="button-primary" disabled={blocked || (!!draft && !text.trim())}
           onClick={() => onReview(edited ? { decision: "edit", reason, edited_text: text } : { decision: "approve", reason })}>
-          {edited ? "Approve edited reply" : "Approve"}
+          {edited ? "Approve edited reply" : draft ? "Approve" : "Approve without a reply"}
         </button>
         <label className="block flex-1 text-sm font-medium">To reject, say what should happen instead
           <input className="field" value={instead} maxLength={200} onChange={(event) => setInstead(event.target.value)} />
