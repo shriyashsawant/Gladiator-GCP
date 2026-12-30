@@ -94,10 +94,10 @@
 <section id="roles" hidden>
   <div class="roles">
     <div class="card"><h2>🎧 Support agent</h2><p><code>agent</code>: the first person to see every email.</p>
-      <h3>Can</h3><ul><li>See all cases and their history</li><li>Upload and process emails</li><li>Restore an email wrongly set aside</li><li>Decide cases that are not disputes</li><li>Hand a dispute to the officer (escalate)</li></ul>
-      <h3>Cannot</h3><ul><li>Approve or reject a dispute</li></ul></div>
+      <h3>Can</h3><ul><li>Upload emails and process up to 20 with one button</li><li>Restore an email wrongly set aside</li><li>Decide cases that are not disputes</li><li>Pass a case to the officer (escalate)</li><li>Look at the officer's cases and closed cases</li></ul>
+      <h3>Cannot</h3><ul><li>Decide a case the officer holds</li><li>Close a case nobody could read</li></ul></div>
     <div class="card"><h2>⚖️ Dispute officer</h2><p><code>officer</code>: the person who settles disputes.</p>
-      <h3>Can</h3><ul><li>See the disputes assigned to them</li><li>Approve, edit or reject the suggested step, with a reason</li></ul>
+      <h3>Can</h3><ul><li>Get disputes automatically</li><li>Approve, edit or reject the suggested step, with a reason</li><li>Send a case back to the agent, with a reason</li></ul>
       <h3>Cannot</h3><ul><li>See other people's cases</li></ul>
       </div>
     <div class="card"><h2>🛠 Administrator</h2><p><code>admin</code>: looks after the rule documents.</p>
@@ -108,14 +108,15 @@
   <div class="card" style="margin-top:16px">
     <table>
       <tr><th>Action</th><th>Agent</th><th>Officer</th><th>Admin</th></tr>
-      <tr><td>See cases</td><td>All</td><td>Assigned only</td><td>No</td></tr>
+      <tr><td>See cases</td><td>Own, officer's and closed</td><td>Assigned only</td><td>No</td></tr>
       <tr><td>Upload and process</td><td>Yes</td><td>Yes</td><td>No</td></tr>
       <tr><td>Restore a set-aside email</td><td>Yes</td><td>No</td><td>No</td></tr>
-      <tr><td>Decide a general query</td><td>Yes</td><td>No</td><td>No</td></tr>
-      <tr><td>Decide a dispute</td><td>Only escalate</td><td>Yes, if assigned</td><td>No</td></tr>
+      <tr><td>Decide a case that is not a dispute</td><td>Yes, if they hold it</td><td>No</td><td>No</td></tr>
+      <tr><td>Decide a dispute</td><td>No</td><td>Yes, if assigned</td><td>No</td></tr>
+      <tr><td>Pass a case on</td><td>To the officer</td><td>Back to the agent</td><td>No</td></tr>
       <tr><td>Rebuild the SOP index</td><td>No</td><td>No</td><td>Yes</td></tr>
     </table>
-    <p>Why it matters: the person who receives an email cannot settle a money dispute alone. The case page shows the suggested step, the draft and who it is waiting for.</p>
+    <p>Why it matters: a money dispute goes straight to the officer, and either person can correct a wrong routing. The case page shows the suggested step, the draft and who it is waiting for.</p>
   </div>
 </section>
 
@@ -200,7 +201,7 @@ const STATUS = {
     suppressed: [150, 40, "data", "🔕", "SUPPRESSED", "no reply needed", "Set aside. Shown in the No reply needed tab."],
     received: [500, 40, "web", "📨", "RECEIVED", "new", "Every new email. Shown in Act now."],
     needs: [150, 180, "todo", "❓", "NEEDS_INFO", "needs information", "A person must look, or facts are missing. Shown in Needs information."],
-    escalate: [500, 180, "ai", "🚨", "ESCALATE", "for the officer", "Possible fraud, or handed over by an agent. Shown in Act now."],
+    escalate: [500, 180, "ai", "🚨", "ESCALATE", "for the officer", "Possible fraud, or passed on by an agent. With the officer."],
     ready: [850, 180, "step", "👀", "FOR REVIEW", "step suggested", "Ready for review: a step is suggested. Shown in Act now."],
     approved: [330, 330, "step", "✅", "APPROVED", "closed", "Closed. No tab shows it."],
     rejected: [670, 330, "people", "⛔", "REJECTED", "closed", "Closed. No tab shows it."],
@@ -208,7 +209,7 @@ const STATUS = {
   lines: [
     ["received", "suppressed", "nothing to answer", -34], ["suppressed", "received", "agent restores", 26],
     ["received", "needs", "unreadable, facts missing"], ["received", "escalate", "possible fraud"], ["received", "ready", "rule found"],
-    ["ready", "escalate", "agent escalates"],
+    ["ready", "escalate", "agent escalates"], ["escalate", "ready", "officer sends back"],
     ["needs", "approved", "approve"], ["needs", "rejected", "reject"], ["escalate", "approved", "approve"],
     ["escalate", "rejected", "reject"], ["ready", "approved", "approve"], ["ready", "rejected", "reject"],
   ],

@@ -1,9 +1,9 @@
 // The inbox's data and actions: what is loaded, what is open, and what a button does.
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { Session } from "../auth/session";
-import type { CaseRecord, InboxTab, Review } from "./types";
+import { tabKeys, type CasePage, type CaseRecord, type InboxTab, type Review } from "./types";
 import { canOpenUploadedCase } from "./case-actions";
 import type { Result } from "./email-intake";
 
@@ -14,13 +14,17 @@ export function useDesk(session: Session) {
   const client = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<InboxTab>("Act now");
+  const [page, setPage] = useState(1);
   const [notice, setNotice] = useState("");
 
-  // ---- Reading: the inbox, and the case that is open ----
+  // ---- Reading: one page of the inbox, and the case that is open ----
+  // Both stay cached until something is changed here or Reload is pressed (lib/query-client.ts).
 
   const list = useQuery({
-    queryKey: ["cases", session.userId],
-    queryFn: ({ signal }) => api<CaseRecord[]>("/cases", session.token, { signal }),
+    queryKey: ["cases", session.userId, "list", tab, page],
+    queryFn: ({ signal }) => api<CasePage>(`/cases?tab=${tabKeys[tab]}&page=${page}`, session.token, { signal }),
+    enabled: !selected, // not while a case is open: it reloads once on the way back
+    placeholderData: keepPreviousData, // the old page stays up while the next one loads
     retry: false,
   });
   const detail = useQuery({
@@ -47,16 +51,27 @@ export function useDesk(session: Session) {
     onSuccess: (result, request) => {
       if (request.kind === "process") setNotice("Case processed.");
       if (request.kind === "review") {
-        setNotice(request.review.decision === "escalate" ? "Sent to the dispute officer." : "Decision saved.");
+        const sent = { escalate: "Sent to the dispute officer.", send_back: "Sent back to the support agent." };
+        setNotice(request.review.decision === "escalate" ? sent.escalate
+          : request.review.decision === "send_back" ? sent.send_back : "Decision saved.");
+        if (request.review.decision === "send_back") setSelected(null); // no longer the officer's
       }
       if (request.kind === "restore") {
         setNotice("Case restored.");
         setSelected(null);
-        setTab("Act now");
+        showTab("Act now");
       }
     },
     // Read again even after an error: a failed run still saves the text it has read.
-    onSettled: () => client.invalidateQueries({ queryKey: ["cases", session.userId] }),
+    onSettled: (result, error, request) => {
+      // A review answers with the updated case, so it is not read a second time.
+      const reviewed = request.kind === "review" && !error && result;
+      if (reviewed) client.setQueryData(["cases", session.userId, selected], result);
+      return client.invalidateQueries({
+        queryKey: ["cases", session.userId],
+        predicate: (query) => !(reviewed && query.queryKey.length === 3 && query.queryKey[2] === selected),
+      });
+    },
   });
 
   function submitted(results: Result[], stay = false) {
@@ -78,5 +93,17 @@ export function useDesk(session: Session) {
     setSelected(id);
   }
 
-  return { list, detail, action, selected, tab, setTab, notice, open, submitted };
+  function showTab(name: InboxTab) {
+    setTab(name);
+    setPage(1);
+  }
+
+  const reload = () => void client.invalidateQueries({ queryKey: ["cases", session.userId] });
+
+  function processed(message: string) {
+    setNotice(message);
+    reload();
+  }
+
+  return { list, detail, action, selected, tab, showTab, setPage, reload, notice, open, submitted, processed };
 }

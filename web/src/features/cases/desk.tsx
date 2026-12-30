@@ -6,10 +6,13 @@ import { Inbox } from "./inbox";
 import { CaseDetail } from "./case-detail";
 import { needsRetry } from "./case-actions";
 import { EmailIntake } from "./email-intake";
+import { ProcessNew } from "./process-new";
 import { useDesk } from "./use-desk";
 
 export function Desk({ session }: { session: Session }) {
-  const { list, detail, action, selected, tab, setTab, notice, open, submitted } = useDesk(session);
+  const {
+    list, detail, action, selected, tab, showTab, setPage, reload, notice, open, submitted, processed,
+  } = useDesk(session);
 
   // ---- What is on screen ----
 
@@ -23,10 +26,15 @@ export function Desk({ session }: { session: Session }) {
         <div>
           <h2 className="text-2xl font-semibold">Inbox</h2>
           <p className="text-sm text-slate-600">
-            {officer ? "Disputes assigned to you." : "All customer emails."}
+            {officer ? "Disputes assigned to you." : "Emails for the support desk."}
           </p>
         </div>
-        {!officer && <EmailIntake token={session.token} onDone={submitted} />}
+        {!officer && <div className="flex flex-wrap items-center gap-3">
+          <ProcessNew token={session.token} onDone={processed} ids={tab === "Act now"
+            ? (list.data?.items ?? []).filter((item) => item.status === "RECEIVED").map((item) => item.case_id)
+            : []} />
+          <EmailIntake token={session.token} onDone={submitted} />
+        </div>}
       </div>
 
       {notice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
@@ -43,7 +51,8 @@ export function Desk({ session }: { session: Session }) {
         {selected && <button className="button-secondary ml-2" onClick={() => open(null)}>Back to inbox</button>}
       </div>}
 
-      {!selected && list.data && <Inbox cases={list.data} officer={officer} tab={tab} onTab={setTab} onOpen={open} />}
+      {!selected && list.data && <Inbox data={list.data} tab={tab}
+        onTab={showTab} onPage={setPage} onReload={reload} onOpen={open} />}
       {selected && detail.data && <CaseDetail
         key={selected}
         item={detail.data}

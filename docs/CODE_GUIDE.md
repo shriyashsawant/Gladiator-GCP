@@ -25,6 +25,7 @@ saves it    reads files     asks Gemini finds the      if/else        fills a   
 | File | What it does |
 |---|---|
 | `main.py` | Starts the application: connects every router, loads the order records, serves the web page |
+| `gateway.py` | The public door: serves the screen and passes only listed requests to the private backend |
 | `sop_service.py` | A second small service that rebuilds the search index when an SOP file changes. Not deployed |
 
 ## `core/`: tools everyone uses
@@ -33,6 +34,8 @@ saves it    reads files     asks Gemini finds the      if/else        fills a   
 |---|---|
 | `settings.py` | All settings (passwords, bucket, model names), read from environment variables |
 | `identity.py` | The three roles. Creates the sign-in token and checks it on every request (`require`) |
+| `request_log.py` | One log line for every API request: who, what and how it ended |
+| `safety.py` | Browser protection headers and the request size limit |
 | `masking.py` | `mask(text)`: replaces account, card, OTP, Aadhaar, PAN, phone and email with `****` |
 | `models.py` | Connects to Vertex AI for embeddings and Gemini. Has a free local fallback |
 
@@ -78,7 +81,7 @@ Read them in this order.
 | `schemas.py` | **What** a case, a review and a history entry look like. Lists the statuses |
 | `router.py` | The addresses: list, open, history, restore, download a file |
 | `service.py` | **Who** may see a case, and reading it |
-| `review.py` | What a person does: approve, edit, reject, hand over, restore |
+| `review.py` | What a person does: approve, edit, reject, pass it on, restore |
 | `views.py` | What the case page receives: the case plus what was found |
 | `store.py` | Where the record is kept: Firestore, or memory for local runs |
 | `files.py` | Where the files are kept: `cases/{id}/email/` and `cases/{id}/attachments/` |
@@ -157,9 +160,10 @@ facts unclear → no clear SOP → the SOP's action.
 | `features/cases/desk.tsx` | The inbox page layout |
 | `features/cases/use-desk.ts` | Loads cases and sends process, restore and decisions |
 | `features/cases/email-intake.tsx` | Upload one or many `.eml` files, or write one in a pop-up |
-| `features/cases/inbox.tsx`, `inbox-rules.ts` | The tabs and which case goes in which |
+| `features/cases/inbox.tsx`, `inbox-rules.ts` | The tabs and one page of 20 cases; the server picks them |
 | `features/cases/case-detail.tsx` | One case: masked text, next step, files |
-| `features/cases/decision-panel.tsx`, `history.tsx` | Approve, edit, reject or hand over, and who did what |
+| `features/cases/decision-panel.tsx`, `history.tsx` | Approve, edit, reject or pass on, and who did what |
+| `features/cases/process-new.tsx` | One button that processes the new emails on the page |
 | `features/cases/classification.tsx`, `progress.tsx`, `case-labels.ts` | What the AI decided, and how far the case has got |
 | `features/cases/source-references.tsx` | The SOPs, policy and past cases behind a case |
 | `features/cases/case-actions.ts` | Which buttons a person is offered |

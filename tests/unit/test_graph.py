@@ -145,6 +145,7 @@ def test_an_unreadable_email_waits_for_a_person(monkeypatch: pytest.MonkeyPatch)
 
 def test_the_decision_resumes_the_graph(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
+    monkeypatch.setattr(service, "check_review", lambda *_: None)
     service.process("c1", AGENT)
     saved: list[tuple[object, ...]] = []
 
@@ -166,6 +167,7 @@ def test_the_decision_resumes_the_graph(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_a_decision_that_fails_to_save_can_be_sent_again(monkeypatch: pytest.MonkeyPatch) -> None:
     general(monkeypatch)
+    monkeypatch.setattr(service, "check_review", lambda *_: None)
     service.process("c1", AGENT)
     working = cases.save_decision
     monkeypatch.setattr(cases, "save_decision", fail)
@@ -306,6 +308,7 @@ def test_a_failed_run_unlocks_the_case(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_an_escalated_case_waits_for_the_officer(monkeypatch: pytest.MonkeyPatch) -> None:
     documents = general(monkeypatch)
+    monkeypatch.setattr(service, "check_review", lambda *_: None)
     service.process("c1", AGENT)
     seen: list[Decision] = []
 

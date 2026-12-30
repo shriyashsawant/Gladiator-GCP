@@ -3,7 +3,6 @@
 from fastapi import APIRouter, Depends
 
 from app.core.identity import Role, User, require
-from app.modules.cases import review as reviews
 from app.modules.cases import service as cases
 from app.modules.cases.schemas import Review
 from app.modules.cases.views import CaseDetail
@@ -24,6 +23,6 @@ def process_case(
 def review_case(
     case_id: str, review: Review, user: User = Depends(require(Role.AGENT, Role.OFFICER))
 ) -> CaseDetail:
-    reviews.check_review(case_id, review, user)
     service.decide(case_id, review, user)
-    return cases.open_case(case_id, user)
+    # Not open_case: an officer who sends a case back may no longer open it.
+    return CaseDetail.model_validate(cases.find(case_id))

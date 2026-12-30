@@ -103,7 +103,7 @@ def test_concurrent_replays_preserve_one_case() -> None:
     with ThreadPoolExecutor(max_workers=8) as pool:
         cases = list(pool.map(service.create_case, [EMAIL] * 16))
     assert all(case == cases[0] for case in cases)
-    assert len(store.cases(["case_id"], None)) == 1
+    assert store.count(None, ["RECEIVED"]) == 1
     assert files.read(cases[0].case_id, "message.txt") == EMAIL.body.encode()
 
 

@@ -77,7 +77,7 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
               </li>)}
             </ol>
           </section>}
-          <History caseId={item.case_id} session={session} />
+          <History caseId={item.case_id} session={session} version={item.version} />
           <SourceReferences item={item} />
         </div>
 

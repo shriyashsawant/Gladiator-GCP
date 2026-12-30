@@ -1,36 +1,31 @@
 """Addresses to list, open, restore and download cases."""
 
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 
 from app.core.identity import Role, User, require
 from app.modules.cases import files, review, service
-from app.modules.cases.schemas import Case, HistoryEvent, Restore
-from app.modules.cases.store import get_store
+from app.modules.cases.schemas import Case, CasePage, HistoryEvent, Restore, Tab
 from app.modules.cases.views import CaseDetail
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 admin_router = APIRouter(prefix="/api/admin", tags=["cases"])
 
 
-@admin_router.get("/cases")
-def admin_case_ids(_: Annotated[User, Depends(require(Role.ADMIN))]) -> list[str]:
-    """List case IDs for the admin history selector."""
-    return sorted(case["case_id"] for case in get_store().cases(["case_id"], None))
+@admin_router.get("/cases/{case_id}/history", response_model=list[HistoryEvent])
+def admin_history(case_id: str, user: User = Depends(require(Role.ADMIN))) -> list[HistoryEvent]:
+    """Who did what and why, newest first. An admin does not read emails, so no reply text."""
+    hidden = {"recommended_text": None, "final_text": None}
+    events = sorted(service.history(case_id, user), key=lambda event: event.at, reverse=True)
+    return [event.model_copy(update=hidden) for event in events]
 
 
-@admin_router.get("/cases/{case_id}/history")
-def admin_history(
-    case_id: str, user: Annotated[User, Depends(require(Role.ADMIN))]
-) -> list[HistoryEvent]:
-    """Show the selected case's history newest first."""
-    return sorted(service.history(case_id, user), key=lambda event: event.at, reverse=True)
-
-
-@router.get("", response_model=list[Case])
-def list_cases(user: User = Depends(require(Role.AGENT, Role.OFFICER))) -> list[Case]:
-    return service.list_cases(user)
+@router.get("", response_model=CasePage)
+def list_cases(
+    tab: Tab = Tab.ACT_NOW,
+    page: int = Query(1, ge=1),
+    user: User = Depends(require(Role.AGENT, Role.OFFICER)),
+) -> CasePage:
+    return service.list_cases(user, tab, page)
 
 
 @router.get("/{case_id}", response_model=CaseDetail)

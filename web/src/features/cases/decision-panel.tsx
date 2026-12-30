@@ -20,7 +20,7 @@ export function DecisionPanel({ item, session, pending, onReview }: Props) {
   const [text, setText] = useState(draft);
   const [reason, setReason] = useState("");
   const [instead, setInstead] = useState("");
-  const { waitingFor, canDecide, canEscalate } = reviewOptions(item, session);
+  const { waitingFor, canDecide, canEscalate, canSendBack } = reviewOptions(item, session);
   const action = item.recommendation?.action_code;
   const edited = text.trim() !== draft.trim();
   const blocked = pending || !reason.trim();
@@ -63,6 +63,8 @@ export function DecisionPanel({ item, session, pending, onReview }: Props) {
       </div>}
       {canEscalate && <button className="button-primary mt-3" disabled={blocked}
         onClick={() => onReview({ decision: "escalate", reason })}>Send to the dispute officer</button>}
+      {canSendBack && <button className="button-secondary mt-3" disabled={blocked}
+        onClick={() => onReview({ decision: "send_back", reason })}>Send back to the support agent</button>}
     </section>
   );
 }

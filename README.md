@@ -34,6 +34,7 @@ cd web && npm run build && cd ..
 | [docs/PLAN.md](docs/PLAN.md) | The plan |
 | [docs/TEAM_GUIDE.md](docs/TEAM_GUIDE.md) | Who builds what |
 | [docs/DATA_FLOW.md](docs/DATA_FLOW.md) | What each step reads and writes |
+| [docs/FINOPS.md](docs/FINOPS.md) | Costs: model calls, tokens, database, storage and hosting |
 | [docs/backlog.csv](docs/backlog.csv) | The stories ([board](https://github.com/users/shriyashsawant/projects/1)) |
 | [docs/requirements.docx](docs/requirements.docx) | The case study we were given |
 

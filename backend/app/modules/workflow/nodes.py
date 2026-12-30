@@ -64,7 +64,9 @@ def review(state: CaseState) -> CaseState:
         state["recommendation"],
         state.get("draft"),
     )
-    if decision["review"]["decision"] != Decision.ESCALATE:
+    chosen = Decision(decision["review"]["decision"])
+    if chosen not in reviews.HANDOVER:
         return {"escalated": False}
-    held = state["recommendation"].model_copy(update={"status": CaseStatus.ESCALATE})
-    return {"escalated": True, "recommendation": held}
+    holder, status = reviews.HANDOVER[chosen]
+    held = state["recommendation"].model_copy(update={"status": status})
+    return {"escalated": True, "holder": holder or "agent", "recommendation": held}

@@ -52,7 +52,7 @@ def after_recommend(state: CaseState) -> str:
 
 
 def after_review(state: CaseState) -> str:
-    # An escalated case waits again, for the officer.
+    # A case passed to the other person waits again.
     return "review" if state.get("escalated") else END
 
 

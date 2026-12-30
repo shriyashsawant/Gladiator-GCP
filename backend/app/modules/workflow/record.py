@@ -4,10 +4,9 @@ from pathlib import Path
 from typing import Any
 
 from app.core.identity import Role
+from app.modules.cases.schemas import OFFICER
 from app.modules.extraction.schemas import TextElement
 from app.modules.triage.schemas import Category
-
-OFFICER = "officer"  # the demo has one officer
 
 
 def _texts(elements: list[TextElement]) -> tuple[str, list[dict[str, str]]]:
@@ -32,7 +31,6 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
     draft = values.get("draft")
     sops = values.get("sops")
     body, attachments = _texts(extraction.elements if extraction else [])
-    disputed = analysis is not None and analysis.category is Category.DISPUTE
     reasons = analysis.reasons if analysis else []
     if extraction and extraction.reason:  # why a file needs a person
         reasons = [extraction.reason, *reasons]
@@ -51,7 +49,10 @@ def fields(values: dict[str, Any]) -> dict[str, Any]:
         "draft": draft.model_dump(mode="json") if draft else None,
         "sops": sops.model_dump(mode="json") if sops else None,
     }
-    if analysis is not None:
+    if holder := values.get("holder"):  # a person passed it on: their choice wins
+        found["assigned_to"] = OFFICER if holder == OFFICER else None
+    elif analysis is not None:
+        disputed = analysis.category is Category.DISPUTE
         needs_officer = disputed or (result is not None and result.approver_role == Role.OFFICER)
         found["assigned_to"] = OFFICER if needs_officer else None
     if result:
