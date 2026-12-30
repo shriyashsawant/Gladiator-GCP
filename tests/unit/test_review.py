@@ -224,3 +224,28 @@ def test_an_unreadable_case_stays_with_the_agent(
     review(client, other, "officer", decision="send_back", expected_version=2)
     closed = review(client, other, "agent", decision="approve", expected_version=3)
     assert closed.json()["status"] == "APPROVED"
+
+
+@pytest.mark.parametrize("fields", [
+    {"decision": "edit", "edited_text": "x" * 20_001},
+    {"decision": "reject", "chosen_action": "x" * 201},
+])
+def test_a_decision_that_is_too_long_is_refused(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, fields: dict[str, str]
+) -> None:
+    think(monkeypatch, Category.GENERAL_QUERY)
+    case_id = waiting_case(client)
+    assert review(client, case_id, "agent", **fields).status_code == 422
+    assert get_store().history(case_id) == []
+
+
+def test_only_whoever_holds_a_case_adds_files_to_it(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    think(monkeypatch, Category.DISPUTE)
+    case_id = waiting_case(client)  # a dispute, so the officer holds it
+    url, note = f"/api/cases/{case_id}/documents", {"file": ("n.txt", b"note", "text/plain")}
+    before = get_store().get(case_id)
+    assert client.post(url, headers=by("agent"), files=note).status_code == 403
+    assert get_store().get(case_id) == before
+    assert client.post(url, headers=by("officer"), files=note).status_code == 201

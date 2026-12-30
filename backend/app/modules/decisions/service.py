@@ -40,7 +40,9 @@ def recommend(analysis: Analysis, sops: SopSearchResult) -> Recommendation:
         return _ask_a_person("The facts are unclear or disagree. A person must check them.")
 
     if sops.status is not MatchStatus.MATCHED:  # no clear rule: officer decides
-        reason = "No rule clearly covers this. The officer decides."
+        disputed = analysis.category is Category.DISPUTE  # disputes go to the officer
+        who = "The officer" if disputed else "The support agent"
+        reason = f"No rule clearly covers this. {who} decides."
         return _result(CaseStatus.READY_FOR_REVIEW, None, reason, [])
 
     sop_id, action, reason = _choose(sops.hits[0].sop_id, analysis)

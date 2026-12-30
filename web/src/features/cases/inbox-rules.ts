@@ -1,6 +1,7 @@
 // Small helpers for the inbox. The server decides the tabs, the order and the pages.
 
-export const pageCount = (total: number) => Math.max(1, Math.ceil(total / 20));
+export const PAGE_SIZE = 10; // the same as the server's, in cases/schemas.py
+export const pageCount = (total: number) => Math.max(1, Math.ceil(total / PAGE_SIZE));
 
 // One after another, so the AI's rate limit is not hit. Three failures in a row stop it.
 export async function processEach(
