@@ -29,7 +29,7 @@ the review pause. Graph steps do not save anything themselves. The person's deci
 transaction that updates the case, adds a history record and clears the checkpoint.
 
 **Orders and payments** are loaded into SQLite when the app starts (`make db` builds it by hand).
-Use `records.repository.find_order(path, order_id)`. The file is `/tmp/edm.db` and is never committed.
+Use `records.repository.find_order(path, order_id)`. The file is `backend/db/edm.db` and is never committed.
 
 **Human review:** the graph pauses (`interrupt`). The review request checks the person's rights and
 resumes it (`Command(resume=...)`). Noise is not paused.

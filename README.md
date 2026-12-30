@@ -44,7 +44,6 @@ cd ..
 # Run the app on http://127.0.0.1:8000
 cd backend
 $env:STATIC_DIR="..\web\out"
-$env:SQLITE_PATH="$env:TEMP\edm-demo.db"
 $env:FILES_DIR="$env:TEMP\edm-demo-files"
 $env:DATA_DIR="..\dataset"
 $env:RECORDS_PATH="..\dataset\records\orders.jsonl"
@@ -56,7 +55,6 @@ uv run --env-file ..\.env uvicorn app.main:app --port 8000
 For backend auto-reload while developing (API only):
 ```powershell
 cd backend
-$env:SQLITE_PATH="$env:TEMP\edm.db"
 $env:FILES_DIR="$env:TEMP\edm-files"
 uv run --env-file ..\.env uvicorn app.main:app --reload
 ```

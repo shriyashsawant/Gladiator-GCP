@@ -90,6 +90,19 @@ class MemoryDocuments:
     def history(self, key: str) -> list[dict[str, Any]]:
         return list(self.events.get(key, []))
 
+    def record(
+        self, key: str, fields: dict[str, Any], event_id: str, event: dict[str, Any]
+    ) -> None:
+        """Save the case and one history entry together. The same ID is never added twice."""
+        with self._guard:
+            self.data.setdefault(key, {}).update(fields)
+            events = self.events.setdefault(key, [])
+            if all(saved.get("id") != event_id for saved in events):
+                events.append({**event, "id": event_id})
+
+    def ids(self) -> list[str]:
+        return list(self.data)
+
     def decide(self, key: str, version: int, fields: dict[str, Any], event: dict[str, Any]) -> bool:
         """Change the case and add to its history together, or do neither."""
         with self._guard:
@@ -166,6 +179,18 @@ class FirestoreDocuments:
     def history(self, key: str) -> list[dict[str, Any]]:
         events = self.collection.document(key).collection("history").order_by("at")
         return [event.to_dict() for event in events.stream()]
+
+    def record(
+        self, key: str, fields: dict[str, Any], event_id: str, event: dict[str, Any]
+    ) -> None:
+        ref = self.collection.document(key)
+        batch = self.client.batch()
+        batch.set(ref, fields, merge=list(fields))
+        batch.set(ref.collection("history").document(event_id), event)
+        batch.commit()
+
+    def ids(self) -> list[str]:
+        return [document.id for document in self.collection.select([]).stream()]
 
     def decide(self, key: str, version: int, fields: dict[str, Any], event: dict[str, Any]) -> bool:
         from google.cloud import firestore

@@ -18,6 +18,8 @@ COPY dataset/rag ./data/rag
 COPY dataset/rules ./data/rules
 COPY dataset/records ./data/records
 ENV DATA_DIR=data RECORDS_PATH=data/records/orders.jsonl
+# The app may not write beside its code, so the databases it builds go to /tmp.
+ENV SQLITE_PATH=/tmp/edm.db CHROMA_PATH=/tmp/chroma
 # Bake in the free embedding model: the app user has no home folder to download it into.
 ENV HOME=/app/home
 RUN python -c "from app.core.models import LocalEmbeddings; LocalEmbeddings().embed_query('x')"

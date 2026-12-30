@@ -28,6 +28,14 @@ def list_cases(
     return service.list_cases(user, tab, page)
 
 
+@router.get("/search", response_model=list[Case])  # before /{case_id}, or it is read as an ID
+def search_cases(
+    ending: str = Query(min_length=3, max_length=20, pattern=r"^[A-Za-z0-9-]+$"),
+    user: User = Depends(require(Role.AGENT, Role.OFFICER)),
+) -> list[Case]:
+    return service.search(ending, user)
+
+
 @router.get("/{case_id}", response_model=CaseDetail)
 def get_case(
     case_id: str, user: User = Depends(require(Role.AGENT, Role.OFFICER))

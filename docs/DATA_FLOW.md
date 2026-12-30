@@ -35,7 +35,7 @@ The rule: what the app cannot rebuild from files in the repository goes to Fires
 | `assigned_to` | `officer` for a dispute | Graph |
 | `checkpoint` | `{"kind": "msgpack", "data": <bytes>}` or `null` | Graph |
 
-### `cases/{case_id}/history/{id}`: one document per decision
+### `cases/{case_id}/history/{id}`: one document per decision or AI run
 `actor_id`, `action`, `reason`, `at`, `recommended_action`, `recommended_text`, `chosen_action`,
 `final_text`. Only added to, never edited.
 
@@ -55,9 +55,23 @@ The progress bar is not saved. The screen works it out from `status` each time i
 
 It is not live: it changes when the screen reads the case again, for example after an action.
 
-`history` records only what people do: approve, edit, reject, hand to the officer and restore. It
-does not record that an email arrived, was processed, failed or got a new file. A full audit trail
-is not built yet.
+`history` records what people do (approve, edit, reject, hand to the officer, restore) and, once for
+each processing run, what the AI did (`action: processed`, `actor_id: system`):
+
+```text
+Read as DISPUTE / PAYMENT_ISSUE, HIGH priority, 93% sure.
+Suggested: open_trace. Status: READY_FOR_REVIEW.
+Rules: SOP-PAY-04 v1.0 (0.82).
+Policies: ...   Past cases: ...
+```
+
+It holds labels, IDs and scores only, never words from the email. It is saved in the same write
+batch as the finished case (`workflow/audit.py`). It does not record arrivals, failures, new files or
+index rebuilds; the request logs show those calls.
+
+### Finding a case
+`GET /api/cases/search?ending=3fa` returns the cases whose ID ends that way and that the person may
+open. Firestore cannot search by the end of an ID, so this reads every case ID once.
 
 ### Read and write
 ```python
@@ -186,7 +200,7 @@ types are refused. The bucket is private; a browser downloads through
 `GET /api/cases/{id}/files/{name}`, which checks the role and, for a dispute, the assigned officer.
 
 ## 5. SQLite
-A single file, `/tmp/edm.db`, built from `dataset/records/orders.jsonl` when the app starts
+A single file, `backend/db/edm.db` (`/tmp/edm.db` in the container), built from `dataset/records/orders.jsonl` when the app starts
 (`make db` builds it by hand). Never committed, never backed up. Code: `records/repository.py`.
 
 | Table | Columns |
@@ -201,7 +215,10 @@ from app.modules.records.repository import find_order
 order = find_order(get_settings().sqlite_path, "ORD-900001")   # None if unknown
 order["status"], order["payments"][0]["amount_minor_units"]    # 'placed', 489900 (paise)
 ```
-To browse it: `sqlite3 /tmp/edm.db "select * from payments limit 5"`.
+To browse it: `sqlite3 backend/db/edm.db "select * from payments limit 5"`.
+
+ChromaDB keeps its search collections in `backend/db/chroma/` (`/tmp/chroma` in the container).
+The folder is ignored by Git: both databases are rebuilt from other data.
 
 **On GCP:** nothing to create. Cloud SQL is not used. Each Cloud Run instance builds its own copy.
 
@@ -353,13 +370,13 @@ demo day, set minimum instances to 1 so the first request is not slow.
 ```text
 upload to sops/ -> Eventarc -> SOP service: retrieval.reindex() -> index_file.publish()
                                        writes gs://<bucket>/sop-index/index.json
-API: index_file.latest() -> a new version? rebuild its in-memory Chroma
+API: index_file.latest() -> a new version? rebuild its Chroma collections
 ```
 - Built: `app/sop_service.py`, the event route, and `retrieval/index_file.py` (publish and latest).
   Vanik writes `reindex()` (read `sops/`, split, publish) and the loading in `search()`:
 ```python
 found = index_file.latest()                       # (version, index) or None
-collection = chromadb.EphemeralClient().create_collection(name, metadata={"hnsw:space": "cosine"})
+collection = chromadb.PersistentClient(path=chroma_path).create_collection(name, metadata={"hnsw:space": "cosine"})
 i = found[1]
 collection.add(ids=i["ids"], documents=i["texts"], metadatas=i["metadatas"], embeddings=i["vectors"])
 ```

@@ -9,6 +9,7 @@ import { DecisionPanel } from "./decision-panel";
 import { History } from "./history";
 import { deadlineLabel } from "./inbox-rules";
 import { Attachment } from "./attachment";
+import { AddFile } from "./add-file";
 import { StatusBadge } from "./status-badge";
 import { SourceReferences } from "./source-references";
 import { ClassificationPanel, ClassificationTags } from "./classification";
@@ -77,7 +78,8 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
               </li>)}
             </ol>
           </section>}
-          <History caseId={item.case_id} session={session} version={item.version} />
+          <History caseId={item.case_id} session={session}
+            changed={item.version > 1 || item.status !== "RECEIVED"} />
           <SourceReferences item={item} />
         </div>
 
@@ -117,6 +119,7 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
                 token={session.token} />
             ))}</ul>
             {!!item.skipped_files.length && <p className="mt-3 text-sm text-slate-600">Not retained: {item.skipped_files.join(", ")}</p>}
+            <AddFile item={item} session={session} />
           </div>
         </aside>
       </div>
