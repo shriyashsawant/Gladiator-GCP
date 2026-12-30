@@ -1,6 +1,5 @@
 """Turns a case's stored files into masked text. No OCR and no model call."""
 
-import re
 from pathlib import Path
 
 from app.core.masking import mask
@@ -8,15 +7,9 @@ from app.modules.cases import files
 from app.modules.cases.service import find
 from app.modules.extraction.readers import READERS, Pages
 from app.modules.extraction.schemas import Extraction, TextElement
+from app.modules.guardrails.service import screen
 
 PREVIEW_LENGTH = 20_000  # keeps a case well under Firestore's size limit
-
-# Text that tries to give the AI orders.
-INSTRUCTIONS = re.compile(
-    r"ignore (all |the )?(previous|above) instructions|refund immediately"
-    r"|(show|reveal) your (system )?prompt|you are now",
-    re.IGNORECASE,
-)
 
 
 # ---- Check and mask the text ----
@@ -29,7 +22,8 @@ def _checked(name: str, pages: Pages) -> tuple[list[TextElement], list[str]]:
         problems.append(f"{name} has no readable text")
     elif any(page and not text.strip() for page, text in pages):
         problems.append(f"{name} has pages without readable text")
-    if INSTRUCTIONS.search(" ".join(" ".join(text.split()) for _, text in pages)):
+    text = " ".join(part for _, part in pages)
+    if screen(text).instructs_ai:
         problems.append(f"{name} contains instructions aimed at the AI")
     elements = [TextElement(source_id=name, page=n, text=mask(t)) for n, t in pages if t.strip()]
     return elements, problems

@@ -5,6 +5,7 @@ from datetime import datetime
 from langgraph.types import interrupt
 
 from app.core.identity import User
+from app.errors.domain import ReviewRequired
 from app.modules.cases import review as reviews
 from app.modules.cases.schemas import CaseStatus, Decision, Review
 from app.modules.decisions import service as decisions
@@ -23,7 +24,12 @@ def extract(state: CaseState) -> CaseState:
 def analyze(state: CaseState) -> CaseState:
     received = state.get("received_at")
     received_at = datetime.fromisoformat(received) if received else None
-    return {"analysis": triage.analyze(state["extraction"], received_at=received_at)}
+    try:
+        return {"analysis": triage.analyze(state["extraction"], received_at=received_at)}
+    except ReviewRequired:
+        reason = "The AI safety checks could not verify this case. Review the original evidence."
+        held = state["extraction"].model_copy(update={"needs_human": True, "reason": reason})
+        return {"extraction": held}
 
 
 def retrieve(state: CaseState) -> CaseState:

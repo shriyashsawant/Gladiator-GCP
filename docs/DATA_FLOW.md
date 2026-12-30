@@ -227,16 +227,24 @@ found = sops.similarity_search_with_score("charged twice", k=3)          # small
 the free local `all-MiniLM-L6-v2`. It chooses once: the two cannot be mixed in one index. The
 Dockerfile already downloads the local model.
 
-For Gemini: `structured(Analysis).invoke(prompt)` from `app.core.models`.
+### Gemini safety checks
 
-`Analysis` asks the model two yes/no facts that the rules depend on: `partial_refund` and
-`account_taken_over`. Their descriptions in `triage/schemas.py` are sent to the model, so no word
-lists are needed. The other yes/no facts (`evidence_disagrees`, `serious_risk`, `has_deadline`,
-`contacted_before`) work the same way. Details are kept only under the fixed names in `EntityName`,
-and only when the quoted words are really in the text.
-
-A third, `instructs_the_ai`, sends the case to a person. The phrase list in extraction stays as a
-backup, because a model can be fooled.
+- Intake keeps flagged messages in the queue even when they look like automatic replies.
+  Extraction checks for instructions aimed at the AI. Triage repeats the check across files
+  and when resuming an older extraction. A match pauses the case for a person before Gemini.
+- Triage sends masked text as JSON, separate from the system instructions. It hides labelled
+  names and addresses on the model copy. The excerpts have a 250,000-byte limit after encoding.
+  Use synthetic data only. Pattern matching can miss names, languages and unfamiliar formats.
+- `structured(Answer)` in `app.core.gemini` requests JSON with the answer schema, four Gemini
+  safety filters and a 4,096-token output limit. Staging and production use Vertex AI only.
+  A local synthetic demo can use `GEMINI_API_KEY` without a project or after a connection,
+  timeout or quota error. Safety refusals never trigger a second provider.
+- Triage checks the returned fields, source quotes, order references and summary before search.
+  A blocked or malformed answer goes to human review without a draft or automatic dismissal.
+  A temporary outage uses the existing retry and checkpoint flow.
+- Local risk checks can raise priority even if Gemini misses a threat. Gemini's safety filters
+  and classification prompt handle abusive language. A safety block or an uncertain
+  classification keeps the complaint available for human review.
 
 **Paths:** `DATA_DIR` is the dataset folder (`../dataset` locally, `/app/data` in the image). With a
 bucket, files are read from `sops/`, `policies/`, `history/history.jsonl` and `rules/sop_rules.json`.

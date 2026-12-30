@@ -33,8 +33,9 @@ saves it    reads files     asks Gemini finds the      if/else        fills a   
 |---|---|
 | `settings.py` | All settings (passwords, bucket, model names), read from environment variables |
 | `identity.py` | The three roles. Creates the sign-in token and checks it on every request (`require`) |
-| `masking.py` | `mask(text)`: replaces account, card, OTP, Aadhaar, PAN, phone and email with `****` |
-| `models.py` | Connects to Vertex AI for embeddings and Gemini. Has a free local fallback |
+| `masking.py` | Hides private numbers and credentials. `mask_for_model` also hides labelled names and addresses |
+| `models.py` | Chooses Vertex AI or local embeddings for search |
+| `gemini.py` | Connects to Gemini, applies safety settings, checks JSON and handles provider errors |
 
 **In short:** Every request is checked for who you are, and private numbers are hidden by one rule.
 
@@ -95,12 +96,23 @@ Read them in this order.
 
 A person must look when a file is scanned, damaged, too long, or tries to give the AI orders.
 
+## `modules/guardrails/` checks incoming text
+
+| File | What it does |
+|---|---|
+| `service.py` | `screen(text)` checks a normalized copy and returns the flags together |
+| `injection.py` | Detects instructions aimed at the AI |
+| `risk.py` | Detects fraud, legal and safety risks |
+
 ## `modules/triage/`: what kind of email is it?
 
 | File | What it does |
 |---|---|
 | `schemas.py` | The agreed answer: category, dispute type, priority, missing facts, summary, and the yes/no facts the rules need |
-| `service.py` | Asks Gemini for that answer and drops details that are not in the text |
+| `service.py` | Coordinates screening, classification, validation and priority |
+| `prompt.py` | Holds the classification instructions for Gemini |
+| `request.py` | Checks the combined evidence, masks it and limits the request size |
+| `validation.py` | Verifies the summary, order references, missing fields and source quotes |
 | `rules.py` | Sets priority and the deadline. Fixed rules, no AI |
 
 ## `modules/retrieval/`: finding the company rule (RAG)
