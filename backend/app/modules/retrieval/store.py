@@ -1,6 +1,10 @@
 """Builds the search index, and loads it into ChromaDB."""
 
+from contextlib import suppress
+
 import chromadb
+from chromadb.api import ClientAPI
+from chromadb.errors import NotFoundError
 from langchain_chroma import Chroma
 
 from app.core.settings import get_settings
@@ -16,6 +20,18 @@ def reindex() -> None:
     index_file.publish(ids, texts, metadatas)
 
 
+def _drop_old(client: ClientAPI, version: str) -> None:
+    """A disk keeps every index, so remove old ones. The one before this stays:
+    a search that started just before a rebuild may still be reading it."""
+    names = [collection.name for collection in client.list_collections()]
+    earlier = {int(name.rsplit("-", 1)[1]) for name in names} - {int(version)}
+    keep = {version, str(max(earlier, default=0))}
+    for name in names:
+        if name.rsplit("-", 1)[1] not in keep:
+            with suppress(NotFoundError):  # another request removed it first
+                client.delete_collection(name)
+
+
 def load_collections() -> dict[str, Chroma]:
     """The published index as three LangChain stores, kept on disk and ready for search."""
     found = index_file.latest()
@@ -23,9 +39,7 @@ def load_collections() -> dict[str, Chroma]:
         return {}
     version, index = found
     client = chromadb.PersistentClient(path=get_settings().chroma_path)
-    for old in client.list_collections():  # a disk keeps earlier indexes until removed
-        if not old.name.endswith(f"-{version}"):
-            client.delete_collection(old.name)
+    _drop_old(client, str(version))
     stores = {}
     for name in COLLECTIONS:
         # The version is in the name, so a newer index gets a fresh collection.

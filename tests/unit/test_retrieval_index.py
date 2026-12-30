@@ -2,6 +2,7 @@ import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
+import chromadb
 import pytest
 
 from app.core import models
@@ -128,3 +129,18 @@ def test_a_matched_sop_is_shown_whole_and_in_order(data: Path) -> None:
     text = dense.whole(store.load_collections()["sops"], "SOP-SUB-03")
     headings = [block.split("\n")[0] for block in text.split("\n\n")]
     assert headings == list(sources.SOP_HEADINGS)
+
+
+def test_a_rebuild_keeps_the_index_still_in_use_and_drops_older_ones(
+    data: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(index_file, "CHECK_EVERY", 0)  # see each rebuild at once
+    store.reindex()
+    first = store.load_collections()["sops"]
+    store.reindex()
+    store.load_collections()
+    assert first.get()["ids"]  # a search that started before the rebuild still works
+    store.reindex()
+    store.load_collections()
+    client = chromadb.PersistentClient(path=get_settings().chroma_path)
+    assert len(client.list_collections()) == 2 * len(store.COLLECTIONS)
