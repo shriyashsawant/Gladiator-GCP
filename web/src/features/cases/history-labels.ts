@@ -19,3 +19,17 @@ export const HISTORY_ACTIONS: Record<string, string> = {
   restore: "Restored",
   processed: "Processed by the AI",
 };
+
+// The AI's entry is long: what it decided is shown, what it looked up is folded away.
+const LOOKED_UP = /^(Rules|Policies|Past cases|Model):/;
+const CODE = /\b([A-Z_]{3,}|[a-z]+(_[a-z]+)+)\b/g; // HIGH, UNAUTHORIZED_PAYMENT, route_fraud_queue
+const words = (code: string) => code.charAt(0) + code.slice(1).toLowerCase().replaceAll("_", " ");
+
+export function splitReason(event: Pick<HistoryEvent, "action" | "reason">) {
+  if (event.action !== "processed") return { summary: event.reason, details: "" }; // a person's own words
+  const lines = event.reason.split("\n");
+  return {
+    summary: lines.filter((line) => !LOOKED_UP.test(line)).join("\n").replace(CODE, words),
+    details: lines.filter((line) => LOOKED_UP.test(line)).join("\n"),
+  };
+}

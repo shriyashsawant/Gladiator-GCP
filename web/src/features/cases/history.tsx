@@ -6,6 +6,7 @@ import { api } from "@/lib/api-client";
 import type { Session } from "../auth/session";
 import { deadlineLabel } from "./inbox-rules";
 import { HISTORY_ACTIONS, type HistoryEvent } from "./history-labels";
+import { HistoryReason } from "./history-reason";
 
 export function History({ caseId, session, changed }: { caseId: string; session: Session; changed: boolean }) {
   const { data } = useQuery({
@@ -18,13 +19,18 @@ export function History({ caseId, session, changed }: { caseId: string; session:
   return (
     <section className="panel">
       <h3 className="heading">History</h3>
-      <ol className="mt-3 space-y-3 text-sm">
-        {data.map((event) => <li key={event.at}>
-          <p className="font-medium">{event.actor_id} · {HISTORY_ACTIONS[event.action] ?? event.action}</p>
-          <p className="whitespace-pre-wrap text-slate-600">{event.reason}</p>
+      <ol className="mt-3 divide-y divide-slate-100 text-sm">
+        {data.map((event) => <li key={event.at} className="py-3 first:pt-0 last:pb-0">
+          <p className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="font-semibold">
+              {HISTORY_ACTIONS[event.action] ?? event.action}
+              {event.actor_id !== "system" && <span className="font-normal text-slate-600"> by {event.actor_id}</span>}
+            </span>
+            <span className="text-xs text-slate-500">{deadlineLabel(event.at)}</span>
+          </p>
+          <div className="mt-1"><HistoryReason event={event} /></div>
           {event.action === "reject" && <p className="text-slate-600">Instead: {event.chosen_action}</p>}
           {event.final_text && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 p-2">{event.final_text}</p>}
-          <p className="text-xs text-slate-500">{deadlineLabel(event.at)}</p>
         </li>)}
       </ol>
     </section>
