@@ -11,6 +11,10 @@ type Props = {
   onReload: () => void; onOpen: (id: string) => void;
 };
 
+// Leaves out a first line that only repeats the subject, which is already shown above.
+const preview = ({ body, subject }: CasePage["items"][number]) =>
+  body.startsWith(`${subject}\n`) ? body.slice(subject.length).trimStart() : body;
+
 export function Inbox({ data, tab, sort, onSort, onTab, onPage, onReload, onOpen }: Props) {
   // The server sends a count only for the tabs this person has.
   const tabs = inboxTabs.filter((name) => tabKeys[name] in data.counts);
@@ -50,7 +54,7 @@ export function Inbox({ data, tab, sort, onSort, onTab, onPage, onReload, onOpen
               className="grid w-full gap-x-6 gap-y-1 px-4 py-3 text-left hover:bg-indigo-50 sm:grid-cols-[minmax(0,1fr)_auto]">
               <span className="truncate text-sm font-semibold">{item.subject}</span>
               <span className="sm:justify-self-end"><StatusBadge status={item.status} /></span>
-              <span className="truncate text-sm text-slate-600">{item.body.replace(item.subject, "").replace(/^[\s.]+/, "")}</span>
+              <span className="truncate text-sm text-slate-600">{preview(item)}</span>
               <span className="text-xs font-semibold text-rose-700 sm:justify-self-end">
                 {item.act_by && `Act by ${deadlineLabel(item.act_by)}`}
               </span>
@@ -66,7 +70,7 @@ export function Inbox({ data, tab, sort, onSort, onTab, onPage, onReload, onOpen
       </ul>}
       {total > 0 && <nav aria-label="Inbox pages" className="mt-4 flex items-center justify-between gap-3">
         <button className="button-secondary" disabled={page === 1} onClick={() => onPage(page - 1)}>Previous</button>
-        <p role="status" className="text-sm text-slate-600">Page {page} of {pages} · {total} cases</p>
+        <p role="status" className="text-sm text-slate-600">Page {page} of {pages} · {total} {total === 1 ? "case" : "cases"}</p>
         <button className="button-secondary" disabled={page === pages} onClick={() => onPage(page + 1)}>Next</button>
       </nav>}
     </section>

@@ -39,8 +39,8 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
       <button className="text-sm font-medium text-indigo-700 hover:underline disabled:opacity-50"
         onClick={onBack} disabled={pending}>← Back to inbox</button>
       <div className="panel space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
             <h2 className="text-xl font-semibold text-balance">{item.subject}</h2>
             <p className="mt-1 break-all text-sm text-slate-600">{item.sender}</p>
             <div className="mt-2"><ClassificationTags item={item} /></div>

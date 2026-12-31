@@ -31,7 +31,7 @@ export function Desk({ session }: { session: Session }) {
             {officer ? "Disputes assigned to you." : "Emails for the support desk."}
           </p>
         </div>
-        {!officer && <div className="flex flex-wrap items-center gap-3">
+        {!officer && <div className="flex flex-wrap items-start gap-3">
           <ProcessNew token={session.token} onDone={processed} ids={tab === "Act now" ? list.data?.new_ids ?? [] : []} />
           <EmailIntake token={session.token} onDone={submitted} />
         </div>}
