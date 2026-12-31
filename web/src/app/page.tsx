@@ -34,17 +34,17 @@ export default function Home() {
   const role = ROLE_NAMES[session.role];
   return (
     <>
-      <header className="bg-slate-900 text-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-8">
-          <h1 className="font-semibold">✉ Email Dispute Desk</h1>
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-8">
+          <h1 className="font-semibold">Email Dispute Desk</h1>
           <div className="flex items-center gap-4 text-sm">
-            <span className="text-slate-300">{session.userId} · {role}</span>
-            <button className="rounded-lg border border-slate-600 px-3 py-1.5 hover:bg-slate-800"
+            <span className="text-slate-600">{session.userId} · {role}</span>
+            <button className="button-secondary"
               onClick={signOut}>Sign out</button>
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
         {session.role === "administrator" ? <AdminPanel session={session} /> : <Desk session={session} />}
       </main>
     </>

@@ -13,5 +13,5 @@ const STATUS: Record<CaseStatus, [label: string, colours: string]> = {
 
 export function StatusBadge({ status }: { status: CaseStatus }) {
   const [label, colours] = STATUS[status];
-  return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${colours}`}>{label}</span>;
+  return <span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${colours}`}>{label}</span>;
 }
