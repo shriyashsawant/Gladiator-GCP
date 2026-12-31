@@ -65,7 +65,8 @@ class MemoryDocuments:
         """Save the case and one history entry together. The same ID is never added twice."""
         with self._guard:
             self.data.setdefault(key, {}).update(fields)
-            events = self.events.setdefault(key, [])
+            events = [e for e in self.events.get(key, []) if e.get("id") != "backfill"]
+            self.events[key] = events
             if all(saved.get("id") != event_id for saved in events):
                 events.append({**event, "id": event_id})
 

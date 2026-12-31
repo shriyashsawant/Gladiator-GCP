@@ -74,6 +74,7 @@ class FirestoreDocuments:
         batch = self.client.batch()
         batch.set(ref, fields, merge=list(fields))
         batch.set(ref.collection("history").document(event_id), event)
+        batch.delete(ref.collection("history").document("backfill"))
         batch.commit()
 
     def every(self, fields: list[str]) -> list[dict[str, Any]]:
