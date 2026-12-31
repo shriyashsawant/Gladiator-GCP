@@ -3,49 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/lib/api-client";
-import { ROLE_NAMES } from "../auth/session";
-import { HISTORY_ACTIONS, type HistoryEvent } from "../cases/history-labels";
-import { HistoryReason } from "../cases/history-reason";
-import { deadlineLabel } from "../cases/inbox-rules";
-
-// Display one decision. Reply text is not sent to the administrator.
-function HistoryEntry({ event }: { event: HistoryEvent }) {
-  return (
-    <li className="space-y-4 rounded-xl border border-slate-200 p-4 sm:p-5">
-      <header className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2">
-        <div className="min-w-0 [overflow-wrap:anywhere]">
-          <h3 className="font-semibold text-slate-900">
-            {HISTORY_ACTIONS[event.action] ?? event.action.replaceAll("_", " ")}
-          </h3>
-          <p className="mt-1 text-sm text-slate-600">
-            <span className="font-medium text-slate-800">{event.actor_id}</span>
-            {" · "}
-            {ROLE_NAMES[event.actor_role] ?? event.actor_role}
-          </p>
-        </div>
-        <time className="text-sm text-slate-600" dateTime={event.at}>{deadlineLabel(event.at)}</time>
-      </header>
-      <dl className="grid gap-x-6 gap-y-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
-        <div className="min-w-0 sm:col-span-2">
-          <dt className="font-medium text-slate-900">Reason</dt>
-          <dd className="mt-1"><HistoryReason event={event} /></dd>
-        </div>
-        {event.recommended_action && (
-          <div className="min-w-0">
-            <dt className="font-medium text-slate-900">Recommended action</dt>
-            <dd className="mt-1 text-slate-700 [overflow-wrap:anywhere]">{event.recommended_action.replaceAll("_", " ")}</dd>
-          </div>
-        )}
-        {event.chosen_action && (
-          <div className="min-w-0">
-            <dt className="font-medium text-slate-900">Chosen action</dt>
-            <dd className="mt-1 text-slate-700 [overflow-wrap:anywhere]">{event.chosen_action.replaceAll("_", " ")}</dd>
-          </div>
-        )}
-      </dl>
-    </li>
-  );
-}
+import { HistoryTable } from "../cases/history";
+import type { HistoryEvent } from "../cases/history-labels";
 
 // Load the review history of the case the administrator types in.
 export function CaseHistory({ token }: { token: string }) {
@@ -80,11 +39,7 @@ export function CaseHistory({ token }: { token: string }) {
       {caseId && history.isPending && <p role="status">Loading case history…</p>}
       {history.error && <p role="alert">{history.error.message}</p>}
       {history.isSuccess && events.length === 0 && <p>No history for this case yet.</p>}
-      {events.length > 0 && (
-        <ol className="space-y-3" aria-label="Case history entries">
-          {events.map((event, index) => <HistoryEntry key={`${caseId}/${event.at}/${index}`} event={event} />)}
-        </ol>
-      )}
+      {events.length > 0 && <HistoryTable events={events} />}
     </section>
   );
 }

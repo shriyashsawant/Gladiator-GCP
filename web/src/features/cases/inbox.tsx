@@ -3,7 +3,7 @@ import type { CasePage, InboxSort, InboxTab } from "./types";
 import { inboxTabs, sortNames, tabKeys } from "./types";
 import { deadlineLabel, pageCount } from "./inbox-rules";
 import { StatusBadge } from "./status-badge";
-import { ClassificationTags } from "./classification";
+import { PriorityBadge, SentBack, TypeLabel } from "./classification";
 
 type Props = {
   data: CasePage; tab: InboxTab; sort: InboxSort; onSort: (sort: InboxSort) => void;
@@ -14,6 +14,8 @@ type Props = {
 // Leaves out a first line that only repeats the subject, which is already shown above.
 const preview = ({ body, subject }: CasePage["items"][number]) =>
   body.startsWith(`${subject}\n`) ? body.slice(subject.length).trimStart() : body;
+
+const STRIPE = { HIGH: "border-l-rose-500", MEDIUM: "border-l-amber-400", LOW: "border-l-slate-300", NONE: "border-l-sky-300" };
 
 export function Inbox({ data, tab, sort, onSort, onTab, onPage, onReload, onOpen }: Props) {
   // The server sends a count only for the tabs this person has.
@@ -47,27 +49,36 @@ export function Inbox({ data, tab, sort, onSort, onTab, onPage, onReload, onOpen
         </div>
       </div>
       {!items.length && <p className="panel mt-4 text-center text-sm text-slate-500">No cases in this view.</p>}
-      {!!items.length && <ul className="mt-4 divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
-        {items.map((item) => (
-          <li key={item.case_id}>
-            <button onClick={() => onOpen(item.case_id)}
-              className="grid w-full gap-x-6 gap-y-1 px-4 py-3 text-left hover:bg-indigo-50 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <span className="truncate text-sm font-semibold">{item.subject}</span>
-              <span className="sm:justify-self-end"><StatusBadge status={item.status} /></span>
-              <span className="truncate text-sm text-slate-600">{preview(item)}</span>
-              <span className="text-xs font-semibold text-rose-700 sm:justify-self-end">
-                {item.act_by && `Act by ${deadlineLabel(item.act_by)}`}
-              </span>
-              <span className="sm:col-span-2"><ClassificationTags item={item} /></span>
-              <span className="flex flex-wrap gap-x-4 text-xs text-slate-500 sm:col-span-2">
-                <span>{item.sender}</span>
-                <span>Received {deadlineLabel(item.created_at)}</span>
-                {!!item.reasons.length && <span>{item.reasons.join(" · ")}</span>}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>}
+      {!!items.length && <div className="table-card mt-4 overflow-x-auto">
+        <table className="table">
+          <thead><tr>
+            <th>Case</th>
+            <th className="hidden md:table-cell">Type</th>
+            <th className="hidden md:table-cell">Priority</th>
+            <th>Status</th>
+            <th className="hidden lg:table-cell">Received</th>
+            <th className="hidden sm:table-cell">Act by</th>
+          </tr></thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.case_id} onClick={() => onOpen(item.case_id)} className="cursor-pointer hover:bg-slate-50">
+                <td className={`w-full max-w-0 border-l-4 ${STRIPE[item.priority ?? "NONE"]}`}>
+                  <button className="block w-full truncate text-left font-semibold hover:underline">{item.subject}</button>
+                  <span className="block truncate text-xs text-slate-500">{item.sender} · {preview(item)}</span>
+                  <SentBack item={item} />
+                </td>
+                <td className="hidden whitespace-nowrap md:table-cell"><TypeLabel item={item} /></td>
+                <td className="hidden md:table-cell"><PriorityBadge item={item} /></td>
+                <td><StatusBadge status={item.status} /></td>
+                <td className="hidden whitespace-nowrap text-xs text-slate-500 lg:table-cell">{deadlineLabel(item.created_at)}</td>
+                <td className="hidden whitespace-nowrap text-xs font-semibold text-rose-700 sm:table-cell">
+                  {item.act_by ? deadlineLabel(item.act_by) : <span className="text-slate-400">None</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>}
       {total > 0 && <nav aria-label="Inbox pages" className="mt-4 flex items-center justify-between gap-3">
         <button className="button-secondary" disabled={page === 1} onClick={() => onPage(page - 1)}>Previous</button>
         <p role="status" className="text-sm text-slate-600">Page {page} of {pages} · {total} {total === 1 ? "case" : "cases"}</p>

@@ -34,12 +34,12 @@ export default function Home() {
   const role = ROLE_NAMES[session.role];
   return (
     <>
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b-4 border-indigo-500 bg-slate-900 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-8">
           <h1 className="font-semibold">Email Dispute Desk</h1>
           <div className="flex items-center gap-4 text-sm">
-            <span className="text-slate-600">{session.userId} · {role}</span>
-            <button className="button-secondary"
+            <span className="text-slate-300">{session.userId} · {role}</span>
+            <button className="rounded-md border border-slate-600 px-3 py-1.5 font-medium hover:bg-slate-800"
               onClick={signOut}>Sign out</button>
           </div>
         </div>

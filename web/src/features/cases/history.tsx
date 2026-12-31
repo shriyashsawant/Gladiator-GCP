@@ -3,7 +3,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
-import type { Session } from "../auth/session";
+import { ROLE_NAMES, type Session } from "../auth/session";
 import { deadlineLabel } from "./inbox-rules";
 import { HISTORY_ACTIONS, type HistoryEvent } from "./history-labels";
 import { HistoryReason } from "./history-reason";
@@ -15,24 +15,33 @@ export function History({ caseId, session, changed }: { caseId: string; session:
     enabled: changed, // a new case has no history, so nothing is read
     retry: false,
   });
-  if (!data?.length) return null;
+  if (changed && !data) return <p className="panel text-sm text-slate-500">Loading history…</p>;
+  if (!data?.length) return <p className="panel text-sm text-slate-500">No history for this case yet.</p>;
+  return <HistoryTable events={data} />;
+}
+
+export function HistoryTable({ events }: { events: HistoryEvent[] }) {
   return (
-    <section className="panel">
-      <h3 className="heading">History</h3>
-      <ol className="mt-3 divide-y divide-slate-100 text-sm">
-        {data.map((event) => <li key={event.at} className="py-3 first:pt-0 last:pb-0">
-          <p className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="font-semibold">
-              {HISTORY_ACTIONS[event.action] ?? event.action}
-              {event.actor_id !== "system" && <span className="font-normal text-slate-600"> by {event.actor_id}</span>}
-            </span>
-            <span className="text-xs text-slate-500">{deadlineLabel(event.at)}</span>
-          </p>
-          <div className="mt-1"><HistoryReason event={event} /></div>
-          {event.action === "reject" && <p className="text-slate-600">Instead: {event.chosen_action}</p>}
-          {event.final_text && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 p-2">{event.final_text}</p>}
-        </li>)}
-      </ol>
-    </section>
+    <div className="table-card overflow-x-auto">
+      <table className="table" aria-label="Case history entries">
+        <thead><tr><th>When</th><th>What happened</th><th>Details</th></tr></thead>
+        <tbody>
+          {events.map((event) => <tr key={event.at}>
+            <td className="whitespace-nowrap text-xs text-slate-500">{deadlineLabel(event.at)}</td>
+            <td>
+              <span className="block font-semibold">{HISTORY_ACTIONS[event.action] ?? event.action}</span>
+              <span className="block text-xs text-slate-500">
+                {event.actor_id === "system" ? ROLE_NAMES.system : `${event.actor_id} · ${ROLE_NAMES[event.actor_role] ?? event.actor_role}`}
+              </span>
+            </td>
+            <td className="[overflow-wrap:anywhere]">
+              <HistoryReason event={event} />
+              {event.action === "reject" && <p className="text-slate-600">Instead: {event.chosen_action}</p>}
+              {event.final_text && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 p-2">{event.final_text}</p>}
+            </td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>
   );
 }
