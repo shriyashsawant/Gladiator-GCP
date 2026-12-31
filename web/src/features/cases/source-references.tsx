@@ -9,9 +9,9 @@ function Source({ id, excerpt, version, section, open = true }: {
   id: string; excerpt: string; version?: string; section?: string; open?: boolean;
 }) {
   return (
-    <li className="rounded-lg border border-slate-200 p-3">
+    <li className="border-t border-slate-100 pt-3">
       <details open={open}>
-        <summary className="cursor-pointer font-semibold">{id}</summary>
+        <summary className="cursor-pointer text-sm font-semibold">{id}</summary>
         {version && <p className="mt-1 text-xs text-slate-600">Version {version} · closest section: {section}</p>}
         <blockquote className="mt-3 whitespace-pre-wrap border-l-2 border-slate-300 pl-3 text-sm leading-6">
           {excerpt || "No passage provided."}

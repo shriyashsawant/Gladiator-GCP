@@ -19,41 +19,45 @@ export function Inbox({ data, tab, sort, onSort, onTab, onPage, onReload, onOpen
   const { page, items } = data;
   return (
     <section aria-label="Case inbox">
-      <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
-        <label className="flex items-center gap-2 text-sm font-medium">Sort by
-          <select className="rounded-lg border border-slate-300 bg-white px-3 py-2" value={sort}
-            onChange={(event) => onSort(event.target.value as InboxSort)}>
-            {Object.entries(sortNames).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-          </select>
-        </label>
-        <button className="button-secondary" onClick={onReload}>↻ Reload</button>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-300">
+        <div className="flex flex-wrap" aria-label="Inbox views">
+          {tabs.map((name) => (
+            <button key={name} aria-pressed={tab === name} onClick={() => onTab(name)}
+              className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium ${tab === name
+                ? "border-indigo-600 text-indigo-700"
+                : "border-transparent text-slate-600 hover:text-slate-900"}`}>
+              {name}
+              <span className={`ml-2 rounded px-1.5 py-0.5 text-xs tabular-nums ${tab === name
+                ? "bg-indigo-600 text-white" : "bg-slate-200 text-slate-700"}`}>{data.counts[tabKeys[name]]}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 pb-2">
+          <label className="flex items-center gap-2 text-sm text-slate-600">Sort by
+            <select className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900" value={sort}
+              onChange={(event) => onSort(event.target.value as InboxSort)}>
+              {Object.entries(sortNames).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+            </select>
+          </label>
+          <button className="button-secondary" onClick={onReload}>Reload</button>
+        </div>
       </div>
-      <div className="grid gap-3 sm:grid-flow-col sm:auto-cols-fr" aria-label="Inbox views">
-        {tabs.map((name) => (
-          <button key={name} aria-pressed={tab === name} onClick={() => onTab(name)}
-            className={`rounded-2xl border p-4 text-left shadow-sm ${tab === name
-              ? "border-indigo-600 bg-indigo-600 text-white"
-              : "border-slate-200 bg-white hover:border-indigo-300"}`}>
-            <span className="block text-3xl font-semibold">{data.counts[tabKeys[name]]}</span>
-            <span className="mt-1 block text-sm font-medium opacity-80">{name}</span>
-          </button>
-        ))}
-      </div>
-      {!items.length && <p className="panel mt-4 text-center text-slate-500">No cases in this view.</p>}
-      {!!items.length && <ul className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {!items.length && <p className="panel mt-4 text-center text-sm text-slate-500">No cases in this view.</p>}
+      {!!items.length && <ul className="mt-4 divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
         {items.map((item) => (
           <li key={item.case_id}>
-            <button onClick={() => onOpen(item.case_id)} className="block w-full px-6 py-4 text-left hover:bg-indigo-50/50">
-              <span className="flex items-center justify-between gap-3">
-                <span className="truncate font-semibold">{item.subject}</span>
-                <StatusBadge status={item.status} />
+            <button onClick={() => onOpen(item.case_id)}
+              className="grid w-full gap-x-6 gap-y-1 px-4 py-3 text-left hover:bg-indigo-50 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <span className="truncate text-sm font-semibold">{item.subject}</span>
+              <span className="sm:justify-self-end"><StatusBadge status={item.status} /></span>
+              <span className="truncate text-sm text-slate-600">{item.body.replace(item.subject, "").replace(/^[\s.]+/, "")}</span>
+              <span className="text-xs font-semibold text-rose-700 sm:justify-self-end">
+                {item.act_by && `Act by ${deadlineLabel(item.act_by)}`}
               </span>
-              <span className="mt-2 block"><ClassificationTags item={item} /></span>
-              <span className="mt-2 block truncate text-sm text-slate-600">{item.body.replace(item.subject, "").trim()}</span>
-              <span className="mt-2 flex flex-wrap gap-x-4 text-xs text-slate-500">
+              <span className="sm:col-span-2"><ClassificationTags item={item} /></span>
+              <span className="flex flex-wrap gap-x-4 text-xs text-slate-500 sm:col-span-2">
                 <span>{item.sender}</span>
                 <span>Received {deadlineLabel(item.created_at)}</span>
-                {item.act_by && <span className="font-semibold text-rose-700">Act by {deadlineLabel(item.act_by)}</span>}
                 {!!item.reasons.length && <span>{item.reasons.join(" · ")}</span>}
               </span>
             </button>
