@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from app.core.identity import Role, User, require
 from app.modules.cases import files, review, service
-from app.modules.cases.schemas import Case, CasePage, HistoryEvent, Restore, Tab
+from app.modules.cases.schemas import Case, CasePage, HistoryEvent, Restore, Sort, Tab
 from app.modules.cases.views import CaseDetail
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
@@ -23,9 +23,10 @@ def admin_history(case_id: str, user: User = Depends(require(Role.ADMIN))) -> li
 def list_cases(
     tab: Tab = Tab.ACT_NOW,
     page: int = Query(1, ge=1),
+    sort: Sort = Sort.ACT_BY,
     user: User = Depends(require(Role.AGENT, Role.OFFICER)),
 ) -> CasePage:
-    return service.list_cases(user, tab, page)
+    return service.list_cases(user, tab, page, sort)
 
 
 @router.get("/search", response_model=list[Case])  # before /{case_id}, or it is read as an ID

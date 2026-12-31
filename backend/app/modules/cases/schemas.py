@@ -22,6 +22,12 @@ class Tab(StrEnum):
     WITH_OFFICER = "with_officer"  # the agent can look, not decide
 
 
+class Sort(StrEnum):
+    ACT_BY = "act_by"  # nearest deadline first; cases without one come last
+    NEWEST = "newest"
+    OLDEST = "oldest"
+
+
 # Which statuses each inbox tab shows.
 TAB_STATUSES = {
     Tab.ACT_NOW: (CaseStatus.RECEIVED, CaseStatus.READY_FOR_REVIEW, CaseStatus.ESCALATE),
@@ -67,9 +73,10 @@ class Case(NewCase):
 
 
 class CasePage(BaseModel):
-    items: list[Case]  # at most PAGE_SIZE, nearest deadline first
+    items: list[Case]  # at most PAGE_SIZE, in the order asked for
     counts: dict[Tab, int]  # how many cases each tab holds
     page: int
+    new_ids: list[str] = []  # Act now only: every unread email, on all pages
 
 
 class Decision(StrEnum):

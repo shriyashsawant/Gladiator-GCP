@@ -46,12 +46,10 @@ class FirestoreDocuments:
         return result
 
     def cases(
-        self, fields: list[str], holder: str | None, statuses: list[str], skip: int, limit: int
+        self, fields: list[str], holder: str | None, statuses: list[str]
     ) -> list[dict[str, Any]]:
-        # Reads only this page (and, for later pages, the cases skipped over).
-        query = self._matching(holder, statuses).order_by("act_by")
-        page = query.select(fields).offset(skip).limit(limit)  # leaves out the large checkpoint
-        return [document.to_dict() or {} for document in page.stream()]
+        query = self._matching(holder, statuses).select(fields)  # leaves out the large checkpoint
+        return [document.to_dict() or {} for document in query.stream()]
 
     def count(self, holder: str | None, statuses: list[str]) -> int:
         # Firestore counts from its index: one read for up to 1,000 cases.
@@ -78,8 +76,8 @@ class FirestoreDocuments:
         batch.set(ref.collection("history").document(event_id), event)
         batch.commit()
 
-    def ids(self) -> list[str]:
-        return [document.id for document in self.collection.select([]).stream()]
+    def every(self, fields: list[str]) -> list[dict[str, Any]]:
+        return [document.to_dict() or {} for document in self.collection.select(fields).stream()]
 
     def decide(self, key: str, version: int, fields: dict[str, Any], event: dict[str, Any]) -> bool:
         from google.cloud import firestore

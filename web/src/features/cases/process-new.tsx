@@ -1,4 +1,4 @@
-// One button to read and classify all the new emails on the page.
+// One button to read and classify every new email, on all pages.
 "use client";
 
 import { useState } from "react";
@@ -26,7 +26,7 @@ export function ProcessNew({ token, ids, onDone }: Props) {
   }
 
   if (running) return <p role="status" className="text-sm font-medium text-indigo-700">
-    Processing {running.now} of {running.of}…
+    Processing {running.now} of {running.of}… keep this page open
   </p>;
   if (!ids.length) return null;
   return <button className="button-primary" onClick={() => void start()}>

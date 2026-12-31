@@ -1,4 +1,4 @@
-// Find a case by the last characters of its ID.
+// Find a case by the end of its order number or case ID.
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
@@ -22,15 +22,16 @@ export function CaseSearch({ session, onOpen }: { session: Session; onOpen: (id:
       <form className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => { event.preventDefault(); setEnding(typed.trim()); }}>
         <label className="block max-w-sm grow">
-          <span className="text-sm font-medium">Find a case by the end of its ID</span>
-          <input className="field" value={typed} placeholder="Last 3 or more characters" autoComplete="off"
+          <span className="text-sm font-medium">Find a case by order number or case ID</span>
+          <input className="field" value={typed} placeholder="Last 3 or more digits, for example 123" autoComplete="off"
             required minLength={3} maxLength={20} pattern="[A-Za-z0-9\-]+"
             onChange={(event) => { setTyped(event.target.value); if (!event.target.value) setEnding(""); }} />
         </label>
         <button className="button-primary" type="submit">Find</button>
       </form>
+      {found.isFetching && <p role="status" className="text-sm text-slate-600">Searching…</p>}
       {found.error && <p role="alert">{found.error.message}</p>}
-      {found.data?.length === 0 && <p role="status" className="text-sm text-slate-600">No case you can open ends in “{ending}”.</p>}
+      {found.data?.length === 0 && <p role="status" className="text-sm text-slate-600">No case you can open has an order number or ID ending in “{ending}”.</p>}
       {!!found.data?.length && <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
         {found.data.map((item) => <li key={item.case_id}>
           <button onClick={() => onOpen(item.case_id)} className="flex w-full items-center justify-between gap-3 px-6 py-3 text-left hover:bg-indigo-50/50">
