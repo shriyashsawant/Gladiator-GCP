@@ -63,10 +63,8 @@ def process(case_id: str, user: User) -> Recommendation:
         try:
             state = graph.invoke(start, _thread(case_id), durability="sync")
         except Exception as error:
-            # Rejected requests and unfinished stories are not failed processing runs.
-            failed = not isinstance(error, AppError) or (
-                error.http_status >= 500 and error.http_status != 501
-            )
+            # A rejected request is not a failed processing run.
+            failed = not isinstance(error, AppError) or error.http_status >= 500
             saver.write(case_id, {"processing_failed": failed})
             raise
         result: Recommendation = state["recommendation"]

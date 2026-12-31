@@ -3,34 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/lib/api-client";
+import { ROLE_NAMES } from "../auth/session";
+import { HISTORY_ACTIONS, type HistoryEvent } from "../cases/history-labels";
 import { deadlineLabel } from "../cases/inbox-rules";
-
-type HistoryEvent = {
-  actor_id: string;
-  actor_role: string;
-  action: string;
-  reason: string;
-  at: string;
-  recommended_action: string | null;
-  chosen_action: string | null;
-};
-
-const HISTORY_ACTIONS: Record<string, string> = {
-  approve: "Approved",
-  edit: "Edited and approved",
-  reject: "Rejected",
-  escalate: "Escalated to the dispute officer",
-  send_back: "Sent back to the support agent",
-  restore: "Restored",
-  processed: "Processed by the AI",
-};
-
-const ACTOR_ROLES: Record<string, string> = {
-  customer_support_agent: "Support agent",
-  dispute_resolution_officer: "Dispute officer",
-  administrator: "Administrator",
-  system: "Automatic",
-};
 
 // Display one decision. Reply text is not sent to the administrator.
 function HistoryEntry({ event }: { event: HistoryEvent }) {
@@ -44,7 +19,7 @@ function HistoryEntry({ event }: { event: HistoryEvent }) {
           <p className="mt-1 text-sm text-slate-600">
             <span className="font-medium text-slate-800">{event.actor_id}</span>
             {" · "}
-            {ACTOR_ROLES[event.actor_role] ?? event.actor_role.replaceAll("_", " ")}
+            {ROLE_NAMES[event.actor_role] ?? event.actor_role}
           </p>
         </div>
         <time className="text-sm text-slate-600" dateTime={event.at}>{deadlineLabel(event.at)}</time>

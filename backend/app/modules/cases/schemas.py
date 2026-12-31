@@ -7,20 +7,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.identity import Role
-
-
-class CaseStatus(StrEnum):
-    RECEIVED = "RECEIVED"
-    NEEDS_INFORMATION = "NEEDS_INFORMATION"
-    ESCALATE = "ESCALATE"
-    READY_FOR_REVIEW = "READY_FOR_REVIEW"
-    SUPPRESSED = "SUPPRESSED"
-    APPROVED = "APPROVED"
-    REJECTED = "REJECTED"
-
-
-DECIDED = (CaseStatus.APPROVED, CaseStatus.REJECTED)  # finished: nothing may change them
-
+from app.core.status import DECIDED as DECIDED
+from app.core.status import CaseStatus as CaseStatus
 
 # The demo has one officer. A case assigned to nobody is with the support agent.
 OFFICER = "officer"
@@ -32,6 +20,12 @@ class Tab(StrEnum):
     NO_REPLY = "no_reply"
     CLOSED = "closed"
     WITH_OFFICER = "with_officer"  # the agent can look, not decide
+
+
+class Sort(StrEnum):
+    ACT_BY = "act_by"  # nearest deadline first; cases without one come last
+    NEWEST = "newest"
+    OLDEST = "oldest"
 
 
 # Which statuses each inbox tab shows.
@@ -79,9 +73,10 @@ class Case(NewCase):
 
 
 class CasePage(BaseModel):
-    items: list[Case]  # at most PAGE_SIZE, nearest deadline first
+    items: list[Case]  # at most PAGE_SIZE, in the order asked for
     counts: dict[Tab, int]  # how many cases each tab holds
     page: int
+    new_ids: list[str] = []  # Act now only: every unread email, on all pages
 
 
 class Decision(StrEnum):

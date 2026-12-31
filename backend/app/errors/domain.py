@@ -1,4 +1,4 @@
-"""The application's own error, and the one for a step not built yet."""
+"""The application's own errors."""
 
 from app.errors.codes import ErrorCode
 
@@ -16,7 +16,3 @@ class AppError(Exception):
         self.message = message
         self.http_status = http_status
         self.retryable = retryable
-
-
-def not_built(story: str) -> AppError:
-    return AppError(ErrorCode.NOT_IMPLEMENTED, f"{story} is not built yet.", 501)

@@ -1,11 +1,10 @@
 """Case files: Cloud Storage when a bucket is set, otherwise a local folder."""
 
 import re
-from functools import lru_cache
 from pathlib import Path
-from typing import Any
 
 from app.core.settings import get_settings
+from app.core.storage import bucket
 from app.errors.codes import ErrorCode
 from app.errors.domain import AppError
 
@@ -35,14 +34,6 @@ def path_of(case_id: str, name: str) -> str:
 
 def content_type(name: str) -> str:
     return TYPES[Path(name).suffix.lower()]
-
-
-@lru_cache
-def bucket() -> Any:
-    """One client for the life of the app."""
-    from google.cloud import storage  # type: ignore[attr-defined]
-
-    return storage.Client().bucket(get_settings().bucket)
 
 
 def save(case_id: str, name: str, data: bytes) -> str:

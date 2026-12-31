@@ -28,3 +28,19 @@ test("emails are processed one by one, and three failures in a row stop it", asy
   assert.deepEqual(seen, ["a", "b", "c", "d", "e"]);
   assert.deepEqual(await run(["a", "b", "c"]), { done: 0, failed: 3, left: 2 });
 });
+
+test("a server error is tried once more after a pause, a refused request is not", async () => {
+  let calls = 0, waits = 0;
+  const run = (status, failures) => {
+    calls = 0; waits = 0;
+    return processEach(["a"], async () => {
+      calls += 1;
+      if (calls <= failures) throw Object.assign(new Error("no"), { status });
+    }, () => {}, async () => { waits += 1; });
+  };
+  assert.deepEqual(await run(500, 1), { done: 1, failed: 0, left: 0 });
+  assert.deepEqual([calls, waits], [2, 1]);
+  assert.deepEqual(await run(500, 2), { done: 0, failed: 1, left: 0 });
+  assert.deepEqual(await run(409, 1), { done: 0, failed: 1, left: 0 });
+  assert.deepEqual([calls, waits], [1, 0]);
+});

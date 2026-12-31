@@ -1,5 +1,6 @@
 // The words shown for a case: what kind of email it is, and how far it has got.
 import type { CaseRecord } from "./types";
+import { isClosed } from "./case-actions";
 
 const CATEGORY = { DISPUTE: "Dispute", GENERAL_QUERY: "General query", NON_ACTIONABLE: "No reply needed" };
 
@@ -13,7 +14,7 @@ export function categoryLabel(item: CaseRecord): string {
 export type Step = { name: string; state: "done" | "now" | "later" | "problem" };
 
 export function progressSteps(item: CaseRecord): Step[] {
-  const closed = ["APPROVED", "REJECTED", "SUPPRESSED"].includes(item.status);
+  const closed = isClosed(item);
   const reviewing = item.status === "READY_FOR_REVIEW" || item.status === "ESCALATE";
   const names = ["Received", "Read and classified", "Review", "Closed"];
   // The step the case is on now. A closed case has finished all of them.

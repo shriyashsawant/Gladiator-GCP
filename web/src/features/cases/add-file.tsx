@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { Session } from "../auth/session";
 import type { CaseRecord } from "./types";
+import { isDecided } from "./case-actions";
 
 export function AddFile({ item, session }: { item: CaseRecord; session: Session }) {
   const client = useQueryClient();
@@ -19,7 +20,7 @@ export function AddFile({ item, session }: { item: CaseRecord; session: Session 
   // Only whoever holds an undecided case may add to it. The server checks this too.
   const officer = session.role === "dispute_resolution_officer";
   const mine = officer ? item.assigned_to === session.userId : !item.assigned_to;
-  if (!mine || item.status === "APPROVED" || item.status === "REJECTED") return null;
+  if (!mine || isDecided(item)) return null;
   return (
     <label className="mt-4 block text-sm">
       <span className="font-medium">{add.isPending ? "Adding…" : "Add a file (the case must then be processed again)"}</span>

@@ -70,8 +70,8 @@ batch as the finished case (`workflow/audit.py`). It does not record arrivals, f
 index rebuilds; the request logs show those calls.
 
 ### Finding a case
-`GET /api/cases/search?ending=3fa` returns the cases whose ID ends that way and that the person may
-open. Firestore cannot search by the end of an ID, so this reads every case ID once.
+`GET /api/cases/search?ending=123` returns the cases that the person may open whose order number or
+case ID ends that way. Firestore cannot search by an ending, so this reads every case once.
 
 ### Read and write
 ```python
@@ -90,10 +90,10 @@ from google.cloud import firestore
 db = firestore.Client()
 cases = db.collection("cases")
 
-# inbox: one page of one tab, without the checkpoint, nearest deadline first (unread ones first)
+# inbox: the open tab is read without the checkpoint; the app sorts it and shows 10
 waiting = cases.where(filter=firestore.FieldFilter("status", "in", ["RECEIVED", "ESCALATE"]))
-page = waiting.order_by("act_by").offset(0).limit(20).select(["case_id", "subject", "act_by"])
-total = waiting.count().get()[0][0].value      # for the number on the tab, about one read
+open_tab = waiting.select(["case_id", "subject", "act_by", "created_at"]).stream()
+total = waiting.count().get()[0][0].value      # for the number on another tab, about one read
 
 @firestore.transactional
 def decide(transaction, ref, expected_version):
@@ -302,21 +302,13 @@ little to a full template and invented facts to fill a gap.
 | Service account | `roles/datastore.user`, `roles/storage.objectUser` (on the bucket), `roles/aiplatform.user`, `roles/secretmanager.secretAccessor` |
 | Secrets | `JWT_SECRET`, `AGENT_PASSWORD`, `OFFICER_PASSWORD`, `ADMIN_PASSWORD` |
 | Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 2**, **request timeout 120s** (the case lock lasts longer), 2 GiB memory to start |
-| Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `EVENTS_AUDIENCE`, `EVENTS_SERVICE_ACCOUNT` |
+| Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `BEHIND_GATEWAY=true` |
 | Access | Two services from the same image, below: a public gateway and a private backend |
-| Firestore indexes | `status` + `act_by` (agent inbox) and `assigned_to` + `status` + `act_by` (officer inbox); turn off indexing for the `checkpoint` field |
+| Firestore indexes | None needed: the inbox filters but does not order. Turn off indexing for the `checkpoint` field |
 
 Also turn off indexing for `body`: it is long and never searched.
 
 The admin Case history view reads `cases/{id}/history` for the selected case. It shows who did what and why, without the reply text.
-
-The officer's index, once per project:
-```bash
-gcloud firestore indexes composite create --collection-group=cases \
-  --field-config=field-path=assigned_to,order=ascending \
-  --field-config=field-path=status,order=ascending \
-  --field-config=field-path=act_by,order=ascending
-```
 
 ### Public gateway, private backend
 
@@ -366,31 +358,10 @@ demo day, set minimum instances to 1 so the first request is not slow.
 **New mail: no trigger.** Every email arrives through our API, so it stores the file and calls
 `process(case_id)` itself.
 
-**SOP files: Eventarc and a separate SOP service.** Same image as the API, second Cloud Run service.
-```text
-upload to sops/ -> Eventarc -> SOP service: retrieval.reindex() -> index_file.publish()
-                                       writes gs://<bucket>/sop-index/index.json
-API: index_file.latest() -> a new version? rebuild its Chroma collections
-```
-- Built: `app/sop_service.py`, the event route, and `retrieval/index_file.py` (publish and latest).
-  Vanik writes `reindex()` (read `sops/`, split, publish) and the loading in `search()`:
-```python
-found = index_file.latest()                       # (version, index) or None
-collection = chromadb.PersistentClient(path=chroma_path).create_collection(name, metadata={"hnsw:space": "cosine"})
-i = found[1]
-collection.add(ids=i["ids"], documents=i["texts"], metadatas=i["metadatas"], embeddings=i["vectors"])
-```
-  Use a new `name` for each version. Before anything is published, call `reindex()` once.
-- Deploy the SOP service: same image, command `uvicorn app.sop_service:app --host 0.0.0.0 --port 8080`,
-  max instances 1, its own service account (`roles/storage.objectUser` on the bucket,
-  `roles/aiplatform.user`), and the same `GCP_PROJECT_ID`, `BUCKET` and `JWT_SECRET` settings, plus
-  `EVENTS_AUDIENCE` (its URL) and `EVENTS_SERVICE_ACCOUNT`.
-- Allow public requests on it: the app checks Google's signature itself. (With Cloud Run's own
-  sign-in check on, the token reaching the app has its signature removed and the check fails.)
-- Console: enable Eventarc and Pub/Sub; create a trigger on the bucket for "object finalized" to the
-  SOP service, path `/api/events/sops`; give the trigger's account `roles/eventarc.eventReceiver`, and
-  the Cloud Storage service agent `roles/pubsub.publisher`. Events can arrive twice; publishing twice
-  is harmless. **Not yet deployed or tested**; check the token audience on the first real event.
+**Changed rule files: no trigger.** After changing an SOP, policy or past case, the administrator
+presses **Rebuild search index**. `retrieval.reindex()` publishes `sop-index/index.json`, and the API
+looks for a newer one at most once a minute. Actions come from `dataset/rules/sop_rules.json` in the
+deployed code, so a change to them needs a release.
 
 ## 9. Person by person
 The chain: Om (files) -> Pankaj (text, facts) -> Vanik (rules) -> Shriyash (action) -> Faizan (reply,

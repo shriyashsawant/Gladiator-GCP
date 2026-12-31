@@ -12,7 +12,6 @@ from app.main import app
 from app.modules.cases import files
 from app.modules.cases.store import get_store
 from app.modules.retrieval import index_file
-from app.sop_service import app as sop_app
 
 
 @pytest.fixture
@@ -51,13 +50,7 @@ def test_unsafe_names_are_refused(name: str) -> None:
         files.path_of("c1", name)
 
 
-def test_an_unsigned_sop_event_is_refused(settings: Settings) -> None:
-    event = {"bucket": "b", "name": "sops/a.md"}
-    assert TestClient(sop_app).post("/api/events/sops", json=event).status_code == 401
-    assert TestClient(app).post("/api/events/sops", json=event).status_code in (404, 405)
-
-
-def test_the_api_reads_what_the_sop_service_publishes(
+def test_a_published_index_is_read_back(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Fake:

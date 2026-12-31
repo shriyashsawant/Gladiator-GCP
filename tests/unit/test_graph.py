@@ -4,7 +4,8 @@ from typing import Any
 import pytest
 
 from app.core.identity import Role, User
-from app.errors.domain import AppError, not_built
+from app.errors.codes import ErrorCode
+from app.errors.domain import AppError
 from app.modules.cases import review as cases
 from app.modules.cases.schemas import CaseStatus, Decision, Review
 from app.modules.cases.store import MemoryDocuments
@@ -270,7 +271,7 @@ def test_temporary_errors_are_tried_three_times(
 
 
 def test_our_own_errors_are_not_retried() -> None:
-    assert not is_temporary(not_built("EDM-05"))
+    assert not is_temporary(AppError(ErrorCode.NOT_FOUND, "No such case.", 404))
 
 
 def test_a_second_run_of_the_same_case_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -375,19 +376,6 @@ def test_an_assigned_officer_can_process_their_dispute(monkeypatch: pytest.Monke
     documents.data["c1"]["assigned_to"] = "officer"
     assert service.process("c1", OFFICER).status == CaseStatus.READY_FOR_REVIEW
     assert documents.data["c1"]["assigned_to"] == "officer"
-
-
-def test_an_unfinished_story_is_not_a_processing_failure(monkeypatch: pytest.MonkeyPatch) -> None:
-    documents = general(monkeypatch)
-
-    def not_ready(*_: object, **__: object) -> None:
-        raise not_built("EDM-05")
-
-    monkeypatch.setattr(triage, "analyze", not_ready)
-    with pytest.raises(AppError) as error:
-        service.process("c1", AGENT)
-    assert error.value.http_status == 501
-    assert documents.data["c1"]["processing_failed"] is False
 
 
 def test_new_evidence_clears_the_failed_run_marker(monkeypatch: pytest.MonkeyPatch) -> None:

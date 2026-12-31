@@ -12,6 +12,8 @@ export async function api<T>(path: string, token: string | null, init: RequestIn
     throw new ApiError("The API is unavailable. Please try again later.", response.status);
   }
   const body = await response.json();
+  // The server no longer accepts the saved sign-in: the page signs the person out.
+  if (response.status === 401 && token) globalThis.dispatchEvent?.(new Event("signed-out"));
   if (!response.ok) throw new ApiError(body.message ?? "Request failed", response.status);
   return body as T;
 }

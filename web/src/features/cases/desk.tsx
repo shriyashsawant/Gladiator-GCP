@@ -12,7 +12,8 @@ import { useDesk } from "./use-desk";
 
 export function Desk({ session }: { session: Session }) {
   const {
-    list, detail, action, selected, tab, showTab, setPage, reload, notice, open, submitted, processed,
+    list, detail, action, selected, tab, showTab, sort, sortBy, setPage, reload, notice, open, submitted,
+    processed,
   } = useDesk(session);
 
   // ---- What is on screen ----
@@ -31,9 +32,7 @@ export function Desk({ session }: { session: Session }) {
           </p>
         </div>
         {!officer && <div className="flex flex-wrap items-center gap-3">
-          <ProcessNew token={session.token} onDone={processed} ids={tab === "Act now"
-            ? (list.data?.items ?? []).filter((item) => item.status === "RECEIVED").map((item) => item.case_id)
-            : []} />
+          <ProcessNew token={session.token} onDone={processed} ids={tab === "Act now" ? list.data?.new_ids ?? [] : []} />
           <EmailIntake token={session.token} onDone={submitted} />
         </div>}
       </div>
@@ -54,8 +53,8 @@ export function Desk({ session }: { session: Session }) {
 
       {!selected && <CaseSearch session={session} onOpen={open} />}
 
-      {!selected && list.data && <Inbox data={list.data} tab={tab}
-        onTab={showTab} onPage={setPage} onReload={reload} onOpen={open} />}
+      {!selected && list.data && <Inbox data={list.data} tab={tab} sort={sort}
+        onSort={sortBy} onTab={showTab} onPage={setPage} onReload={reload} onOpen={open} />}
       {selected && detail.data && <CaseDetail
         key={selected}
         item={detail.data}

@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Session } from "../auth/session";
 import type { CaseRecord, Review } from "./types";
 import { reviewOptions } from "./case-actions";
+import { readable } from "./case-labels";
 
 type Props = { item: CaseRecord; session: Session; pending: boolean; onReview: (review: Review) => void };
 
@@ -12,8 +13,6 @@ const WRITER = {
   template: "approved template",
   fallback: "no suitable wording, please write it",
 };
-
-const readable = (code: string) => code.charAt(0).toUpperCase() + code.slice(1).replaceAll("_", " ");
 
 export function DecisionPanel({ item, session, pending, onReview }: Props) {
   const draft = item.draft?.draft_text ?? "";
@@ -32,10 +31,8 @@ export function DecisionPanel({ item, session, pending, onReview }: Props) {
       <p className="mt-1 text-sm text-slate-600">{item.recommendation?.reason}</p>
       {!!item.recommendation?.evidence?.length && <div className="mt-3">
         <p className="text-sm font-medium">Check before deciding</p>
-        <ul className="mt-1 space-y-1 text-sm">
-          {item.recommendation.evidence.map((name) => <li key={name}>
-            <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" />{name}</label>
-          </li>)}
+        <ul className="mt-1 list-inside list-disc space-y-1 text-sm">
+          {item.recommendation.evidence.map((name) => <li key={name}>{name}</li>)}
         </ul>
       </div>}
 
