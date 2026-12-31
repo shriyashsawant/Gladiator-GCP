@@ -37,7 +37,7 @@ function PolicyBlock({ policies }: { policies: Reference[] }) {
     <section className="panel" aria-labelledby="policy-references">
       <h3 id="policy-references" className="heading">Customer policies</h3>
       {!policies.length ? <Empty>No policy passages available.</Empty> :
-        <ul className="mt-3 space-y-3">{policies.map((policy) => <Source key={policy.doc_id}
+        <ul className="mt-3 space-y-3">{policies.map((policy) => <Source open={false} key={policy.doc_id}
           id={policy.doc_id} excerpt={policy.excerpt} />)}</ul>}
     </section>
   );
@@ -49,7 +49,7 @@ function PastCasesBlock({ history }: { history: Reference[] }) {
       <h3 id="past-case-references" className="heading">Similar past cases</h3>
       <p className="mt-1 text-xs font-medium text-amber-800">For information only. Past cases do not set policy or decide this case.</p>
       {!history.length ? <Empty>No similar past cases available.</Empty> :
-        <ul className="mt-3 space-y-3">{history.map((item) => <Source key={item.doc_id}
+        <ul className="mt-3 space-y-3">{history.map((item) => <Source open={false} key={item.doc_id}
           id={item.doc_id} excerpt={item.excerpt} />)}</ul>}
     </section>
   );

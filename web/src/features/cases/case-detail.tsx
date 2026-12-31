@@ -12,12 +12,15 @@ import { Attachment } from "./attachment";
 import { AddFile } from "./add-file";
 import { StatusBadge } from "./status-badge";
 import { SourceReferences } from "./source-references";
-import { ClassificationPanel, ClassificationTags } from "./classification";
+import { ClassificationPanel, PriorityBadge, SentBack, TypeLabel } from "./classification";
 import { Progress } from "./progress";
 
 // Reasons mention files by their stored name. Show the name the customer used.
 const withRealNames = (text: string, names: Record<string, string> = {}) =>
   Object.entries(names).reduce((done, [stored, real]) => done.replaceAll(stored, real), text);
+
+const VIEWS = ["Email and files", "Rules and past cases", "History"] as const;
+type View = (typeof VIEWS)[number];
 
 type Props = {
   item: CaseRecord; session: Session; failed: boolean; pending: boolean;
@@ -28,6 +31,7 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
   const [reason, setReason] = useState("");
   const attachments = [...new Set([...item.files, ...item.image_refs])];
   const extractedAttachments = item.extracted_attachments ?? [];
+  const [view, setView] = useState<View>("Email and files");
   const facts = [
     ["Case", item.case_id],
     ["Received", deadlineLabel(item.created_at)],
@@ -43,9 +47,19 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
           <div className="min-w-0">
             <h2 className="text-xl font-semibold text-balance">{item.subject}</h2>
             <p className="mt-1 break-all text-sm text-slate-600">{item.sender}</p>
-            <div className="mt-2"><ClassificationTags item={item} /></div>
+            <SentBack item={item} />
           </div>
           <StatusBadge status={item.status} />
+        </div>
+        <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <table className="table">
+            <thead><tr><th>Type</th><th>Priority</th>{facts.map(([label]) => <th key={label}>{label}</th>)}</tr></thead>
+            <tbody><tr>
+              <td><TypeLabel item={item} /></td>
+              <td><PriorityBadge item={item} /></td>
+              {facts.map(([label, value]) => <td key={label} className={label === "Why" ? "" : "whitespace-nowrap"}>{value}</td>)}
+            </tr></tbody>
+          </table>
         </div>
         <Progress item={item} />
       </div>
@@ -53,9 +67,18 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="min-w-0 space-y-4">
           <ClassificationPanel item={item} />
-          <div className="panel">
-            <h3 className="heading">Email <span className="font-normal text-slate-500">· private numbers hidden</span></h3>
-            <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7">{item.body || "Cleaned text is not available yet."}</p>
+          <div className="flex flex-wrap border-b border-slate-300" aria-label="Case views">
+            {VIEWS.map((name) => <button key={name} aria-pressed={view === name} onClick={() => setView(name)}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${view === name
+                ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-900"}`}>
+              {name}
+            </button>)}
+          </div>
+          {/* Hidden, not removed, so a file being added or opened is not interrupted. */}
+          <div className={view === "Email and files" ? "space-y-4" : "hidden"}>
+            <div className="panel">
+              <h3 className="heading">Email <span className="font-normal text-slate-500">· private numbers hidden</span></h3>
+              <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7">{item.body || "Cleaned text is not available yet."}</p>
           </div>
           {extractedAttachments.length > 0 && <section className="panel">
             <h3 className="heading">Text in attachments <span className="font-normal text-slate-500">· private numbers hidden</span></h3>
@@ -78,9 +101,26 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
               </li>)}
             </ol>
           </section>}
-          <History caseId={item.case_id} session={session}
-            changed={item.version > 1 || item.status !== "RECEIVED"} />
-          <SourceReferences item={item} />
+          <div className="panel">
+            <h3 className="heading">Original files <span className="font-normal text-slate-500">· not masked</span></h3>
+            {!attachments.length && <p className="mt-3 text-sm">No attachments available.</p>}
+            <ul className="mt-3 space-y-2">{attachments.map((path) => (
+              <Attachment key={path} caseId={item.case_id} path={path} image={item.image_refs.includes(path)}
+                label={item.file_names?.[path.split("/").pop() ?? ""]}
+                token={session.token} />
+            ))}</ul>
+            {!!item.skipped_files.length && <p className="mt-3 text-sm text-slate-600">Not retained: {item.skipped_files.join(", ")}</p>}
+            <AddFile item={item} session={session} />
+          </div>
+          </div>
+          <div className={view === "Rules and past cases" ? "" : "hidden"}>
+            <SourceReferences item={item} />
+            {!item.sops && <p className="panel text-sm text-slate-500">Rules are searched when the case is processed.</p>}
+          </div>
+          <div className={view === "History" ? "" : "hidden"}>
+            <History caseId={item.case_id} session={session}
+              changed={item.version > 1 || item.status !== "RECEIVED"} />
+          </div>
         </div>
 
         {/* First on a narrow screen, so the decision is not below everything. */}
@@ -105,25 +145,6 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
               </form>
             ) : <p className="mt-3 text-sm">A support agent can restore this case.</p>}
           </div>}
-
-          <dl className="panel grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
-            {facts.map(([label, value]) => <div key={label} className="contents">
-              <dt className="text-slate-500">{label}</dt>
-              <dd className="break-words">{value}</dd>
-            </div>)}
-          </dl>
-
-          <div className="panel">
-            <h3 className="heading">Original files <span className="font-normal text-slate-500">· not masked</span></h3>
-            {!attachments.length && <p className="mt-3 text-sm">No attachments available.</p>}
-            <ul className="mt-3 space-y-2">{attachments.map((path) => (
-              <Attachment key={path} caseId={item.case_id} path={path} image={item.image_refs.includes(path)}
-                label={item.file_names?.[path.split("/").pop() ?? ""]}
-                token={session.token} />
-            ))}</ul>
-            {!!item.skipped_files.length && <p className="mt-3 text-sm text-slate-600">Not retained: {item.skipped_files.join(", ")}</p>}
-            <AddFile item={item} session={session} />
-          </div>
         </aside>
       </div>
     </section>
