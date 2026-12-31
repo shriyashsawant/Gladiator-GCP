@@ -9,7 +9,7 @@ from app.core.identity import Role, User, issue_token
 from app.core.settings import get_settings
 from app.main import app
 from app.modules.cases import files
-from app.modules.cases.store import get_store
+from app.modules.cases.store import MemoryDocuments, get_store
 
 
 @pytest.fixture
@@ -98,3 +98,13 @@ def test_original_image_requires_a_signed_in_authorized_reviewer(client: TestCli
     assert client.get(url, headers=by("other", Role.OFFICER)).status_code == 403
     result = client.get(url, headers=by("officer", Role.OFFICER))
     assert result.status_code == 200 and result.content == b"sample-image"
+
+
+def test_record_removes_backfill_history_once_processed() -> None:
+    store = MemoryDocuments()
+    store.create("DSP-1", {"status": "RECEIVED"})
+    store.events["DSP-1"] = [{"id": "backfill", "action": "backfill"}]
+
+    store.record("DSP-1", {"status": "READY_FOR_REVIEW"}, "chk-1", {"action": "processed"})
+
+    assert [e["id"] for e in store.history("DSP-1")] == ["chk-1"]
