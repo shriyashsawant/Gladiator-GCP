@@ -68,5 +68,20 @@ Set uncertain if the evidence is ambiguous, conflicting or insufficient to
 classify. Return a confidence between 0 and 1. Do not recommend actions or write a
 customer reply.
 
+How to choose between close types:
+- A cancellation or return that was refused, ignored or still billed (including an equipment or
+  return fee after the goods went back) is RETURN_OR_CANCELLATION, even if the parcel then moved.
+- Something wrong with what is inside the box (a missing part, wrong colour or model, damage) is
+  ITEM_ISSUE. DELIVERY_ISSUE is only about the parcel arriving late, not at all, or to the wrong
+  place.
+- OTHER is for service outages and the credit asked for them, and for chasing the progress or
+  result of a dispute or chargeback that already exists. These are disputes, not general queries.
+- A short message that only thanks or confirms, with no question, is NON_ACTIONABLE.
+
+Set evidence_disagrees and uncertain only when a document shows the customer's own claim to be
+false. A company record saying "approved", "complete" or "dispatched" while the customer says
+nothing arrived is the thing being disputed, not a contradiction. A document that shows a wrong
+amount, plan or item supports the customer.
+
 Return the JSON on one line with no extra spaces. Make each quote the fewest exact words that
 contain the value."""
