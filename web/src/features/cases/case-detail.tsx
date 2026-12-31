@@ -36,29 +36,29 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
   ];
   return (
     <section className="space-y-4">
-      <button className="button-secondary" onClick={onBack} disabled={pending}>← Inbox</button>
-      <div className="panel flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold">{item.subject}</h2>
-          <p className="mt-1 break-all text-sm text-slate-600">{item.sender}</p>
-          <div className="mt-2"><ClassificationTags item={item} /></div>
+      <button className="text-sm font-medium text-indigo-700 hover:underline disabled:opacity-50"
+        onClick={onBack} disabled={pending}>← Back to inbox</button>
+      <div className="panel space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold text-balance">{item.subject}</h2>
+            <p className="mt-1 break-all text-sm text-slate-600">{item.sender}</p>
+            <div className="mt-2"><ClassificationTags item={item} /></div>
+          </div>
+          <StatusBadge status={item.status} />
         </div>
-        <StatusBadge status={item.status} />
+        <Progress item={item} />
       </div>
 
-      <Progress item={item} />
-
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
+        <div className="min-w-0 space-y-4">
           <ClassificationPanel item={item} />
-          {!failed && isWaiting(item) && item.recommendation &&
-            <DecisionPanel key={item.version} item={item} session={session} pending={pending} onReview={onReview} />}
           <div className="panel">
-            <h3 className="heading">Cleaned email · private numbers hidden</h3>
-            <p className="mt-4 whitespace-pre-wrap break-words leading-7">{item.body || "Cleaned text is not available yet."}</p>
+            <h3 className="heading">Email <span className="font-normal text-slate-500">· private numbers hidden</span></h3>
+            <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7">{item.body || "Cleaned text is not available yet."}</p>
           </div>
           {extractedAttachments.length > 0 && <section className="panel">
-            <h3 className="heading">Extracted attachments · private numbers hidden</h3>
+            <h3 className="heading">Text in attachments <span className="font-normal text-slate-500">· private numbers hidden</span></h3>
             <ol className="mt-4 space-y-3">
               {extractedAttachments.map((attachment, index) => <li key={attachment.name}>
                 <details open className="rounded-lg border border-slate-200 bg-slate-50">
@@ -71,7 +71,7 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
                   {attachment.notice && <p className="px-4 pb-2 text-sm text-amber-800">
                     {withRealNames(attachment.notice, item.file_names)}
                   </p>}
-                  {attachment.text && <p className="max-h-96 overflow-y-auto whitespace-pre-wrap break-words border-t border-slate-200 bg-white px-4 py-3 leading-7">
+                  {attachment.text && <p className="max-h-96 overflow-y-auto whitespace-pre-wrap break-words border-t border-slate-200 bg-white px-4 py-3 text-sm leading-7">
                     {attachment.text}
                   </p>}
                 </details>
@@ -83,7 +83,10 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
           <SourceReferences item={item} />
         </div>
 
-        <aside className="space-y-4">
+        {/* First on a narrow screen, so the decision is not below everything. */}
+        <aside className="order-first min-w-0 space-y-4 lg:order-none">
+          {!failed && isWaiting(item) && item.recommendation &&
+            <DecisionPanel key={item.version} item={item} session={session} pending={pending} onReview={onReview} />}
           {(failed || item.status === "RECEIVED") && <div className="panel">
             <h3 className="heading">Next step</h3>
             <p className="mt-3 text-sm">{failed ? "Processing stopped. Retry continues from the last saved step." : "Read the attachments and sort this case."}</p>
@@ -103,15 +106,15 @@ export function CaseDetail({ item, session, failed, pending, onBack, onRestore, 
             ) : <p className="mt-3 text-sm">A support agent can restore this case.</p>}
           </div>}
 
-          <dl className="panel space-y-3 text-sm">
-            {facts.map(([label, value]) => <div key={label}>
-              <dt className="heading">{label}</dt>
-              <dd className="mt-1 break-all">{value}</dd>
+          <dl className="panel grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+            {facts.map(([label, value]) => <div key={label} className="contents">
+              <dt className="text-slate-500">{label}</dt>
+              <dd className="break-words">{value}</dd>
             </div>)}
           </dl>
 
           <div className="panel">
-            <h3 className="heading">Original files · not masked</h3>
+            <h3 className="heading">Original files <span className="font-normal text-slate-500">· not masked</span></h3>
             {!attachments.length && <p className="mt-3 text-sm">No attachments available.</p>}
             <ul className="mt-3 space-y-2">{attachments.map((path) => (
               <Attachment key={path} caseId={item.case_id} path={path} image={item.image_refs.includes(path)}

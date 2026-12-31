@@ -57,7 +57,7 @@ export function EmailIntake({ token, onDone }: Props) {
       <div className="flex gap-3">
         <button className="button-secondary" type="button"
           onClick={() => { typed.reset(); dialog.current?.showModal(); }}>Write an email</button>
-        <label className={`button-primary ${upload.isPending ? "opacity-50" : "cursor-pointer"}`}>
+        <label className={`button-primary inline-flex items-center ${upload.isPending ? "opacity-50" : "cursor-pointer"}`}>
           {upload.isPending ? `Uploading ${upload.variables.length}…` : "Upload .eml files"}
           <input type="file" accept=".eml" multiple className="sr-only" disabled={upload.isPending}
             onChange={(event) => {
