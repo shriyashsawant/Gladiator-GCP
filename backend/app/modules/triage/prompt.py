@@ -26,9 +26,10 @@ to null.
 - UNAUTHORIZED_PAYMENT: The customer does not recognise the transaction, denies initiating
   the purchase or subscription, or reports fraudulent account or payment activity.
 - BILLING_MISMATCH: An incorrect price, total, fee, discount, cashback, promotional credit,
-  EMI conversion, instalment, tenure or payment plan.
+  EMI conversion, instalment, tenure or payment plan. Money being paid back that has not fully
+  arrived, for example after a return, is REFUND_OVERDUE instead.
 - REFUND_OVERDUE: An expected repayment of money previously paid for a purchase has not
-  arrived. Exclude cashback and promotional rewards.
+  arrived, or only part of it has. Exclude cashback and promotional rewards.
 - DELIVERY_ISSUE: A delivery is late, missing, incorrectly marked delivered or has failed a
   delivery commitment.
 - ITEM_ISSUE: An item is damaged, incorrect, faulty or incomplete.
@@ -59,6 +60,9 @@ only when nobody can start work until the customer sends it, for example when
 there is no way to tell which order or charge they mean. Never ask for card,
 bank or password details. Each missing_facts item must be a field name from this list:
 order_id, invoice_id, subscription_id, amount, date, payment_reference, tracking_id.
+
+A document that supports the customer is not a disagreement: a part payment, when the customer
+says only part arrived, agrees with them.
 
 Set uncertain if the evidence is ambiguous, conflicting or insufficient to
 classify. Return a confidence between 0 and 1. Do not recommend actions or write a
