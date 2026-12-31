@@ -195,7 +195,7 @@
     {
       "sop_id": "SOP-REF-05",
       "outcomes": [
-        {"when": "partial_refund", "action": "explain_deduction", "reason": "Only part of the refund arrived."},
+        {"when": "partial_refund", "action": "request_adjustment", "reason": "Only part of the refund arrived. Check for a second credit, then request the difference."},
         {"use": "SOP-REF-03"}
       ],
       "version": "1.0",

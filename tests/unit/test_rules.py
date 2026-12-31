@@ -96,3 +96,21 @@ def test_every_outcome_in_the_rules_file_can_be_used() -> None:
                 assert outcome["use"] in rules
             else:
                 assert outcome["action"] in rule["allowed_actions"]
+
+
+@pytest.mark.parametrize("found_first", ["SOP-REF-03", "SOP-REF-05"])
+def test_a_part_refund_asks_for_the_difference(found_first: str) -> None:
+    analysis = Analysis(
+        category=Category.DISPUTE,
+        dispute_type=DisputeType.REFUND_OVERDUE,
+        priority=Priority.MEDIUM,
+        entities=[Entity(name="order_id", value="ORD-900001", quote="x", source_id="m1")],
+        missing_facts=[],
+        summary="Part of a refund arrived",
+        confidence=1,
+        uncertain=False,
+        partial_refund=True,
+    )
+    hit = SopHit(sop_id=found_first, version="1.0", section="", excerpt="", score=0.9)
+    result = decisions.recommend(analysis, SopSearchResult(status="matched", hits=[hit]))
+    assert (result.action_code, result.source_ids) == ("request_adjustment", ["SOP-REF-05"])
