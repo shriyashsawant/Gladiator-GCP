@@ -149,3 +149,27 @@ Measured on 2026-12-29 with `gemini-3.5-flash-lite`, using the attachment text i
   score lower.
 - On 2026-12-30 the answer was made smaller to save cost. Old and new were run on the same emails:
   102 and 103 of 104 held-out, 106 and 107 of 120 others. The details are in [FINOPS.md](FINOPS.md).
+
+# Evaluation: does the AI read the email correctly?
+
+**Result: the same model with short "which type is it" rules in its instructions.** Measured on
+2026-12-31. "Right" means the right type, without stopping for a person when the label did not ask.
+
+| Setup | Practice (20, run twice) | Unseen (82) | Price per email |
+|---|---|---|---|
+| Flash-Lite, old instructions | 55% | 85% | about $0.001 |
+| **Flash-Lite with the rules** | **92%** | **99%** | about $0.001 |
+| Flash-Lite with rules and examples | 92% | 95% | about $0.001 |
+| Flash-Lite with examples only | 60% | - | about $0.001 |
+| Flash-Lite with more thinking | 70% | - | about $0.0017 |
+| Gemini 3 Flash | 68% | - | about $0.006 |
+| Gemini 3.5 Flash | 80% | - | about $0.014 |
+| Gemini 3.1 Pro | 85% | - | about $0.019 |
+| Gemini 3.5 Flash with the rules | 100% | not finished | about $0.013 |
+
+The practice set is 10 emails the old instructions got wrong and 10 they got right, so its
+percentages are low on purpose.
+
+**Limits:** the rules were written from mistakes on the practice emails. The unseen emails are
+different emails of the same made-up kinds, so real mail will score lower.
+
