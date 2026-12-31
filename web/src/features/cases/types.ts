@@ -53,4 +53,9 @@ export const tabKeys = {
   "Act now": "act_now", "Needs information": "needs_information",
   "No reply needed": "no_reply", "With officer": "with_officer", "Closed": "closed",
 } as const;
-export type CasePage = { items: CaseRecord[]; counts: Partial<Record<(typeof tabKeys)[InboxTab], number>>; page: number };
+export type CasePage = { items: CaseRecord[]; counts: Partial<Record<(typeof tabKeys)[InboxTab], number>>; page: number; new_ids: string[] };
+
+export type InboxSort = "act_by" | "newest" | "oldest";
+export const sortNames: Record<InboxSort, string> = {
+  act_by: "Act by (most urgent first)", newest: "Newest first", oldest: "Oldest first",
+};

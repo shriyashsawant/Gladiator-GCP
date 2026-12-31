@@ -3,7 +3,7 @@ import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { Session } from "../auth/session";
-import { tabKeys, type CasePage, type CaseRecord, type InboxTab, type Review } from "./types";
+import { tabKeys, type CasePage, type CaseRecord, type InboxSort, type InboxTab, type Review } from "./types";
 import { canOpenUploadedCase } from "./case-actions";
 import type { Result } from "./email-intake";
 
@@ -15,6 +15,7 @@ export function useDesk(session: Session) {
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<InboxTab>("Act now");
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<InboxSort>("act_by");
   const [notice, setNotice] = useState("");
 
   // ---- Reading: one page of the inbox, and the case that is open ----
@@ -22,8 +23,8 @@ export function useDesk(session: Session) {
   // read again on every tab or page change, so all the tabs show counts from the same moment.
 
   const list = useQuery({
-    queryKey: ["cases", session.userId, "list", tab, page],
-    queryFn: ({ signal }) => api<CasePage>(`/cases?tab=${tabKeys[tab]}&page=${page}`, session.token, { signal }),
+    queryKey: ["cases", session.userId, "list", tab, page, sort],
+    queryFn: ({ signal }) => api<CasePage>(`/cases?tab=${tabKeys[tab]}&page=${page}&sort=${sort}`, session.token, { signal }),
     enabled: !selected, // not while a case is open: it reloads once on the way back
     placeholderData: keepPreviousData, // the old page stays up while the next one loads
     staleTime: 0,
@@ -101,6 +102,11 @@ export function useDesk(session: Session) {
     setPage(1);
   }
 
+  function sortBy(order: InboxSort) {
+    setSort(order);
+    setPage(1);
+  }
+
   const reload = () => void client.invalidateQueries({ queryKey: ["cases", session.userId] });
 
   function processed(message: string) {
@@ -108,5 +114,8 @@ export function useDesk(session: Session) {
     reload();
   }
 
-  return { list, detail, action, selected, tab, showTab, setPage, reload, notice, open, submitted, processed };
+  return {
+    list, detail, action, selected, tab, showTab, sort, sortBy, setPage, reload, notice, open, submitted,
+    processed,
+  };
 }

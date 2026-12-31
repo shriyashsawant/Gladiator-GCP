@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -289,3 +290,25 @@ def test_a_case_is_found_by_the_end_of_an_order_number(client: TestClient) -> No
         found = client.get(f"/api/cases/search?ending={typed}", headers=by("agent")).json()
         assert [case["case_id"] for case in found] == [case_id]
     assert client.get("/api/cases/search?ending=999", headers=by("agent")).json() == []
+
+
+def test_the_inbox_is_sorted_and_lists_every_unread_email(client: TestClient) -> None:
+    ids = []
+    for number in range(12):
+        email = {"sender": "a@example.com", "subject": f"Email {number}", "body": "Please help."}
+        ids.append(client.post("/api/cases", headers=by("agent"), json=email).json()["case_id"])
+    soon = datetime.now(UTC) + timedelta(hours=1)
+    get_store().write(ids[0], {"act_by": soon})  # the oldest email, but the only deadline
+
+    def inbox(query: str = "") -> dict[str, Any]:
+        response = client.get(f"/api/cases?tab=act_now{query}", headers=by("agent"))
+        return dict(response.json())
+
+    def first_page(query: str = "") -> list[str]:
+        return [case["case_id"] for case in inbox(query)["items"]]
+
+    assert first_page()[:2] == [ids[0], ids[11]]  # deadline first, then the newest
+    assert first_page("&sort=newest")[:2] == [ids[11], ids[10]]
+    assert first_page("&sort=oldest")[:2] == [ids[0], ids[1]]
+    assert sorted(inbox()["new_ids"]) == sorted(ids)  # all 12, not only the 10 shown
+    assert len(inbox()["items"]) == 10 and len(inbox("&page=2")["items"]) == 2

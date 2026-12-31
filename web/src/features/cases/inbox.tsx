@@ -1,17 +1,17 @@
 // The tabs and one page of cases.
-import type { CasePage, InboxTab } from "./types";
-import { inboxTabs, tabKeys } from "./types";
+import type { CasePage, InboxSort, InboxTab } from "./types";
+import { inboxTabs, sortNames, tabKeys } from "./types";
 import { deadlineLabel, pageCount } from "./inbox-rules";
 import { StatusBadge } from "./status-badge";
 import { ClassificationTags } from "./classification";
 
 type Props = {
-  data: CasePage; tab: InboxTab;
+  data: CasePage; tab: InboxTab; sort: InboxSort; onSort: (sort: InboxSort) => void;
   onTab: (tab: InboxTab) => void; onPage: (page: number) => void;
   onReload: () => void; onOpen: (id: string) => void;
 };
 
-export function Inbox({ data, tab, onTab, onPage, onReload, onOpen }: Props) {
+export function Inbox({ data, tab, sort, onSort, onTab, onPage, onReload, onOpen }: Props) {
   // The server sends a count only for the tabs this person has.
   const tabs = inboxTabs.filter((name) => tabKeys[name] in data.counts);
   const total = data.counts[tabKeys[tab]] ?? 0;
@@ -19,7 +19,13 @@ export function Inbox({ data, tab, onTab, onPage, onReload, onOpen }: Props) {
   const { page, items } = data;
   return (
     <section aria-label="Case inbox">
-      <div className="mb-3 flex justify-end">
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
+        <label className="flex items-center gap-2 text-sm font-medium">Sort by
+          <select className="rounded-lg border border-slate-300 bg-white px-3 py-2" value={sort}
+            onChange={(event) => onSort(event.target.value as InboxSort)}>
+            {Object.entries(sortNames).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select>
+        </label>
         <button className="button-secondary" onClick={onReload}>↻ Reload</button>
       </div>
       <div className="grid gap-3 sm:grid-flow-col sm:auto-cols-fr" aria-label="Inbox views">

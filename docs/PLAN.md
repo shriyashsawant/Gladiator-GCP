@@ -39,7 +39,7 @@ pauses with LangGraph `interrupt()`; the review request resumes it with `Command
 | Administrator | Manage access, publish SOPs, read audit metadata | Read email bodies, approve replies |
 
 ## Inbox order: the act-by clock
-Each case gets a deadline once, and the inbox shows the nearest deadline first.
+Each case gets a deadline once, and the inbox shows the nearest deadline first. It can also be sorted newest or oldest first.
 
 | Signal | Act within |
 |---|---|

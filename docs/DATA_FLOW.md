@@ -90,10 +90,10 @@ from google.cloud import firestore
 db = firestore.Client()
 cases = db.collection("cases")
 
-# inbox: one page of one tab, without the checkpoint, nearest deadline first (unread ones first)
+# inbox: the open tab is read without the checkpoint; the app sorts it and shows 10
 waiting = cases.where(filter=firestore.FieldFilter("status", "in", ["RECEIVED", "ESCALATE"]))
-page = waiting.order_by("act_by").offset(0).limit(20).select(["case_id", "subject", "act_by"])
-total = waiting.count().get()[0][0].value      # for the number on the tab, about one read
+open_tab = waiting.select(["case_id", "subject", "act_by", "created_at"]).stream()
+total = waiting.count().get()[0][0].value      # for the number on another tab, about one read
 
 @firestore.transactional
 def decide(transaction, ref, expected_version):
@@ -304,19 +304,11 @@ little to a full template and invented facts to fill a gap.
 | Cloud Run | Image from `infra/Dockerfile`, that service account, **max instances 2**, **request timeout 120s** (the case lock lasts longer), 2 GiB memory to start |
 | Environment | `APP_ENV=prod`, `GCP_PROJECT_ID`, `BUCKET`, `BEHIND_GATEWAY=true` |
 | Access | Two services from the same image, below: a public gateway and a private backend |
-| Firestore indexes | `status` + `act_by` (agent inbox) and `assigned_to` + `status` + `act_by` (officer inbox); turn off indexing for the `checkpoint` field |
+| Firestore indexes | None needed: the inbox filters but does not order. Turn off indexing for the `checkpoint` field |
 
 Also turn off indexing for `body`: it is long and never searched.
 
 The admin Case history view reads `cases/{id}/history` for the selected case. It shows who did what and why, without the reply text.
-
-The officer's index, once per project:
-```bash
-gcloud firestore indexes composite create --collection-group=cases \
-  --field-config=field-path=assigned_to,order=ascending \
-  --field-config=field-path=status,order=ascending \
-  --field-config=field-path=act_by,order=ascending
-```
 
 ### Public gateway, private backend
 

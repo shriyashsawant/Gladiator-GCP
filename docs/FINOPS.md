@@ -217,15 +217,17 @@ That costs \$0.0000084, about 1% of the email's cost.
 
 ### The inbox
 
-One load reads **at most 15 documents**: one page of 10 cases and one count for each of the agent's 5 tabs (the officer has 3), however many cases are stored. (A count costs one more read for every further 1,000 cases, and page 5 also pays for the 40 cases it skips.)
+Sorting needs the whole open tab, so one load reads **every case in that tab** (without the checkpoint) and one count for each other tab. With 100 cases in the tab that is about 104 reads.
 
-| Inbox loads a day | Reads a day | Cost a month |
+| Inbox loads a day, 100 cases in the tab | Reads a day | Cost a month |
 |---:|---:|---:|
-| 50 | 750 | free |
-| 1,000 | 15,000 | free |
-| 10,000 | 150,000 | \$0.90 |
+| 50 | 5,200 | free |
+| 1,000 | 104,000 | about \$0.50 |
+| 10,000 | 1,040,000 | about \$9 |
 
-The screen keeps what it has read. It asks again only after a change made on it, or when **Reload** is pressed. Another person's change shows after Reload.
+With thousands of cases, let Firestore order and page them (an index for each sort order).
+
+The list is read again on each tab, page or sort change. The open case is read again only after a change made on the screen, or when **Reload** is pressed.
 
 ## 6. Files (Cloud Storage, asia-south1)
 

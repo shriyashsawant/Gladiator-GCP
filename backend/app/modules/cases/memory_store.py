@@ -39,14 +39,11 @@ class MemoryDocuments:
             return dict(self.data[key])
 
     def cases(
-        self, fields: list[str], holder: str | None, statuses: list[str], skip: int, limit: int
+        self, fields: list[str], holder: str | None, statuses: list[str]
     ) -> list[dict[str, Any]]:
-        """One page of the holder's cases (None: the agent's), nearest deadline first."""
-        found = sorted(
-            self._matching(holder, statuses),
-            key=lambda d: (d.get("act_by") is not None, d.get("act_by") or 0, d.get("case_id", "")),
-        )
-        return [{k: v for k, v in d.items() if k in fields} for d in found[skip : skip + limit]]
+        """All the holder's cases (None: the agent's). The service puts them in order."""
+        found = self._matching(holder, statuses)
+        return [{k: v for k, v in d.items() if k in fields} for d in found]
 
     def count(self, holder: str | None, statuses: list[str]) -> int:
         return len(self._matching(holder, statuses))

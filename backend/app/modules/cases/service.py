@@ -1,6 +1,7 @@
 """Who may see a case, and reading it."""
 
 import re
+from datetime import UTC, datetime
 from math import ceil
 from typing import Any
 
@@ -13,7 +14,9 @@ from app.modules.cases.schemas import (
     TAB_STATUSES,
     Case,
     CasePage,
+    CaseStatus,
     HistoryEvent,
+    Sort,
     Tab,
 )
 from app.modules.cases.store import ANY, get_store
@@ -47,17 +50,36 @@ def _view(user: User) -> dict[Tab, str | None]:
             Tab.WITH_OFFICER: OFFICER, Tab.CLOSED: ANY}  # an agent can answer "what happened?"
 
 
-def list_cases(user: User, tab: Tab, page: int) -> CasePage:
-    """One page of one tab."""
+def _in_order(cases: list[Case], sort: Sort) -> list[Case]:
+    newest = sorted(cases, key=lambda case: case.created_at, reverse=True)
+    if sort is Sort.NEWEST:
+        return newest
+    if sort is Sort.OLDEST:
+        return newest[::-1]
+    no_deadline = datetime.max.replace(tzinfo=UTC)
+    return sorted(newest, key=lambda case: case.act_by or no_deadline)
+
+
+def list_cases(user: User, tab: Tab, page: int, sort: Sort = Sort.ACT_BY) -> CasePage:
+    """One page of one tab. The open tab is read whole, so it can be sorted."""
     holders = _view(user)
     tab = tab if tab in holders else Tab.ACT_NOW
     statuses = {t: [s.value for s in TAB_STATUSES[t]] for t in holders}
     store = get_store()
-    counts = {t: store.count(holder, statuses[t]) for t, holder in holders.items()}
-    page = min(page, max(1, ceil(counts[tab] / PAGE_SIZE)))  # the last page may have emptied
-    skip = (page - 1) * PAGE_SIZE
-    found = store.cases(list(Case.model_fields), holders[tab], statuses[tab], skip, PAGE_SIZE)
-    return CasePage(items=[Case.model_validate(c) for c in found], counts=counts, page=page)
+    documents = store.cases(list(Case.model_fields), holders[tab], statuses[tab])
+    cases = _in_order([Case.model_validate(document) for document in documents], sort)
+    counts = {
+        t: len(cases) if t is tab else store.count(holder, statuses[t])
+        for t, holder in holders.items()
+    }
+    page = min(page, max(1, ceil(len(cases) / PAGE_SIZE)))  # the last page may have emptied
+    unread = [case.case_id for case in cases if case.status is CaseStatus.RECEIVED]
+    return CasePage(
+        items=cases[(page - 1) * PAGE_SIZE : page * PAGE_SIZE],
+        counts=counts,
+        page=page,
+        new_ids=unread if tab is Tab.ACT_NOW else [],
+    )
 
 
 def _ends_with(case: dict[str, Any], ending: str) -> bool:
