@@ -55,6 +55,7 @@ export function useDesk(session: Session) {
     onSuccess: (result, request) => {
       if (request.kind === "process") setNotice("Case processed.");
       if (request.kind === "review") {
+        window.scrollTo({ top: 0 }); // the message is at the top
         const sent = { escalate: "Sent to the dispute officer.", send_back: "Sent back to the support agent." };
         setNotice(request.review.decision === "escalate" ? sent.escalate
           : request.review.decision === "send_back" ? sent.send_back : "Decision saved.");

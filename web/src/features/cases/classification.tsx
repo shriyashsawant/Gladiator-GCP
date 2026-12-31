@@ -12,6 +12,9 @@ const PRIORITY_COLOURS = {
 
 export function ClassificationTags({ item }: { item: CaseRecord }) {
   const sentBack = item.returned && !item.assigned_to && !isClosed(item); // waiting with the agent again
+  if (item.status === "RECEIVED" && item.category === "NON_ACTIONABLE") {
+    return <span className="text-sm text-slate-600">Restored, not processed yet</span>;
+  }
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {sentBack && <span className={`${tag} bg-amber-100 text-amber-900`}>Sent back by the officer</span>}

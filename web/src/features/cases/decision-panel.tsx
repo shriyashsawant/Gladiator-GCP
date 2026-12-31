@@ -64,7 +64,7 @@ export function DecisionPanel({ item, session, pending, onReview }: Props) {
         <span className="ml-2 text-xs font-normal text-slate-500">
           Nothing is sent{item.draft?.written_by && `, ${WRITER[item.draft.written_by]}`}
         </span>
-        <textarea className="field leading-6" rows={9} value={text} maxLength={20000} disabled={!canDecide}
+        <textarea className="field leading-6" rows={6} value={text} maxLength={20000} disabled={!canDecide}
           placeholder={draft ? undefined : "There is no draft. Write the reply here."}
           onChange={(event) => setText(event.target.value)} />
       </label>}
