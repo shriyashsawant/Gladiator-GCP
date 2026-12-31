@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api } from "@/lib/api-client";
 import { ROLE_NAMES } from "../auth/session";
 import { HISTORY_ACTIONS, type HistoryEvent } from "../cases/history-labels";
+import { HistoryReason } from "../cases/history-reason";
 import { deadlineLabel } from "../cases/inbox-rules";
 
 // Display one decision. Reply text is not sent to the administrator.
@@ -27,7 +28,7 @@ function HistoryEntry({ event }: { event: HistoryEvent }) {
       <dl className="grid gap-x-6 gap-y-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
         <div className="min-w-0 sm:col-span-2">
           <dt className="font-medium text-slate-900">Reason</dt>
-          <dd className="mt-1 whitespace-pre-wrap text-slate-700 [overflow-wrap:anywhere]">{event.reason}</dd>
+          <dd className="mt-1"><HistoryReason event={event} /></dd>
         </div>
         {event.recommended_action && (
           <div className="min-w-0">
