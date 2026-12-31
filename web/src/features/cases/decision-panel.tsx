@@ -56,9 +56,13 @@ export function DecisionPanel({ item, session, pending, onReview }: Props) {
       <p className="text-xs text-slate-500">Suggested next step, waiting for {waitingFor}</p>
       <h3 className="mt-1 text-lg font-semibold">{action ? readable(action) : "No action suggested. A person decides."}</h3>
       <p className="mt-1 text-sm leading-6 text-slate-600">{item.recommendation?.reason}</p>
-      {!!item.recommendation?.evidence?.length && <p className="mt-2 text-sm">
-        <span className="font-medium">Check first:</span> {item.recommendation.evidence.join(", ")}
-      </p>}
+      {!!item.recommendation?.evidence?.length && <div className="mt-3">
+        <p className="text-sm font-medium">Check first</p>
+        <ul className="mt-1.5 flex flex-wrap gap-1.5">
+          {item.recommendation.evidence.map((name) => <li key={name}
+            className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs text-indigo-700">{name}</li>)}
+        </ul>
+      </div>}
 
       {(draft || canDecide) && <label className="mt-4 block text-sm font-medium">{draft ? "Draft reply" : "Reply"}
         <span className="ml-2 text-xs font-normal text-slate-500">
