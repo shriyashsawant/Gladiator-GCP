@@ -1,6 +1,7 @@
 // What the AI decided about an email: small tags for the list, and the full panel for one case.
 import type { CaseRecord } from "./types";
 import { categoryLabel, readable } from "./case-labels";
+import { isClosed } from "./case-actions";
 
 const tag = "rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset";
 const CATEGORY_COLOURS = {
@@ -16,8 +17,10 @@ const PRIORITY_COLOURS = {
 
 export function ClassificationTags({ item }: { item: CaseRecord }) {
   const colours = item.category ? CATEGORY_COLOURS[item.category] : "bg-white text-slate-500 ring-slate-300";
+  const sentBack = item.returned && !item.assigned_to && !isClosed(item); // waiting with the agent again
   return (
     <span className="flex flex-wrap items-center gap-2">
+      {sentBack && <span className={`${tag} bg-amber-500 text-white ring-amber-500`}>Sent back by the officer</span>}
       <span className={`${tag} ${colours}`}>{categoryLabel(item)}</span>
       {item.dispute_type && <span className={`${tag} bg-indigo-50 text-indigo-700 ring-indigo-200`}>{readable(item.dispute_type)}</span>}
       {item.priority && <span className={`${tag} ${PRIORITY_COLOURS[item.priority]}`}>{readable(item.priority)} priority</span>}
