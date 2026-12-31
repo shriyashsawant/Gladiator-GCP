@@ -25,8 +25,7 @@ action and records a human decision. Nothing is sent to customers and no money m
 | Sign-in | Our own login with JWT |
 | Deployment | Cloud Run, set up in the GCP console |
 
-Two Cloud Run services from one image: the API, and a small SOP service that rebuilds the search
-index. Out of scope: separate job queues, MCP, Terraform, Pub/Sub (except inside Eventarc for SOP files), Cloud Workflows, Document AI, Vertex AI Search,
+Two Cloud Run services from one image: a public gateway and the private API. Out of scope: separate job queues, MCP, Terraform, Pub/Sub, Eventarc, Cloud Workflows, Document AI, Vertex AI Search,
 OCR or image reading, mailbox integration, autonomous agents.
 
 Requests run directly: the API runs the graph, saves the result and returns. For review the graph
@@ -97,7 +96,7 @@ extract -> save -> analyze -> retrieve -> recommend -> draft -> review
   retried. Turn off the Gemini client's own retries, or the tries multiply.
 - One run per case at a time: a 5 minute lock on the case document. An agent can `escalate` a
   case and the officer can `send_back`; the graph then waits again for the other person.
-- A changed file in the bucket's `sops/` folder reaches the SOP service through Eventarc. It writes
+- After a rule file changes, the administrator rebuilds the search index. It writes
   `sop-index/index.json`; the API looks for a newer one at most once a minute.
 - Orders and payments load into SQLite at startup (`modules/records`); `make db` builds it by hand.
 - The decision is one transaction: check the version, update the case, add one history record and
@@ -192,5 +191,4 @@ the token as `Authorization: Bearer <token>`.
 
 Deploy (GCP console): enable Cloud Run, Vertex AI, Firestore and Cloud Storage; create the bucket, set Cloud Run maximum instances to 2 and request timeout to 120s,
 the Firestore database and a service account for the app; put `JWT_SECRET` and the three passwords in
-Secret Manager; build `infra/Dockerfile`; deploy the image, then deploy it again as the SOP service
-(`docs/DATA_FLOW.md` section 8).
+Secret Manager; build `infra/Dockerfile`; deploy the image (`docs/DEPLOYMENT.md`).

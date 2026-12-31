@@ -10,8 +10,7 @@ Om: submit  ->  Pankaj: read and classify  ->  Vanik: find the rules  ->  Shriya
             ->  Faizan: draft the reply    ->  a person reviews       ->  Abhishek: saves it all
 ```
 A module is one folder in `backend/app/modules/`. `router.py` is the URL, `schemas.py` the shape of
-the data, `service.py` the logic. You mostly write the `service.py` of your folder. A function that
-says `not_built("EDM-..")` is waiting for you.
+the data, `service.py` the logic. You mostly write the `service.py` of your folder.
 
 ## What gets saved, and where
 **Everything the app saves goes to Firestore.** Uploaded files go to Cloud Storage. SQLite (orders,
@@ -105,7 +104,7 @@ Load the SOPs, customer policies and past cases into ChromaDB and return the one
 
 ### Story 07, day 1: Load SOPs, policies, past cases (#8)
 - **Work in:** `backend/app/modules/retrieval (router.py reindex; add service code)`
-- **Do:** Three ChromaDB collections from the PDFs and past cases in dataset/rag/, using `core.models.embeddings()`; write `reindex()` (read `sops/`, then `index_file.publish()`); it runs in the separate SOP service.
+- **Do:** Three ChromaDB collections from the PDFs and past cases in dataset/rag/, using `core.models.embeddings()`; write `reindex()` (read `sops/`, then `index_file.publish()`); the administrator starts it.
 
 ### Story 08, day 3: Search (#9)
 - **Work in:** `backend/app/modules/retrieval/service.py (search)`

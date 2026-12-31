@@ -1,4 +1,4 @@
-"""The search index as one file: the SOP service writes it, the API reads it.
+"""The search index as one file: written on a rebuild, read by searches.
 
 It lives at `sop-index/index.json` in the bucket, or in `files_dir` when there is no bucket.
 """
@@ -8,9 +8,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from app.core import models
+from app.core import models, storage
 from app.core.settings import get_settings
-from app.modules.cases import files
 
 NAME = "sop-index/index.json"
 CHECK_EVERY = 60  # seconds between looks for a newer file
@@ -35,7 +34,7 @@ def publish(ids: list[str], texts: list[str], metadatas: list[dict[str, Any]]) -
     }
     data = json.dumps(index)
     if get_settings().bucket:
-        files.bucket().blob(NAME).upload_from_string(data, content_type="application/json")
+        storage.bucket().blob(NAME).upload_from_string(data, content_type="application/json")
         return
     target = Path(get_settings().files_dir) / NAME
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -49,7 +48,7 @@ def latest() -> tuple[object, dict[str, Any]] | None:
     if _cached and time.monotonic() - _checked < CHECK_EVERY:
         return _cached
     if get_settings().bucket:
-        blob = files.bucket().get_blob(NAME)  # one call: does it exist, and which version
+        blob = storage.bucket().get_blob(NAME)  # one call: does it exist, and which version
         if blob is None:
             return None
         version: object = blob.generation

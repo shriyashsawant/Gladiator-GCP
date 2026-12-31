@@ -8,7 +8,7 @@ from app.core.masking import mask_for_model
 from app.errors.domain import ReviewRequired
 from app.modules.extraction.schemas import TextElement
 from app.modules.guardrails.service import screen
-from app.modules.triage.schemas import Analysis, Entity, EntityName
+from app.modules.triage.schemas import MIN_CONFIDENCE, Analysis, Entity, EntityName
 
 ORDER = re.compile(r"ORD-\d+")
 SOURCE_ORDER = re.compile(r"\bORD-\d+\b")
@@ -68,7 +68,7 @@ def check_answer(answer: BaseModel, elements: list[TextElement]) -> Analysis:
 
     verified = _verified_entities(result.entities, elements)
     unverified = len(verified) != len(result.entities)
-    if result.confidence < 0.65 or result.evidence_disagrees or unverified:
+    if result.confidence < MIN_CONFIDENCE or result.evidence_disagrees or unverified:
         result.uncertain = True
     result.entities = verified
     _check_summary(result, elements)

@@ -63,11 +63,13 @@ def search(ending: str, user: User) -> list[Case]:
     """Cases whose ID ends this way, only those this person may open. Reads every ID once."""
     store = get_store()
     matching = [key for key in store.ids() if key.lower().endswith(ending.lower())]
-    found = []
-    for key in matching[:PAGE_SIZE]:
+    found: list[Case] = []
+    for key in matching:
         case = find(key)
         if user.role is not Role.OFFICER or case.get("assigned_to") == user.user_id:
             found.append(Case.model_validate(case))
+        if len(found) == PAGE_SIZE:
+            break
     return found
 
 

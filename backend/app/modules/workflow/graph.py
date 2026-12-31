@@ -9,7 +9,7 @@ from langgraph.types import RetryPolicy
 
 from app.errors.temporary import is_temporary
 from app.modules.cases.schemas import CaseStatus
-from app.modules.triage.schemas import Analysis, Category, Priority
+from app.modules.triage.schemas import MIN_CONFIDENCE, Analysis, Category, Priority
 from app.modules.workflow import nodes
 from app.modules.workflow.state import CaseState
 
@@ -32,7 +32,8 @@ def after_analyze(state: CaseState) -> str:
     found = state["analysis"]
     noise = found.category is Category.NON_ACTIONABLE
     # A risk, or doubt, is never dropped.
-    sure = not found.uncertain and found.confidence >= 0.65 and found.priority is not Priority.HIGH
+    confident = not found.uncertain and found.confidence >= MIN_CONFIDENCE
+    sure = confident and found.priority is not Priority.HIGH
     keep = state.get("restored") or _flagged(found)
     return "suppress" if noise and sure and not keep else "retrieve"
 
@@ -46,7 +47,7 @@ def after_recommend(state: CaseState) -> str:
     )
     analysis = state["analysis"]
     # Check again here so a risky case cannot reach drafting if recommendation rules change.
-    unsure = analysis.uncertain or analysis.confidence < 0.65
+    unsure = analysis.uncertain or analysis.confidence < MIN_CONFIDENCE
     risky = unsure or analysis.priority is Priority.HIGH or _flagged(analysis)
     disputed = analysis.category is Category.DISPUTE
     unseen_images = disputed and bool(state["extraction"].image_refs)

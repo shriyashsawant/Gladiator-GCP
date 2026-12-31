@@ -83,3 +83,16 @@ def test_a_rule_is_searched_only_once_it_is_in_effect(effective: str, found: int
     assert effective == "2999-01-01" or effective <= date.today().isoformat()
     _, documents = dense.best(Store(effective), [], "x", limit=3)  # type: ignore[arg-type]
     assert len(documents) == found
+
+
+def test_every_outcome_in_the_rules_file_can_be_used() -> None:
+    book = json.loads((DATA / "rules/sop_rules.json").read_text())
+    rules = {rule["sop_id"]: rule for rule in book["rules"]}
+    assert set(book["unauthorised_payment"].values()) <= set(rules)
+    for rule in rules.values():
+        for outcome in rule.get("outcomes", []):
+            assert outcome.get("when") is None or outcome["when"] in decisions.CHECKS
+            if "use" in outcome:
+                assert outcome["use"] in rules
+            else:
+                assert outcome["action"] in rule["allowed_actions"]

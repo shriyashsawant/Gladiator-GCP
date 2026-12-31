@@ -5,6 +5,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, Field, model_validator
 
+MIN_CONFIDENCE = 0.65  # below this the model is not sure, and a person looks
+
 
 class Category(StrEnum):
     DISPUTE = "DISPUTE"

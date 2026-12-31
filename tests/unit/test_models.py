@@ -17,23 +17,18 @@ def fresh(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     models.embeddings.cache_clear()
 
 
-def vertex_that_says(message: str) -> type:
-    class Vertex:
-        def __init__(self, **_: object) -> None:
-            pass
+def test_a_vertex_failure_never_switches_to_the_local_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def down(**_: object) -> None:
+        raise ConnectionError("vertex is down")
 
-        def embed_query(self, _: str) -> list[float]:
-            raise RuntimeError(message)
-
-    return Vertex
-
-
-def test_a_full_quota_keeps_vertex(monkeypatch: pytest.MonkeyPatch) -> None:
-    vertex = vertex_that_says("429 RESOURCE_EXHAUSTED")
-    monkeypatch.setattr(models, "GoogleGenerativeAIEmbeddings", vertex)
-    assert isinstance(models.embeddings(), vertex)
+    monkeypatch.setattr(models, "GoogleGenerativeAIEmbeddings", down)
+    with pytest.raises(ConnectionError):
+        models.embeddings()
 
 
-def test_no_access_uses_the_local_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(models, "GoogleGenerativeAIEmbeddings", vertex_that_says("403 denied"))
+def test_without_a_project_the_local_model_is_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GCP_PROJECT_ID", "")
+    get_settings.cache_clear()
     assert models.embeddings() == "local"

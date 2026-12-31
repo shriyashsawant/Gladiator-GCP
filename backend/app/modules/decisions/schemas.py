@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel
 
-from app.modules.cases.schemas import CaseStatus
+from app.core.status import CaseStatus
 
 
 class Recommendation(BaseModel):
