@@ -279,3 +279,13 @@ def test_a_case_is_found_by_the_end_of_its_id(
     assert find(case_id[-3:].upper(), "agent") == [case_id]
     assert find(case_id[-3:], "officer") == []
     assert client.get("/api/cases/search?ending=ab", headers=by("agent")).status_code == 422
+
+
+def test_a_case_is_found_by_the_end_of_an_order_number(client: TestClient) -> None:
+    email = {"sender": "a@example.com", "subject": "Charged twice", "body": "Order ORD-900123."}
+    created = client.post("/api/cases", headers=by("agent"), json=email)
+    case_id = created.json()["case_id"]
+    for typed in ("123", "ORD-900123", "ord-900123"):
+        found = client.get(f"/api/cases/search?ending={typed}", headers=by("agent")).json()
+        assert [case["case_id"] for case in found] == [case_id]
+    assert client.get("/api/cases/search?ending=999", headers=by("agent")).json() == []

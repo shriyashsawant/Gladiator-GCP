@@ -72,8 +72,8 @@ class MemoryDocuments:
             if all(saved.get("id") != event_id for saved in events):
                 events.append({**event, "id": event_id})
 
-    def ids(self) -> list[str]:
-        return list(self.data)
+    def every(self, fields: list[str]) -> list[dict[str, Any]]:
+        return [{k: v for k, v in d.items() if k in fields} for d in self.data.values()]
 
     def decide(self, key: str, version: int, fields: dict[str, Any], event: dict[str, Any]) -> bool:
         """Change the case and add to its history together, or do neither."""

@@ -70,8 +70,8 @@ batch as the finished case (`workflow/audit.py`). It does not record arrivals, f
 index rebuilds; the request logs show those calls.
 
 ### Finding a case
-`GET /api/cases/search?ending=3fa` returns the cases whose ID ends that way and that the person may
-open. Firestore cannot search by the end of an ID, so this reads every case ID once.
+`GET /api/cases/search?ending=123` returns the cases that the person may open whose order number or
+case ID ends that way. Firestore cannot search by an ending, so this reads every case once.
 
 ### Read and write
 ```python

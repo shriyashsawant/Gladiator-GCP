@@ -78,8 +78,8 @@ class FirestoreDocuments:
         batch.set(ref.collection("history").document(event_id), event)
         batch.commit()
 
-    def ids(self) -> list[str]:
-        return [document.id for document in self.collection.select([]).stream()]
+    def every(self, fields: list[str]) -> list[dict[str, Any]]:
+        return [document.to_dict() or {} for document in self.collection.select(fields).stream()]
 
     def decide(self, key: str, version: int, fields: dict[str, Any], event: dict[str, Any]) -> bool:
         from google.cloud import firestore

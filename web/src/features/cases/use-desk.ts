@@ -18,13 +18,16 @@ export function useDesk(session: Session) {
   const [notice, setNotice] = useState("");
 
   // ---- Reading: one page of the inbox, and the case that is open ----
-  // Both stay cached until something is changed here or Reload is pressed (lib/query-client.ts).
+  // The open case stays cached until something is changed here (lib/query-client.ts). The list is
+  // read again on every tab or page change, so all the tabs show counts from the same moment.
 
   const list = useQuery({
     queryKey: ["cases", session.userId, "list", tab, page],
     queryFn: ({ signal }) => api<CasePage>(`/cases?tab=${tabKeys[tab]}&page=${page}`, session.token, { signal }),
     enabled: !selected, // not while a case is open: it reloads once on the way back
     placeholderData: keepPreviousData, // the old page stays up while the next one loads
+    staleTime: 0,
+    gcTime: 0, // an old tab's counts are never shown again
     retry: false,
   });
   const detail = useQuery({

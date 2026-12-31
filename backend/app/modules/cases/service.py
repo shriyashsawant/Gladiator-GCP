@@ -1,5 +1,6 @@
 """Who may see a case, and reading it."""
 
+import re
 from math import ceil
 from typing import Any
 
@@ -59,18 +60,20 @@ def list_cases(user: User, tab: Tab, page: int) -> CasePage:
     return CasePage(items=[Case.model_validate(c) for c in found], counts=counts, page=page)
 
 
+def _ends_with(case: dict[str, Any], ending: str) -> bool:
+    """Does the case ID, or an order number in the email, end this way?"""
+    orders = re.findall(r"ORD-\d+", f"{case.get('subject')} {case.get('body')}", re.IGNORECASE)
+    return any(name.lower().endswith(ending) for name in [str(case.get("case_id")), *orders])
+
+
 def search(ending: str, user: User) -> list[Case]:
-    """Cases whose ID ends this way, only those this person may open. Reads every ID once."""
-    store = get_store()
-    matching = [key for key in store.ids() if key.lower().endswith(ending.lower())]
+    """The first matching cases this person may open. Reads every case once."""
     found: list[Case] = []
-    for key in matching:
-        case = find(key)
-        if user.role is not Role.OFFICER or case.get("assigned_to") == user.user_id:
+    for case in get_store().every(list(Case.model_fields)):
+        allowed = user.role is not Role.OFFICER or case.get("assigned_to") == user.user_id
+        if allowed and _ends_with(case, ending.lower()):
             found.append(Case.model_validate(case))
-        if len(found) == PAGE_SIZE:
-            break
-    return found
+    return found[:PAGE_SIZE]
 
 
 def open_case(case_id: str, user: User) -> CaseDetail:
