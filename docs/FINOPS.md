@@ -193,7 +193,7 @@ contain the value.
 | One reindex (all 283 passages: rules 31,248, policies 8,187, past cases 3,039) | 42,474 | \$0.0011 |
 | App start (a one-word check) | 5 | about \$0 |
 
-- **A reindex embeds everything**, even if one file changed. The admin button and each file change under `sops/` (once Eventarc is set up) start one. Uploading 20 rule files one by one would mean 20 reindexes, \$0.02, and probably a quota error.
+- **A reindex embeds everything**, even if one file changed. The admin button starts one. Uploading 20 rule files one by one would mean 20 reindexes, \$0.02, and probably a quota error.
 - **Sending a case again or searching does not re-embed the rules.** The stored vectors are loaded from `sop-index/index.json`.
 
 ## 5. Database (Firestore, asia-south1)
@@ -245,11 +245,9 @@ The app is **not deployed yet**, so today the only charges are Gemini, embedding
 |---|---|
 | Cloud Run, 1 vCPU and 2 GiB, max 2 instances, min 0 | Free for about 60,000 emails a month (at the assumed 3 s each), then \$0.000029 a second |
 | Cloud Run with 1 instance always on | about \$19.44 a month |
-| Artifact Registry (image about 185 MB) | 0.5 GiB free, then about \$0.10 per GiB a month |
 | Secret Manager (4 secrets) | free up to 6 |
 | Cloud Logging | free up to 50 GiB a month |
 | Cloud Build | 2,500 minutes a month free (a promotion) |
-| Eventarc (bucket events) | free |
 | Internet traffic | first 1 GiB free, then about \$0.12 per GiB |
 | Chroma (search), SQLite (orders), masking, PDF reading | \$0, they run inside the app |
 | Document AI, DLP, Model Armor, Cloud SQL | \$0, not used |
@@ -292,4 +290,4 @@ Fewer database reads would save very little: the database is about 1% of the cos
 - **Email size:** real emails and PDFs are longer than our samples.
 - **Your billing report** is the real figure. Compare it after a week of use.
 
-Sources: [Vertex AI](https://cloud.google.com/vertex-ai/generative-ai/pricing), [Firestore](https://cloud.google.com/firestore/pricing), [Cloud Run](https://cloud.google.com/run/pricing), [Cloud Storage](https://cloud.google.com/storage/pricing), [Artifact Registry](https://cloud.google.com/artifact-registry/pricing), [Secret Manager](https://cloud.google.com/secret-manager/pricing), [Logging](https://cloud.google.com/stackdriver/pricing).
+Sources: [Vertex AI](https://cloud.google.com/vertex-ai/generative-ai/pricing), [Firestore](https://cloud.google.com/firestore/pricing), [Cloud Run](https://cloud.google.com/run/pricing), [Cloud Storage](https://cloud.google.com/storage/pricing), [Secret Manager](https://cloud.google.com/secret-manager/pricing), [Logging](https://cloud.google.com/stackdriver/pricing).
